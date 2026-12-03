@@ -23,13 +23,23 @@ S3やLambdaの役割を知っていても、「なぜその二つをつなぐの
 
 ## 開発
 
-前提：Node.js 24 以降、pnpm。
+前提：Node.js 24 以降、pnpm、Docker。
 
 ```bash
 pnpm install
 pnpm dev        # 画面 http://127.0.0.1:5173 とローカル実行部を起動
 pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
+
+AWS Emulator はコンテナで動かします。初回はイメージをビルドするので時間がかかります。証明書と認証情報は `.kumuzu/emulator/` に書き出され、利用統計の送信は切って起動します。
+
+```bash
+pnpm emulator:start    # https://127.0.0.1:9297 で起動
+pnpm emulator:status
+pnpm emulator:stop     # 停止。エミュレーター上のリソースは消える
+```
+
+対象バージョンで確認した連携は [docs/emulator-verification.md](docs/emulator-verification.md) にあります。
 
 ## 参考
 
