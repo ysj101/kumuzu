@@ -21,6 +21,16 @@ S3やLambdaの役割を知っていても、「なぜその二つをつなぐの
 
 注文配送は利用体験を伝えるための例です。最初に収録するお題と対応するサービスは検討中です。合意済みの要件、画面の操作案、実装前に決める事項は [仕様書](spec.md) にまとめています。
 
+## 開発
+
+前提：Node.js 24 以降、pnpm。
+
+```bash
+pnpm install
+pnpm dev        # 画面 http://127.0.0.1:5173 とローカル実行部を起動
+pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
+```
+
 ## 参考
 
 - ローカル実行基盤の仕組みについては、[AWS Emulatorの公式解説](https://aws.amazon.com/jp/blogs/news/test-your-applications-against-aws-locally-with-aws-emulator/)。
