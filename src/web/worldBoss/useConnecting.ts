@@ -1,0 +1,86 @@
+import { useState } from "react";
+import type { ConnectionOperation } from "../../domain/worldBoss/component.ts";
+import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
+import { judgeConfigurationConnection } from "../../domain/worldBoss/configurationConnectionRules.ts";
+import { connectComponents } from "../../domain/worldBoss/configurationEditing.ts";
+import { newElementId } from "../design/newElementId.ts";
+
+// 同じ端点の組に引ける操作が複数あるとき、どれを引くかを選んでもらう
+export type OperationChoice = {
+  sourceNodeId: string;
+  targetNodeId: string;
+  operations: ConnectionOperation[];
+};
+
+export type Connecting = {
+  sourceNodeId: string | null;
+  choice: OperationChoice | null;
+  refusal: string | null;
+  begin: (sourceNodeId: string) => void;
+  connectTo: (targetNodeId: string) => void;
+  choose: (operation: ConnectionOperation) => void;
+  cancel: () => void;
+  dismissRefusal: () => void;
+};
+
+export const useConnecting = (
+  configuration: WorldBossConfiguration,
+  onChange: (configuration: WorldBossConfiguration) => void,
+): Connecting => {
+  const [sourceNodeId, setSourceNodeId] = useState<string | null>(null);
+  const [choice, setChoice] = useState<OperationChoice | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+
+  const connect = (source: string, target: string, operation: ConnectionOperation) => {
+    const attempt = connectComponents(configuration, newElementId(), {
+      sourceNodeId: source,
+      targetNodeId: target,
+      operation,
+    });
+    setRefusal(attempt.connected ? null : attempt.reason);
+    if (attempt.connected) {
+      onChange(attempt.configuration);
+    }
+  };
+
+  const connectTo = (targetNodeId: string) => {
+    if (sourceNodeId === null) {
+      return;
+    }
+    const judgement = judgeConfigurationConnection(configuration.nodes, sourceNodeId, targetNodeId);
+    setSourceNodeId(null);
+    if (!judgement.allowed) {
+      setRefusal(judgement.reason);
+      return;
+    }
+    const [onlyOperation, ...otherOperations] = judgement.operations;
+    if (onlyOperation !== undefined && otherOperations.length === 0) {
+      connect(sourceNodeId, targetNodeId, onlyOperation);
+      return;
+    }
+    setChoice({ sourceNodeId, targetNodeId, operations: judgement.operations });
+  };
+
+  return {
+    sourceNodeId,
+    choice,
+    refusal,
+    begin: (nodeId) => {
+      setRefusal(null);
+      setChoice(null);
+      setSourceNodeId(nodeId);
+    },
+    connectTo,
+    choose: (operation) => {
+      if (choice !== null) {
+        connect(choice.sourceNodeId, choice.targetNodeId, operation);
+      }
+      setChoice(null);
+    },
+    cancel: () => {
+      setSourceNodeId(null);
+      setChoice(null);
+    },
+    dismissRefusal: () => setRefusal(null),
+  };
+};

@@ -8,6 +8,7 @@ import {
   removeNode,
   renameNode,
 } from "../../domain/designEditing.ts";
+import { ConnectionArrowMarker } from "./ConnectionArrow.tsx";
 import { ConnectionLabel, ConnectionStroke } from "./ConnectionLine.tsx";
 import { connectionStatusOf, nodeStatusOf } from "./elementStatus.ts";
 import { canvasSizeOf } from "./geometry.ts";
@@ -93,19 +94,7 @@ export const DesignCanvas = ({ design, application, onChange }: DesignCanvasProp
             height={size.height}
             aria-hidden="true"
           >
-            <defs>
-              <marker
-                id="connection-arrow"
-                viewBox="0 0 10 10"
-                refX="5"
-                refY="5"
-                markerWidth="7"
-                markerHeight="7"
-                orient="auto"
-              >
-                <path d="M0 0L10 5L0 10z" fill="context-stroke" />
-              </marker>
-            </defs>
+            <ConnectionArrowMarker />
             {design.connections.map((connection) => (
               <ConnectionStroke
                 key={connection.id}

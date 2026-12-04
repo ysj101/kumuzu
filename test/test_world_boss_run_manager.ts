@@ -14,7 +14,11 @@ import {
   UNREACHABLE_REASON,
   UNREACHABLE_WORLD_BOSS_STORE,
 } from "./unreachable_world_boss_store.ts";
-import { FIXED_NOW, worldBossDependencies } from "./world_boss_run_harness.ts";
+import {
+  FIXED_NOW,
+  REFERENCE_SYNC_SNAPSHOT,
+  worldBossDependencies,
+} from "./world_boss_run_harness.ts";
 
 const UNREACHABLE = {
   status: "emulatorUnreachable",
@@ -43,6 +47,7 @@ const confirmedHpOf = async (
 const registeredRun = (runId: string): WorldBossRun => ({
   runId,
   initialHp: 3,
+  configuration: REFERENCE_SYNC_SNAPSHOT,
   startedAt: FIXED_NOW,
   endedAt: null,
 });
@@ -58,7 +63,7 @@ test("実行の開始は、発行元の実行ID と時計を使い、保存先�
 
   const response = await startRun(dependencies, { initialHp: 3 });
 
-  const run = { runId: "run-injected", initialHp: 3, startedAt: FIXED_NOW, endedAt: null };
+  const run = registeredRun("run-injected");
   assert.deepEqual(response, {
     status: "started",
     run,

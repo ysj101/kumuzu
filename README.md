@@ -79,7 +79,9 @@ pnpm emulator:start && pnpm test:integration
 
 対象バージョンで確認した連携は [docs/emulator-verification.md](docs/emulator-verification.md) にあります。世界ボス戦のお題で使う DynamoDB と SQS の確認（`pnpm emulator:verify-world-boss`）は [docs/world-boss-emulator-verification.md](docs/world-boss-emulator-verification.md) にあります。
 
-世界ボス戦は実装の途中で、画面はまだありません。ローカル実行部には、実行ごとに分かれたボスの状態を扱う API があります（開始 `POST /api/world-boss/runs`、確定状態の読出し `GET /api/world-boss/runs/<runId>/confirmed`、終了 `POST /api/world-boss/runs/<runId>/end`）。攻撃は `POST /api/world-boss/runs/<runId>/attacks` で送り、確定結果を待って応答が返ります。受付と確定の観測記録は `GET /api/world-boss/runs/<runId>/observations` で読めます。依頼と応答の形は `src/domain/worldBoss/run.ts` と `src/domain/worldBoss/attackSubmission.ts` にあります。
+世界ボス戦は実装の途中です。お題の一覧から「世界ボス戦、最後の一撃は誰のもの？」を開くと、キャンバスで構成を作れます。端末 2 台、受付、集計ワーカー、通知配送は教材が提供するローカル処理で、最初から図にあります。パレットから DynamoDB テーブルと SQS キューを置き、「つなぐ」→「ここへつなぐ」で線を引くと、線に操作名（「攻撃を送る」「HP を条件付き更新」など）が付きます。「参照の同期構成を読み込む」で、実行できる構成を読み込めます。いま図から実行できるのは同期の構成（端末 → 受付「攻撃を送る」、受付 → DynamoDB テーブル「HP を条件付き更新」）だけで、必要な線が欠けていると、どの部品の線が無いかが出て開始できません。キューやワーカー、通知の線は引けますが、「この版ではまだ実行できない」と表示されます。実行を開始すると、その実行の構成は開始時の図に固定され、あとの編集は次の実行に適用されます。図の DynamoDB テーブルは、教材の固定のテーブル `kumuzu-world-boss` の、その実行ID の項目に対応します。端末の表示や入力の保留を扱う画面はまだありません。DynamoDB のアイコンは未配置で、文字だけの仮の表示です。
+
+ローカル実行部には、実行ごとに分かれたボスの状態を扱う API があります（開始 `POST /api/world-boss/runs`、確定状態の読出し `GET /api/world-boss/runs/<runId>/confirmed`、終了 `POST /api/world-boss/runs/<runId>/end`）。開始の依頼には初期HP と構成（省くと参照の同期構成）を渡し、構成から実行先を解決できなければ、実行を作らずに問題の一覧を返します。攻撃は `POST /api/world-boss/runs/<runId>/attacks` で送り、確定結果を待って応答が返ります。受付と確定の観測記録は `GET /api/world-boss/runs/<runId>/observations` で読めます。依頼と応答の形は `src/domain/worldBoss/run.ts` と `src/domain/worldBoss/attackSubmission.ts` に、構成の形は `src/domain/worldBoss/configuration.ts` にあります。
 
 ## 参考
 

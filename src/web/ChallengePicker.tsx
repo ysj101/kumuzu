@@ -4,8 +4,14 @@ import {
   challengeFromPastedText,
   type Challenge,
 } from "../domain/challenge.ts";
+import { WORLD_BOSS_CHALLENGE } from "../domain/worldBoss/challenge.ts";
 
-export const ChallengePicker = ({ onOpen }: { onOpen: (challenge: Challenge) => void }) => {
+type ChallengePickerProps = {
+  onOpen: (challenge: Challenge) => void;
+  onOpenWorldBoss: () => void;
+};
+
+export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProps) => {
   const [pastedText, setPastedText] = useState("");
   const pastedChallenge = challengeFromPastedText(pastedText);
 
@@ -34,6 +40,13 @@ export const ChallengePicker = ({ onOpen }: { onOpen: (challenge: Challenge) => 
               </button>
             </li>
           ))}
+          <li>
+            <button type="button" className="challenge-row" onClick={onOpenWorldBoss}>
+              <span className="challenge-row-title">{WORLD_BOSS_CHALLENGE.title}</span>
+              <span className="challenge-row-goal">{WORLD_BOSS_CHALLENGE.brief}</span>
+              <span className="challenge-row-tag">追加の条件あり</span>
+            </button>
+          </li>
         </ul>
       </section>
 

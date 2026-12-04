@@ -1,5 +1,11 @@
 import type { RunId } from "../../domain/worldBoss/attack.ts";
 import type { ConfirmedSnapshot } from "../../domain/worldBoss/bossState.ts";
+import { resolveConfiguration } from "../../domain/worldBoss/configurationResolution.ts";
+import {
+  snapshotConfiguration,
+  type WorldBossConfigurationSnapshot,
+} from "../../domain/worldBoss/configurationSnapshot.ts";
+import { REFERENCE_SYNC_CONFIGURATION } from "../../domain/worldBoss/referenceConfigurations.ts";
 import type {
   ConfirmedStateResponse,
   EndRunResponse,
@@ -53,23 +59,25 @@ const initializeAndRead = async (
   return confirmed;
 };
 
+type RunSettings = { initialHp: number; configuration: WorldBossConfigurationSnapshot };
+
 const startIssuedRun = async (
   { store, registry, now }: WorldBossDependencies,
   runId: RunId,
-  initialHp: number,
+  settings: RunSettings,
 ): Promise<StartRunResponse> => {
   if (registry.find(runId) !== undefined) {
     throw new Error("発行した実行ID は既に使われています");
   }
-  const confirmed = await initializeAndRead(store, runId, initialHp);
-  const run: WorldBossRun = { runId, initialHp, startedAt: now().toISOString(), endedAt: null };
+  const confirmed = await initializeAndRead(store, runId, settings.initialHp);
+  const run: WorldBossRun = { runId, ...settings, startedAt: now().toISOString(), endedAt: null };
   registry.add(run);
   return { status: "started", run, confirmed };
 };
 
-export const startRun = async (
+const startResolvedRun = async (
   dependencies: WorldBossDependencies,
-  { initialHp }: StartRunRequest,
+  settings: RunSettings,
 ): Promise<StartRunResponse> => {
   const health = await dependencies.checkEmulatorHealth();
   if (!health.reachable) {
@@ -77,10 +85,22 @@ export const startRun = async (
   }
   const runId = dependencies.issueRunId();
   try {
-    return await startIssuedRun(dependencies, runId, initialHp);
+    return await startIssuedRun(dependencies, runId, settings);
   } catch (error) {
     return failureOf(`実行 ${runId} の開始`, error);
   }
+};
+
+// 構成から実行先を解決できないときは、保存先に触れず、実行ID も発行しない
+export const startRun = async (
+  dependencies: WorldBossDependencies,
+  { initialHp, configuration = REFERENCE_SYNC_CONFIGURATION }: StartRunRequest,
+): Promise<StartRunResponse> => {
+  const snapshot = snapshotConfiguration(configuration);
+  const resolution = resolveConfiguration(snapshot);
+  return resolution.status === "unresolved"
+    ? { status: "configurationUnresolved", problems: resolution.problems }
+    : startResolvedRun(dependencies, { initialHp, configuration: snapshot });
 };
 
 const readStoredState = async (

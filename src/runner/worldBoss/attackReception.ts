@@ -4,9 +4,13 @@ import type {
   SubmitAttackRequest,
   SubmitAttackResponse,
 } from "../../domain/worldBoss/attackSubmission.ts";
+import {
+  resolveConfiguration,
+  type ResolvedExecution,
+} from "../../domain/worldBoss/configurationResolution.ts";
 import type { UnnumberedObservation } from "../../domain/worldBoss/observationEvent.ts";
 import type { ObservationSource } from "../../domain/worldBoss/observationPoint.ts";
-import type { RunFailure } from "../../domain/worldBoss/run.ts";
+import type { RunFailure, WorldBossRun } from "../../domain/worldBoss/run.ts";
 import { confirmAttack, type ConfirmedAttack } from "./confirmAttack.ts";
 import {
   failureOf,
@@ -71,7 +75,28 @@ export const confirmAndRecord = async (
   }
 };
 
-// 受付に届いた攻撃を、確定結果を待って応答する（同期構成）
+type ReceptionHandler = (
+  dependencies: ReceptionDependencies,
+  attack: Attack,
+) => Promise<SubmitAttackResponse>;
+
+// 受付に届いたあとの処理は、実行の構成から解決した実行の形で決まる
+const RECEPTION_HANDLER: Record<ResolvedExecution["mode"], ReceptionHandler> = {
+  sync: (dependencies, attack) => confirmAndRecord(dependencies, attack, "reception"),
+};
+
+// 開始時に検証した構成なので、解決できないのは実行の記録が壊れているときだけ
+const handlerOf = (run: WorldBossRun): ReceptionHandler | RunFailure => {
+  const resolution = resolveConfiguration(run.configuration);
+  if (resolution.status === "resolved") {
+    return RECEPTION_HANDLER[resolution.execution.mode];
+  }
+  const messages = resolution.problems.map((problem) => problem.message).join(" / ");
+  const reason = `実行 ${run.runId} の構成から実行先を解決できません: ${messages}`;
+  return { status: "failed", reason };
+};
+
+// 受付に届いた攻撃を、その実行に付いた構成の版に従って処理する
 export const receiveAttack = async (
   dependencies: ReceptionDependencies,
   runId: RunId,
@@ -84,9 +109,13 @@ export const receiveAttack = async (
   if (run.endedAt !== null) {
     return { status: "runEnded", run };
   }
+  const handler = handlerOf(run);
+  if (typeof handler !== "function") {
+    return handler;
+  }
   const attack: Attack = { ...submitted, runId };
   dependencies.observations.record(runId, acceptedObservation(attack));
-  return confirmAndRecord(dependencies, attack, "reception");
+  return handler(dependencies, attack);
 };
 
 // 終了した実行の観測記録も、実行部が覚えているあいだは読める
