@@ -13,6 +13,7 @@
     "emulator:start": "node scripts/emulator.ts start",
     "emulator:stop": "node scripts/emulator.ts stop",
     "emulator:status": "node scripts/emulator.ts status",
+    "emulator:verify-world-boss": "node scripts/worldBossSpike.ts",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

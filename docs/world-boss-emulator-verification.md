@@ -1,0 +1,125 @@
+# AWS Emulator の実機確認（世界ボス戦）
+
+[docs/world-boss.md](world-boss.md) §6 の T02 と §4「参照構成のデータ更新」の記録。確認した版は 1.0.1046（2026-12-04 公開、コミット `b781565bf7905b502dfd7e495b136ef677cac3cc`）。手元のイメージの版は `docker run --rm --entrypoint aws-emulator kumuzu-aws-emulator -v` で表示でき、下の確認コマンドも最初に同じ内容を出力する。
+
+## 確認方法
+
+```bash
+pnpm emulator:start               # イメージが無いときだけ必要（ビルドのため）
+pnpm emulator:verify-world-boss
+```
+
+`pnpm emulator:verify-world-boss`（`scripts/worldBossSpike.ts`）は次を行う。
+
+1. `pnpm emulator:start` と同じイメージから、署名検証を切った（`--auth off`）確認用のコンテナ `kumuzu-world-boss-spike` を別の口で起動する。`pnpm emulator:start` のコンテナには触れない。証明書は `.kumuzu/world-boss-spike/` に書き出される
+2. DynamoDB と SQS の API を HTTP で直接呼ぶ（どちらも AWS JSON プロトコル。DynamoDB は `X-Amz-Target: DynamoDB_20120810.<操作>`、SQS は `X-Amz-Target: AmazonSQS.<操作>`）
+3. 観察した結果を下と同じ形の表で出力する。想定と違う観察が 1 つでもあれば終了コードが 0 以外になる
+4. 成功しても失敗しても、確認用のコンテナを止める
+
+テーブルとキューの名前には実行ごとに違う接尾辞を付けるので、繰り返し実行できる。競合の繰り返し回数は `scripts/worldBossSpike/raceChecks.ts` の `RACE_ROUNDS`、同時に送る人数は `PAIR_SIZE` と `CROWD_SIZE` にある。回数ごとの内訳（どちらが勝ったか、負けた側の応答の種類）はコマンドの出力で読める。
+
+署名検証を切っていても、SQS の呼び出しにはサービス名 `sqs` を含む Authorization ヘッダーが要る（署名の値は検証されない）。ヘッダーが無いと `UnknownService` が返る。DynamoDB はヘッダー無しで届く。
+
+## 観察したこと
+
+項目の形は、パーティションキー `runId`、ソートキー `itemId`（ボスは `BOSS`、攻撃結果は `ATTACK#<attackId>`）。ボスは `hp` と `version` を持ち、討伐時に `finishingAttackId` と `winnerPlayerId` が加わる。
+
+### DynamoDB：テーブル
+
+| 操作 | 観察した結果 |
+|---|---|
+| `CreateTable`（複合キー、オンデマンド） | 成功。応答の `TableStatus` は `CREATING` |
+| 作成の応答を受けた直後に `PutItem` | `ResourceNotFoundException` |
+| `DescribeTable` が `ACTIVE` を返してから `PutItem` | 成功。`ACTIVE` は最初の問い合わせで返った |
+| 同じ名前でもう一度 `CreateTable` | `ResourceInUseException`。既存のテーブルはそのまま使える |
+| 実行ごとに別のテーブル：同じキーのボスを 2 つのテーブルに置き、片方だけ攻撃 | 攻撃した側だけ HP が減る |
+| 1 つのテーブルで `runId` をキーに含める：2 つの `runId` のボスを置き、片方だけ攻撃 | 攻撃した側だけ HP が減る |
+| `DeleteTable` の直後に `DescribeTable` | `DELETING`。すぐには `ResourceNotFoundException` に変わらず、問い合わせを繰り返して待つ必要があった（作成の待ちより長い） |
+| 削除が終わったテーブルへ `PutItem` | `ResourceNotFoundException` |
+| 同じ名前で作り直して、削除前の項目を読む | 項目なし |
+
+### DynamoDB：条件付き更新
+
+| 操作 | 観察した結果 |
+|---|---|
+| バージョン一致と「HP がダメージ以上」を条件に HP を減らす `UpdateItem`（`ReturnValues: ALL_NEW`） | 成功。更新後の項目が `Attributes` で返る |
+| 古いバージョンを条件に `UpdateItem`（`ReturnValuesOnConditionCheckFailure: ALL_OLD`） | `ConditionalCheckFailedException`。応答の `Item` に現在の項目（新しいバージョンと HP）が入る |
+| バージョンは合っているが、残り HP より大きいダメージの `UpdateItem` | `ConditionalCheckFailedException` |
+| 条件不一致のあとで `GetItem`（`ConsistentRead`） | ボスは変わっていない |
+
+### DynamoDB：トランザクションと再送
+
+1 回の `TransactWriteItems` に、ボスの条件付き `Update` と、攻撃結果の `attribute_not_exists(itemId)` 付き `Put` をこの順で入れた。
+
+| 操作 | 観察した結果 |
+|---|---|
+| 未処理の攻撃を、最新のバージョンを条件にして送る | 成功。ボスの HP とバージョン、攻撃結果の両方が確定する |
+| 別の攻撃ID を、古いバージョンを条件にして送る | `TransactionCanceledException`。`CancellationReasons` は `[ConditionalCheckFailed, None]` で、ボス側の理由の `Item` に現在のボスが入る。攻撃結果は保存されず、ボスも変わらない |
+| 確定済みの攻撃ID を、最新のバージョンを条件にして再送する | `TransactionCanceledException`。`CancellationReasons` は `[None, ConditionalCheckFailed]` で、攻撃結果側の理由の `Item` に保存済みの結果が入る。ボスは変わらない |
+| 確定済みの攻撃ID を、古いバージョンのまま再送する | `TransactionCanceledException`。`CancellationReasons` は `[ConditionalCheckFailed, ConditionalCheckFailed]`。ボスは変わらない |
+| 再送のあとで、攻撃結果を `GetItem`（`ConsistentRead`） | 最初に確定した結果がそのまま読める |
+| `runId` を条件に `Query`（`ConsistentRead`） | ボスと、確定した攻撃の結果だけが返る |
+
+`CancellationReasons` の並びは `TransactItems` の並びと同じで、どちらの条件が外れたかを位置で読める。
+
+### DynamoDB：競合
+
+HP1 のボスに対し、別ID の攻撃のトランザクションを `Promise.all` で同時に送った。2 人の場合と、もっと多い人数の場合を、それぞれ新しい `runId` で繰り返した。送り出す順は回ごとにずらした。
+
+| 操作 | 観察した結果 |
+|---|---|
+| 同時に送る | すべての回で、成功したのはちょうど 1 件。複数の攻撃が確定した回は無い |
+| 勝った側 | 回によって変わる |
+| 負けた側が受けた応答 | すべて `TransactionCanceledException` の `[ConditionalCheckFailed, None]`。`TransactionConflict` や `TransactionConflictException` は一度も返らなかった |
+| 直後に一貫した読み取りで読む | すべての回で、HP は 0、バージョンは 1 つだけ進み、決定打・勝者・ただ 1 件の命中の記録が、成功した攻撃を指している |
+| 負けた側が読み直し、ボスの `ConditionCheck`（バージョン一致）と「討伐後」の結果の `Put` を 1 回の `TransactWriteItems` で送る（負けた側どうしは同時） | すべて成功。ボスと勝者は変わらない |
+| 勝った攻撃を同じID で再送する | `TransactionCanceledException`。ボス、勝者、命中の記録は変わらない |
+
+### SQS
+
+可視性タイムアウトは `CreateQueue` の属性 `VisibilityTimeout` で短くした。
+
+| 操作 | 観察した結果 |
+|---|---|
+| `CreateQueue` の直後に、本文（JSON）とメッセージ属性に attackId を載せて `SendMessage` → `ReceiveMessage` | 本文と属性がそのまま返る。`MessageId` は送信の応答と同じ。`ApproximateReceiveCount` は 1 |
+| 削除せずに、すぐもう一度 `ReceiveMessage` | 何も受信しない |
+| 削除しないまま、短い待ち受け（`WaitTimeSeconds`）の `ReceiveMessage` を繰り返す | 同じメッセージを再び受信する。`MessageId` は変わらず、`ReceiptHandle` は変わり、`ApproximateReceiveCount` は 2 になる |
+| 再配信で受け取った `ReceiptHandle` で `DeleteMessage` → `GetQueueAttributes` | 成功。見えているメッセージも、見えていないメッセージも 0 |
+| 別の攻撃を送信 → 受信 → すぐ `DeleteMessage` → 可視性タイムアウトより長く待ち受ける `ReceiveMessage` | 何も受信しない（削除したメッセージは再配信されない） |
+| `DeleteQueue` のあとで `SendMessage` | `QueueDoesNotExist` |
+
+## 世界ボス戦にとっての意味
+
+**参照構成は、仕様の候補どおり DynamoDB のトランザクションで成立する。代替方式は要らない。**
+
+### データ更新に使う API
+
+同期構成では受付が、非同期構成ではキューを読むワーカーが、次の手順を行う。
+
+1. `GetItem`（`ConsistentRead`）でボスを読む
+2. HP が残っていれば、`TransactWriteItems` で「ボスの `Update`（条件：読んだバージョンのまま、かつ HP がダメージ以上。HP が 0 になる更新なら勝者と決定打も書く）」と「攻撃結果の `Put`（条件：`attribute_not_exists(itemId)`）」をまとめて確定する
+3. HP が残っていなければ、`TransactWriteItems` で「ボスの `ConditionCheck`（読んだバージョンのまま）」と「討伐後の結果の `Put`（同じ条件）」を確定する
+4. `TransactionCanceledException` を受けたら `CancellationReasons` を位置で読む。攻撃結果側が `ConditionalCheckFailed` なら再送なので、理由の `Item`（`ReturnValuesOnConditionCheckFailure: ALL_OLD` を付けておく）か `GetItem` で保存済みの結果を返す。ボス側だけが `ConditionalCheckFailed` なら 1 に戻って再判定する
+5. 非同期構成では、結果が確定した（または再送と分かった）あとで `DeleteMessage` を呼ぶ。確定の前に止まったワーカーのメッセージは可視性タイムアウト後に再配信され、同じ attackId で 2〜4 をやり直せる
+
+観戦画面と観察パネルは、`runId` を条件にした `Query`（`ConsistentRead`）でボスと攻撃結果をまとめて読める。
+
+攻撃の同一性は本文の attackId で運ぶ。`MessageId` は再配信では変わらないが、同じ攻撃を端末が送り直すと別の `MessageId` になるので、重複の判定には使わない。
+
+### 実行ごとの分離（T03 への提案）
+
+- **テーブルは 1 つにして、`runId` をパーティションキーに含める。** 実行ごとにテーブルを作る方式も成立するが、作成の直後は書き込めず `DescribeTable` で `ACTIVE` を待つ必要があり、削除は完了までさらに時間がかかる。1 つのテーブルなら、実行の開始は新しい `runId` でボスを `PutItem` するだけで済み、前の実行の HP は混ざらない
+- テーブルの用意は、`CreateTable` → `ResourceInUseException` は「既にある」として扱う → `DescribeTable` が `ACTIVE` を返すまで待つ、の順にする
+- **キューは実行ごとに作る。** 1 つのキューを使い回すと、前の実行で削除されなかったメッセージが次の実行に再配信される。`CreateQueue` の直後から送受信でき、`DeleteQueue` で片付けられる
+- エミュレーターを止めると、テーブルもキューも消える
+
+## 確認していないこと
+
+- AWS SDK 経由・署名ありの経路（`pnpm emulator:start` のコンテナ）。この確認は署名検証を切ったコンテナへの HTTP 呼び出しだけで行った。T03 で確かめる
+- エミュレーターの版の固定。`src/emulator/Dockerfile` は配布元の最新の長期サポート版を取得するので、イメージを作り直すと版が変わりうる。この文書は確認した版を記録しているだけで、取得する版は固定していない
+- 競合時の `TransactionConflict`（取り消し理由）と `TransactionConflictException`。この版では一度も観察できなかった。実装では、条件不一致と同じく「読み直して再判定」に含めておくのが安全
+- `ClientRequestToken` によるトランザクションの冪等性、`TransactGetItems`、二次索引、TTL
+- 再配信のあとに古い `ReceiptHandle` で `DeleteMessage` したときの応答、`ChangeMessageVisibility`、FIFO キュー、デッドレターキュー、複数のワーカーによる同時受信
+- 再配信までの時間の正確さ（短い待ち受けを繰り返して、再配信されることだけを確かめた）
+- Lambda 連携、広域ネットワークの再現（範囲外）
+- Linux と Windows での起動（macOS + colima でだけ実行した）
