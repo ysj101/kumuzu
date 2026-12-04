@@ -15,4 +15,7 @@ export const UNREACHABLE_GATEWAY: MessagingGateway = {
   sendMessage: unreachable,
   publish: unreachable,
   receiveAndDelete: unreachable,
+  receive: unreachable,
+  deleteMessage: unreachable,
+  deleteQueue: unreachable,
 };

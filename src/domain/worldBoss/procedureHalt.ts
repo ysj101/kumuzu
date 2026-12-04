@@ -3,7 +3,7 @@ import { EXPERIMENT_ACTION_LABEL } from "./experimentProcedure.ts";
 import { runFailureReasonOf } from "./runFailureReason.ts";
 
 const deliveryFailuresOf = ({ attackId, response }: ReleasedDelivery): string[] =>
-  response.status === "confirmed"
+  response.status === "confirmed" || response.status === "accepted"
     ? []
     : [`攻撃 ${attackId} を受付に届けられませんでした: ${runFailureReasonOf(response)}`];
 

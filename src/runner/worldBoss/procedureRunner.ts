@@ -22,6 +22,7 @@ import {
   releaseToTerminals,
   resendDecisiveFromTerminal,
 } from "./terminalReflection.ts";
+import { resumeTallyWorker, stopTallyWorker } from "./workerControl.ts";
 
 type AwaitObservationStep = Extract<ExperimentStep, { action: "awaitObservation" }>;
 
@@ -114,6 +115,10 @@ const executeStep = async (
       return refreshTerminals(dependencies, runId, step);
     case "observe":
       return observeConfirmedState(dependencies, runId);
+    case "stopWorker":
+      return stopTallyWorker(dependencies, runId);
+    case "resumeWorker":
+      return resumeTallyWorker(dependencies, runId);
   }
 };
 

@@ -5,8 +5,17 @@ import type { ObservationEvent } from "./observationEvent.ts";
 import { observationSourceSchema } from "./observationPoint.ts";
 import { playerIdSchema } from "./player.ts";
 
+const attackStagePointSchema = z.enum([
+  "pressed",
+  "held",
+  "released",
+  "accepted",
+  "enqueued",
+  "confirmed",
+]);
+
 const attackStageSchema = z.object({
-  point: z.enum(["pressed", "held", "released", "accepted", "confirmed"]),
+  point: attackStagePointSchema,
   sequence: z.int().positive(),
   source: observationSourceSchema,
   status: z.enum(["observed", "failed"]),
@@ -23,15 +32,12 @@ export const attackProgressSchema = z.object({
 });
 export type AttackProgress = z.infer<typeof attackProgressSchema>;
 
-type AttackEvent = Exclude<
-  ObservationEvent,
-  { point: "terminalReflected" } | { point: "confirmedStateRead" }
->;
+type AttackEvent = Extract<ObservationEvent, { point: AttackStage["point"] }>;
 
 const NEVER_OBSERVED_SEQUENCE = 0;
 
-const attackEventsOf = (event: ObservationEvent): AttackEvent[] =>
-  event.point === "terminalReflected" || event.point === "confirmedStateRead" ? [] : [event];
+const isAttackEvent = (event: ObservationEvent): event is AttackEvent =>
+  attackStagePointSchema.safeParse(event.point).success;
 
 const stageOf = ({ point, sequence, source, outcome }: AttackEvent): AttackStage => ({
   point,
@@ -68,7 +74,7 @@ const progressOf = (first: AttackEvent, events: AttackEvent[]): AttackProgress =
 export const attackProgressesOf = (events: ObservationEvent[]): AttackProgress[] => {
   const attackEvents = events
     .toSorted((earlier, later) => earlier.sequence - later.sequence)
-    .flatMap(attackEventsOf);
+    .filter(isAttackEvent);
   const firstEvents = attackEvents.filter(
     (event, index) =>
       attackEvents.findIndex((other) => other.attackId === event.attackId) === index,

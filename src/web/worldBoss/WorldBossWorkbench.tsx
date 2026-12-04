@@ -10,6 +10,7 @@ import { DeclarationForm, EMPTY_DECLARATION } from "./DeclarationForm.tsx";
 import { MatchBoard } from "./MatchBoard.tsx";
 import { RunStarter } from "./RunStarter.tsx";
 import { RunSummary } from "./RunSummary.tsx";
+import { TallyWorkerSection } from "./TallyWorkerSection.tsx";
 import { TroubleNotice } from "./TroubleNotice.tsx";
 import { useWorldBossRun } from "./useWorldBossRun.ts";
 import { WorldBossBrief } from "./WorldBossBrief.tsx";
@@ -46,6 +47,7 @@ export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
         <section className="run-area" aria-label="実行と観察">
           <RunStarter
             problems={problems}
+            mode={resolution.status === "resolved" ? resolution.execution.mode : null}
             busy={worldBossRun.busy}
             onStart={(initialHp, experiment) =>
               void worldBossRun.start(initialHp, configuration, experiment)
@@ -55,6 +57,7 @@ export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
           {worldBossRun.active !== null && (
             <>
               <RunSummary run={worldBossRun.active.run} current={snapshot} />
+              <TallyWorkerSection run={worldBossRun.active.run} />
               <MatchBoard active={worldBossRun.active} match={worldBossRun} />
             </>
           )}

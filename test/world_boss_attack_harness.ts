@@ -13,6 +13,7 @@ import type { AttackResult, ConfirmedSnapshot } from "../src/domain/worldBoss/bo
 import type {
   ExpectedOutcome,
   ExperimentScenario,
+  ReferenceConfiguration,
 } from "../src/domain/worldBoss/experimentExpectation.ts";
 import type { ObservationLog } from "../src/domain/worldBoss/observationEvent.ts";
 import {
@@ -73,9 +74,12 @@ export const pressedAttacksOf = (scenario: ExperimentScenario): SubmitAttackRequ
       : [],
   );
 
-const referenceSyncOutcomesOf = (scenario: ExperimentScenario): ExpectedOutcome[] =>
+const expectedOutcomesOf = (
+  scenario: ExperimentScenario,
+  configuration: ReferenceConfiguration,
+): ExpectedOutcome[] =>
   scenario.expectations.flatMap((expectation) => {
-    if (expectation.configuration !== "referenceSync") {
+    if (expectation.configuration !== configuration) {
       return [];
     }
     return expectation.kind === "oneOfOutcomes" ? expectation.outcomes : [expectation.outcome];
@@ -84,8 +88,9 @@ const referenceSyncOutcomesOf = (scenario: ExperimentScenario): ExpectedOutcome[
 export const matchingOutcomeOf = (
   scenario: ExperimentScenario,
   confirmed: ConfirmedSnapshot,
+  configuration: ReferenceConfiguration = "referenceSync",
 ): ExpectedOutcome => {
-  const outcome = referenceSyncOutcomesOf(scenario).find((candidate) => {
+  const outcome = expectedOutcomesOf(scenario, configuration).find((candidate) => {
     try {
       assert.deepEqual(confirmed, candidate.confirmed);
       return true;

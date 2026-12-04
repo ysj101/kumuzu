@@ -33,9 +33,12 @@ const PROVENANCE_ACT: Record<ObservationPoint, string> = {
   held: "で保留",
   released: "で解放",
   accepted: "に到達",
+  enqueued: "への送信成功",
   confirmed: "で確認",
   terminalReflected: "に表示",
   confirmedStateRead: "で確認",
+  workerStopped: "で集計ワーカーを停止",
+  workerResumed: "で集計ワーカーを再開",
 };
 
 const FAILED_ACT = "で失敗";
@@ -91,7 +94,11 @@ const detailOf = (event: ObservationEvent): string => {
     case "released":
       return `保留点：${HOLD_POINT_LABEL[event.outcome.response.holdPoint]}`;
     case "accepted":
+    case "workerStopped":
+    case "workerResumed":
       return "";
+    case "enqueued":
+      return `MessageId ${event.outcome.response.messageId}`;
     case "confirmed":
       return resultDetailOf(event.outcome.response);
     case "terminalReflected":

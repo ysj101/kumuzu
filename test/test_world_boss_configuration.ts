@@ -23,7 +23,9 @@ import {
   removeResource,
   renameResource,
 } from "../src/domain/worldBoss/configurationEditing.ts";
+import { referenceConfigurationSchema } from "../src/domain/worldBoss/experimentExpectation.ts";
 import {
+  REFERENCE_ASYNC_CONFIGURATION,
   REFERENCE_CONFIGURATIONS,
   REFERENCE_SYNC_CONFIGURATION,
 } from "../src/domain/worldBoss/referenceConfigurations.ts";
@@ -57,10 +59,24 @@ test("最初の構成には、ローカル処理部品が種別ごとに 1 個�
   assert.ok(isValid(INITIAL_CONFIGURATION));
 });
 
-test("参照の同期構成は、契約の名前 referenceSync で読み込め、定義に合う", () => {
+test("参照の同期構成と非同期構成は、契約の名前で読み込め、定義に合う", () => {
   assert.equal(REFERENCE_CONFIGURATIONS.referenceSync, REFERENCE_SYNC_CONFIGURATION);
-  assert.equal(REFERENCE_CONFIGURATIONS.referenceAsync, undefined);
+  assert.equal(REFERENCE_CONFIGURATIONS.referenceAsync, REFERENCE_ASYNC_CONFIGURATION);
+  assert.deepEqual(Object.keys(REFERENCE_CONFIGURATIONS), referenceConfigurationSchema.options);
   assert.ok(isValid(REFERENCE_SYNC_CONFIGURATION));
+  assert.ok(isValid(REFERENCE_ASYNC_CONFIGURATION));
+});
+
+test("参照の非同期構成は、同期構成の部品にキューを足し、部品どうしが重ならない", () => {
+  const positions = REFERENCE_ASYNC_CONFIGURATION.nodes.map(
+    ({ position }) => `${position.x},${position.y}`,
+  );
+
+  assert.deepEqual(
+    REFERENCE_ASYNC_CONFIGURATION.nodes.map((node) => node.kind).toSorted(),
+    [...REFERENCE_SYNC_CONFIGURATION.nodes.map((node) => node.kind), "sqsQueue"].toSorted(),
+  );
+  assert.equal(new Set(positions).size, positions.length);
 });
 
 test("操作は、決まった端点の組にだけ引ける", () => {

@@ -26,6 +26,7 @@ import {
   E2_REFERENCE_SYNC_LOG,
   E5_SIMULTANEOUS_AND_RESEND,
 } from "../world_boss_fixtures.ts";
+import { emulatorAsyncPath } from "./emulator_async_path.ts";
 
 const E2_ROUNDS = 10;
 const E5_ROUNDS = 10;
@@ -39,6 +40,7 @@ const emulatorDependencies = (): WorldBossDependencies => ({
   registry: createWorldBossRunRegistry(),
   observations: createObservationRecorder(),
   experimentRig: createExperimentRig(),
+  asyncPath: emulatorAsyncPath(),
   issueRunId: () => `experiment-${randomUUID()}`,
   now: () => new Date(),
 });

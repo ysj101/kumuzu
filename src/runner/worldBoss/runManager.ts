@@ -18,6 +18,7 @@ import type { EmulatorHealth } from "../../emulator/health.ts";
 import { EMULATOR_START_COMMAND } from "../../emulator/location.ts";
 import { describeError } from "../describeError.ts";
 import { EmulatorUnreachableError } from "../emulatorUnreachableError.ts";
+import type { AsyncPath } from "./asyncPath.ts";
 import type { ExperimentRig } from "./experimentRig.ts";
 import type { ObservationRecorder } from "./observationRecorder.ts";
 import type { WorldBossRunRegistry } from "./runRegistry.ts";
@@ -29,6 +30,7 @@ export type WorldBossDependencies = {
   registry: WorldBossRunRegistry;
   observations: ObservationRecorder;
   experimentRig: ExperimentRig;
+  asyncPath: AsyncPath;
   issueRunId: () => RunId;
   now: () => Date;
 };
@@ -64,7 +66,7 @@ const initializeAndRead = async (
 type RunSettings = { initialHp: number; configuration: WorldBossConfigurationSnapshot };
 
 const startIssuedRun = async (
-  { store, registry, now }: WorldBossDependencies,
+  { store, registry, observations, asyncPath, now }: WorldBossDependencies,
   runId: RunId,
   settings: RunSettings,
 ): Promise<StartRunResponse> => {
@@ -73,6 +75,7 @@ const startIssuedRun = async (
   }
   const confirmed = await initializeAndRead(store, runId, settings.initialHp);
   const run: WorldBossRun = { runId, ...settings, startedAt: now().toISOString(), endedAt: null };
+  await asyncPath.open(run, { store, observations });
   registry.add(run);
   return { status: "started", run, confirmed };
 };
@@ -136,7 +139,7 @@ export const readRunState = async (
 
 // 終了済みの実行に対しては、保存先に触れずに同じ結果を返す
 export const endRun = async (
-  { store, registry, now }: WorldBossDependencies,
+  { store, registry, asyncPath, now }: WorldBossDependencies,
   runId: RunId,
 ): Promise<EndRunResponse | UnknownRun> => {
   const run = registry.find(runId);
@@ -147,6 +150,8 @@ export const endRun = async (
     return { status: "ended", run };
   }
   try {
+    // 集計ワーカーを先に終わらせて、項目を消したあとの確定を防ぐ
+    await asyncPath.close(runId);
     await store.deleteRun(runId);
     return { status: "ended", run: registry.markEnded(runId, now().toISOString()) };
   } catch (error) {

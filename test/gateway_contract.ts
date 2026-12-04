@@ -5,6 +5,9 @@ import { z } from "zod";
 import type { MessagingGateway, QueueRef } from "../src/runner/messagingGateway.ts";
 
 const UNIQUE_SUFFIX_LENGTH = 8;
+const SHORT_VISIBILITY_TIMEOUT_SECONDS = 1;
+const REDELIVERY_WAIT_SECONDS = 5;
+const NO_WAIT = { waitSeconds: 0 };
 
 // 本物のエミュレーターでは前回の実行のリソースが残るので、実行ごとに違う名前を使う
 const uniqueName = (purpose: string): string =>
@@ -26,14 +29,123 @@ const subscribeAllowed = async (
   return (await gateway.subscribe(topicArn, queue.queueArn)).subscriptionArn;
 };
 
-// メモリ内実装と本物の実装に同じ検証を通し、偽物が実機の挙動から離れないようにする
-export const describeGatewayContract = (
+const bodiesOf = (messages: { body: string }[]): string[] => messages.map(({ body }) => body);
+
+// メモリ内実装と本物の実装に同じ検証を通し、偽物が実機の挙動から離れないようにする。
+// expireVisibility は、可視性タイムアウトを時間で進めない実装が、経過したことにするために使う
+export const describeGatewayContract = <Gateway extends MessagingGateway>(
   implementation: string,
-  createGateway: () => MessagingGateway,
+  createGateway: () => Gateway,
+  expireVisibility: (gateway: Gateway, queueUrl: string) => void = () => undefined,
 ): void => {
-  const contract = (name: string, body: (gateway: MessagingGateway) => Promise<void>): void => {
+  const contract = (name: string, body: (gateway: Gateway) => Promise<void>): void => {
     test(`${implementation}: ${name}`, () => body(createGateway()));
   };
+
+  contract(
+    "受信しただけのメッセージは消えず、すぐには見えないが、あとで再び受信できる",
+    async (gateway) => {
+      const queue = await gateway.ensureQueue(uniqueName("attacks"), {
+        visibilityTimeoutSeconds: SHORT_VISIBILITY_TIMEOUT_SECONDS,
+      });
+      try {
+        const sent = await gateway.sendMessage(queue.queueUrl, "kept");
+
+        const first = await gateway.receive(queue.queueUrl, NO_WAIT);
+        const whileHeld = await gateway.receive(queue.queueUrl, NO_WAIT);
+        expireVisibility(gateway, queue.queueUrl);
+        const redelivered = await gateway.receive(queue.queueUrl, {
+          waitSeconds: REDELIVERY_WAIT_SECONDS,
+        });
+
+        assert.deepEqual(bodiesOf(first), ["kept"]);
+        assert.deepEqual(whileHeld, []);
+        assert.deepEqual(bodiesOf(redelivered), ["kept"]);
+        assert.deepEqual(
+          [first[0]?.messageId, redelivered[0]?.messageId],
+          [sent.messageId, sent.messageId],
+        );
+        assert.notEqual(redelivered[0]?.receiptHandle, first[0]?.receiptHandle);
+      } finally {
+        await gateway.deleteQueue(queue.queueUrl);
+      }
+    },
+  );
+
+  contract("受信して削除したメッセージは、再び受信されない", async (gateway) => {
+    const queue = await gateway.ensureQueue(uniqueName("attacks"), {
+      visibilityTimeoutSeconds: SHORT_VISIBILITY_TIMEOUT_SECONDS,
+    });
+    try {
+      await gateway.sendMessage(queue.queueUrl, "deleted");
+      await gateway.sendMessage(queue.queueUrl, "kept");
+      const received = await gateway.receive(queue.queueUrl, NO_WAIT);
+      const deleted = received.find(({ body }) => body === "deleted");
+      assert.ok(deleted, JSON.stringify(received));
+
+      await gateway.deleteMessage(queue.queueUrl, deleted.receiptHandle);
+      expireVisibility(gateway, queue.queueUrl);
+      const redelivered = await gateway.receive(queue.queueUrl, {
+        waitSeconds: REDELIVERY_WAIT_SECONDS,
+      });
+
+      assert.deepEqual(bodiesOf(received).toSorted(), ["deleted", "kept"]);
+      assert.deepEqual(bodiesOf(redelivered), ["kept"]);
+    } finally {
+      await gateway.deleteQueue(queue.queueUrl);
+    }
+  });
+
+  contract(
+    "待ち受け中の受信は、メッセージが届いたら待ち受けの上限を待たずに返る",
+    async (gateway) => {
+      const queue = await gateway.ensureQueue(uniqueName("attacks"));
+      try {
+        const waiting = gateway.receive(queue.queueUrl, { waitSeconds: REDELIVERY_WAIT_SECONDS });
+        const sent = await gateway.sendMessage(queue.queueUrl, "arrived");
+
+        assert.deepEqual(
+          (await waiting).map(({ messageId, body }) => [messageId, body]),
+          [[sent.messageId, "arrived"]],
+        );
+      } finally {
+        await gateway.deleteQueue(queue.queueUrl);
+      }
+    },
+  );
+
+  contract(
+    "待ち受けを中断すると受信は失敗し、あとから送ったメッセージは次の受信で読める",
+    async (gateway) => {
+      const queue = await gateway.ensureQueue(uniqueName("attacks"));
+      const interruption = new AbortController();
+      try {
+        const waiting = gateway.receive(queue.queueUrl, {
+          waitSeconds: REDELIVERY_WAIT_SECONDS,
+          signal: interruption.signal,
+        });
+        interruption.abort();
+        await assert.rejects(waiting);
+        await gateway.sendMessage(queue.queueUrl, "after-interruption");
+
+        assert.deepEqual(bodiesOf(await gateway.receive(queue.queueUrl, NO_WAIT)), [
+          "after-interruption",
+        ]);
+      } finally {
+        await gateway.deleteQueue(queue.queueUrl);
+      }
+    },
+  );
+
+  contract("削除したキューには送信も受信もできず、無いキューの削除は成功する", async (gateway) => {
+    const queue = await gateway.ensureQueue(uniqueName("attacks"));
+
+    await gateway.deleteQueue(queue.queueUrl);
+
+    await assert.rejects(gateway.sendMessage(queue.queueUrl, "x"));
+    await assert.rejects(gateway.receive(queue.queueUrl, NO_WAIT));
+    await gateway.deleteQueue(queue.queueUrl);
+  });
 
   contract("同じ名前のキューとトピックは作り直しても同じものを返す", async (gateway) => {
     const queueName = uniqueName("queue");

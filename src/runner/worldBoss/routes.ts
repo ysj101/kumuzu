@@ -4,6 +4,7 @@ import { startRunRequestSchema } from "../../domain/worldBoss/run.ts";
 import { parseRequestBody } from "../requestBody.ts";
 import { readObservations, receiveAttack } from "./attackReception.ts";
 import { createExperimentRoutes } from "./experimentRoutes.ts";
+import { createWorkerRoutes } from "./workerRoutes.ts";
 import {
   endRun,
   readRunState,
@@ -31,6 +32,7 @@ export const createWorldBossRoutes = (dependencies: WorldBossDependencies): Hono
   const routes = new Hono();
   routes.route("/", createExperimentRoutes(dependencies, refusedRunResponse));
   routes.route("/", createTerminalRoutes(dependencies, refusedRunResponse));
+  routes.route("/", createWorkerRoutes(dependencies, refusedRunResponse));
   routes.post("/runs", async (context) => {
     const parsed = await parseRequestBody(context, startRunRequestSchema);
     return parsed.ok

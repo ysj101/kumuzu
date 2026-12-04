@@ -26,6 +26,7 @@ import {
   submitAttack,
 } from "../world_boss_attack_harness.ts";
 import { E1_NORMAL, E5_SIMULTANEOUS_AND_RESEND } from "../world_boss_fixtures.ts";
+import { emulatorAsyncPath } from "./emulator_async_path.ts";
 
 const E5_ROUNDS = 20;
 
@@ -50,6 +51,7 @@ const emulatorApp = (): Hono =>
       registry: createWorldBossRunRegistry(),
       observations: createObservationRecorder(),
       experimentRig: createExperimentRig(),
+      asyncPath: emulatorAsyncPath(),
       issueRunId: () => `sync-attack-${randomUUID()}`,
       now: () => new Date(),
     },

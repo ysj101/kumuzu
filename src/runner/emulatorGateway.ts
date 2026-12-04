@@ -9,7 +9,9 @@ import {
 import {
   CreateQueueCommand,
   DeleteMessageCommand,
+  DeleteQueueCommand,
   GetQueueAttributesCommand,
+  QueueDoesNotExist,
   ReceiveMessageCommand,
   SendMessageCommand,
   SetQueueAttributesCommand,
@@ -21,7 +23,13 @@ import {
   reportingUnreachable,
   type EmulatorConnectionDependencies,
 } from "./emulatorConnection.ts";
-import type { MessagingGateway, ReceivedMessage, SubscriptionRef } from "./messagingGateway.ts";
+import type {
+  HeldMessage,
+  MessagingGateway,
+  QueueOptions,
+  ReceivedMessage,
+  SubscriptionRef,
+} from "./messagingGateway.ts";
 import { queuePolicyAllowingTopics } from "./queuePolicy.ts";
 
 const RECEIVE_BATCH_SIZE = 10;
@@ -49,9 +57,17 @@ const toSubscriptionRef = (subscription: {
   queueArn: required(subscription.Endpoint, "Endpoint"),
 });
 
+const queueAttributesOf = ({ visibilityTimeoutSeconds }: QueueOptions = {}):
+  Record<string, string> | undefined =>
+  visibilityTimeoutSeconds === undefined
+    ? undefined
+    : { VisibilityTimeout: String(visibilityTimeoutSeconds) };
+
 const operations = (clients: Clients): MessagingGateway => ({
-  ensureQueue: async (queueName) => {
-    const created = await clients.sqs.send(new CreateQueueCommand({ QueueName: queueName }));
+  ensureQueue: async (queueName, options) => {
+    const created = await clients.sqs.send(
+      new CreateQueueCommand({ QueueName: queueName, Attributes: queueAttributesOf(options) }),
+    );
     const queueUrl = required(created.QueueUrl, "QueueUrl");
     const described = await clients.sqs.send(
       new GetQueueAttributesCommand({ QueueUrl: queueUrl, AttributeNames: ["QueueArn"] }),
@@ -126,6 +142,35 @@ const operations = (clients: Clients): MessagingGateway => ({
       body: message.Body ?? "",
     }));
   },
+  receive: async (queueUrl, { waitSeconds, signal }) => {
+    const received = await clients.sqs.send(
+      new ReceiveMessageCommand({
+        QueueUrl: queueUrl,
+        MaxNumberOfMessages: RECEIVE_BATCH_SIZE,
+        WaitTimeSeconds: waitSeconds,
+      }),
+      { abortSignal: signal },
+    );
+    return (received.Messages ?? []).map((message): HeldMessage => ({
+      messageId: required(message.MessageId, "MessageId"),
+      body: message.Body ?? "",
+      receiptHandle: required(message.ReceiptHandle, "ReceiptHandle"),
+    }));
+  },
+  deleteMessage: async (queueUrl, receiptHandle) => {
+    await clients.sqs.send(
+      new DeleteMessageCommand({ QueueUrl: queueUrl, ReceiptHandle: receiptHandle }),
+    );
+  },
+  deleteQueue: async (queueUrl) => {
+    try {
+      await clients.sqs.send(new DeleteQueueCommand({ QueueUrl: queueUrl }));
+    } catch (error) {
+      if (!(error instanceof QueueDoesNotExist)) {
+        throw error;
+      }
+    }
+  },
 });
 
 export type EmulatorGatewayDependencies = EmulatorConnectionDependencies;
@@ -148,7 +193,7 @@ export const createEmulatorGateway = ({
       }
     });
   return {
-    ensureQueue: (queueName) => run((gateway) => gateway.ensureQueue(queueName)),
+    ensureQueue: (queueName, options) => run((gateway) => gateway.ensureQueue(queueName, options)),
     ensureTopic: (topicName) => run((gateway) => gateway.ensureTopic(topicName)),
     allowTopicsToSend: (queue, topicArns) =>
       run((gateway) => gateway.allowTopicsToSend(queue, topicArns)),
@@ -158,5 +203,9 @@ export const createEmulatorGateway = ({
     sendMessage: (queueUrl, body) => run((gateway) => gateway.sendMessage(queueUrl, body)),
     publish: (topicArn, message) => run((gateway) => gateway.publish(topicArn, message)),
     receiveAndDelete: (queueUrl) => run((gateway) => gateway.receiveAndDelete(queueUrl)),
+    receive: (queueUrl, options) => run((gateway) => gateway.receive(queueUrl, options)),
+    deleteMessage: (queueUrl, receiptHandle) =>
+      run((gateway) => gateway.deleteMessage(queueUrl, receiptHandle)),
+    deleteQueue: (queueUrl) => run((gateway) => gateway.deleteQueue(queueUrl)),
   };
 };

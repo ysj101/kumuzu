@@ -55,6 +55,11 @@ const refreshTerminalsStepSchema = z.object({
 
 const observeStepSchema = z.object({ action: z.literal("observe") });
 
+// 集計ワーカーを通らない構成では何も止めず、適用不能として結果に残る
+const stopWorkerStepSchema = z.object({ action: z.literal("stopWorker") });
+
+const resumeWorkerStepSchema = z.object({ action: z.literal("resumeWorker") });
+
 export const experimentStepSchema = z.discriminatedUnion("action", [
   pressStepSchema,
   holdStepSchema,
@@ -64,6 +69,8 @@ export const experimentStepSchema = z.discriminatedUnion("action", [
   resendDecisiveStepSchema,
   refreshTerminalsStepSchema,
   observeStepSchema,
+  stopWorkerStepSchema,
+  resumeWorkerStepSchema,
 ]);
 export type ExperimentStep = z.infer<typeof experimentStepSchema>;
 
@@ -76,12 +83,15 @@ export const EXPERIMENT_ACTION_LABEL: Record<ExperimentStep["action"], string> =
   resendDecisive: "決定打の再送",
   refreshTerminals: "端末表示の更新",
   observe: "確定状態の観察",
+  stopWorker: "集計ワーカーの停止",
+  resumeWorker: "集計ワーカーの再開",
 };
 
 // heldAttackIds は、保留を仕掛けてあり、まだ解放していない攻撃
 export type ProcedureProgress = {
   pressedBy: ReadonlyMap<AttackId, PlayerId>;
   heldAttackIds: ReadonlySet<AttackId>;
+  workerStopped: boolean;
   problems: readonly string[];
 };
 type Progress = ProcedureProgress;
@@ -134,6 +144,16 @@ const afterResendDecisive = (progress: Progress): Progress =>
     ? progress
     : withProblems(progress, ["押下より前には決定打を再送できません"]);
 
+const afterStopWorker = (progress: Progress): Progress =>
+  progress.workerStopped
+    ? withProblems(progress, ["集計ワーカーはすでに停止しています"])
+    : { ...progress, workerStopped: true };
+
+const afterResumeWorker = (progress: Progress): Progress =>
+  progress.workerStopped
+    ? { ...progress, workerStopped: false }
+    : withProblems(progress, ["停止していない集計ワーカーは再開できません"]);
+
 const afterStep = (progress: Progress, step: ExperimentStep): Progress => {
   switch (step.action) {
     case "press":
@@ -148,13 +168,22 @@ const afterStep = (progress: Progress, step: ExperimentStep): Progress => {
       return afterAwait(progress, step.attackId);
     case "resendDecisive":
       return afterResendDecisive(progress);
+    case "stopWorker":
+      return afterStopWorker(progress);
+    case "resumeWorker":
+      return afterResumeWorker(progress);
     case "refreshTerminals":
     case "observe":
       return progress;
   }
 };
 
-const NOT_STARTED: Progress = { pressedBy: new Map(), heldAttackIds: new Set(), problems: [] };
+const NOT_STARTED: Progress = {
+  pressedBy: new Map(),
+  heldAttackIds: new Set(),
+  workerStopped: false,
+  problems: [],
+};
 
 export const procedureProgressOf = (steps: ExperimentStep[]): ProcedureProgress =>
   steps.reduce(afterStep, NOT_STARTED);

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { attackSchema, type RunId } from "./attack.ts";
+import { attackIdSchema, attackSchema, type RunId } from "./attack.ts";
 import { attackResultSchema } from "./bossState.ts";
 import { observationLogSchema } from "./observationEvent.ts";
 import { runFailureSchema, runPathOf, worldBossRunSchema } from "./run.ts";
@@ -18,8 +18,18 @@ const attackConfirmedSchema = z.object({
   newlyConfirmed: z.boolean(),
 });
 
+// キューへの登録までを終えた応答で、確定結果は待っていない。messageId は SQS が送信に返した MessageId
+const attackAcceptedSchema = z.object({
+  status: z.literal("accepted"),
+  attackId: attackIdSchema,
+  messageId: z.string().min(1),
+});
+
+export type AttackConfirmedResponse = z.infer<typeof attackConfirmedSchema>;
+
 export const submitAttackResponseSchema = z.discriminatedUnion("status", [
   attackConfirmedSchema,
+  attackAcceptedSchema,
   runFailureSchema,
 ]);
 export type SubmitAttackResponse = z.infer<typeof submitAttackResponseSchema>;

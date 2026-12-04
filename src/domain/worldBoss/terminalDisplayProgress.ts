@@ -19,6 +19,7 @@ type ResponseStatusWithoutResult = Exclude<SubmitAttackResponse["status"], "conf
 
 // 確定結果を持たない応答を、端末が攻撃の状態としてどう見せるか。応答の状態を足すときは、ここに足す
 const STATUS_WITHOUT_RESULT: Record<ResponseStatusWithoutResult, AttackDisplayStatus> = {
+  accepted: "accepted",
   emulatorUnreachable: "failed",
   failed: "failed",
 };

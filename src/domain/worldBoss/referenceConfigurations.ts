@@ -46,9 +46,54 @@ export const REFERENCE_SYNC_CONFIGURATION: WorldBossConfiguration = {
   ],
 };
 
-// 読み込める参照構成。まだ用意していない名前は載せない
-export const REFERENCE_CONFIGURATIONS: Partial<
-  Record<ReferenceConfiguration, WorldBossConfiguration>
-> = {
+const REFERENCE_QUEUE_ID = "attackqueue";
+
+// 受付はキューへの登録で応答し、集計ワーカーがキューを読んで確定する構成
+export const REFERENCE_ASYNC_CONFIGURATION: WorldBossConfiguration = {
+  nodes: [
+    ...REFERENCE_SYNC_CONFIGURATION.nodes,
+    {
+      id: REFERENCE_QUEUE_ID,
+      kind: "sqsQueue",
+      label: "attack-queue",
+      position: nextResourcePosition(REFERENCE_SYNC_CONFIGURATION, "sqsQueue"),
+    },
+  ],
+  connections: [
+    {
+      id: "asyncaoisend",
+      sourceNodeId: LOCAL_COMPONENT_ID.aoiTerminal,
+      targetNodeId: LOCAL_COMPONENT_ID.reception,
+      operation: "sendAttack",
+    },
+    {
+      id: "asyncrensend",
+      sourceNodeId: LOCAL_COMPONENT_ID.renTerminal,
+      targetNodeId: LOCAL_COMPONENT_ID.reception,
+      operation: "sendAttack",
+    },
+    {
+      id: "asyncstore",
+      sourceNodeId: LOCAL_COMPONENT_ID.reception,
+      targetNodeId: REFERENCE_QUEUE_ID,
+      operation: "storeAcceptedAttack",
+    },
+    {
+      id: "asyncreceive",
+      sourceNodeId: REFERENCE_QUEUE_ID,
+      targetNodeId: LOCAL_COMPONENT_ID.tallyWorker,
+      operation: "receiveStoredAttack",
+    },
+    {
+      id: "asynchpupdate",
+      sourceNodeId: LOCAL_COMPONENT_ID.tallyWorker,
+      targetNodeId: REFERENCE_TABLE_ID,
+      operation: "updateHpConditionally",
+    },
+  ],
+};
+
+export const REFERENCE_CONFIGURATIONS: Record<ReferenceConfiguration, WorldBossConfiguration> = {
   referenceSync: REFERENCE_SYNC_CONFIGURATION,
+  referenceAsync: REFERENCE_ASYNC_CONFIGURATION,
 };

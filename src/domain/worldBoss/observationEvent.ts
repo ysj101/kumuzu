@@ -37,6 +37,18 @@ const holdResponseSchema = z.object({ holdPoint: holdPointSchema });
 // 端末への応答の中身は accepted には持たせない。端末が何を見せたかは terminalReflected で読む
 const acceptedEventSchema = attackEventOf("accepted", z.null());
 
+// accepted は攻撃が受付に届いたこと、enqueued は SQS が送信を受け付けたこと。失敗は受付が見た失敗として残す
+const enqueuedEventSchema = attackEventOf("enqueued", z.object({ messageId: z.string().min(1) }));
+
+// 集計ワーカーの停止と再開は実験装置の操作で、攻撃にも端末にも結び付かない
+const workerEventOf = <Point extends string>(point: Point) =>
+  eventBaseSchema.extend({
+    point: z.literal(point),
+    attackId: z.null(),
+    terminalPlayerId: z.null(),
+    outcome: outcomeOf(z.null()),
+  });
+
 const terminalReflectedEventSchema = eventBaseSchema.extend({
   point: z.literal("terminalReflected"),
   attackId: attackIdSchema.nullable(),
@@ -56,9 +68,12 @@ export const observationEventSchema = z.discriminatedUnion("point", [
   attackEventOf("held", holdResponseSchema),
   attackEventOf("released", holdResponseSchema),
   acceptedEventSchema,
+  enqueuedEventSchema,
   attackEventOf("confirmed", attackResultSchema),
   terminalReflectedEventSchema,
   confirmedStateReadEventSchema,
+  workerEventOf("workerStopped"),
+  workerEventOf("workerResumed"),
 ]);
 export type ObservationEvent = z.infer<typeof observationEventSchema>;
 

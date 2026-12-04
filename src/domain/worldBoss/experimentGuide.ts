@@ -59,6 +59,10 @@ const instructionOf = (steps: ExperimentStep[], step: ExperimentStep): string =>
         .join("と")}の端末で「表示を更新」を押す`;
     case "observe":
       return `${READ_DATABASE}DB の確定状態、二人の端末の表示、押した順と確定した順を見比べる`;
+    case "stopWorker":
+      return "集計ワーカーの区画で「集計ワーカーを停止」を押す";
+    case "resumeWorker":
+      return "集計ワーカーの区画で「集計ワーカーを再開」を押す";
   }
 };
 
@@ -108,6 +112,10 @@ const matchersOf = (step: Exclude<ExperimentStep, HoldStep>): Matcher[] => {
       return refreshedPlayersOf(step).map(refreshOf);
     case "observe":
       return [stateReadShowing(null)];
+    case "stopWorker":
+      return [(event) => event.point === "workerStopped" && observed(event)];
+    case "resumeWorker":
+      return [(event) => event.point === "workerResumed" && observed(event)];
   }
 };
 

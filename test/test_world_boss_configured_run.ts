@@ -27,6 +27,7 @@ import {
 import {
   AOI,
   connected,
+  NOTIFIER,
   RECEPTION,
   REN,
   withoutConnectionBetween,
@@ -110,15 +111,15 @@ test("線が欠けた構成の開始は、欠けた端点を返し、実行も�
 });
 
 test("まだ実行できない線を含む構成の開始は、理由を返して開始しない", async () => {
-  const withQueue = connected(
-    withResource(REFERENCE_SYNC_CONFIGURATION, "queue001", "sqsQueue"),
-    "line0001",
-    { sourceNodeId: RECEPTION, targetNodeId: "queue001", operation: "storeAcceptedAttack" },
-  );
+  const withNotification = connected(REFERENCE_SYNC_CONFIGURATION, "line0001", {
+    sourceNodeId: NOTIFIER,
+    targetNodeId: AOI,
+    operation: "notifyConfirmedState",
+  });
 
   const refused = await startWith(appWith(worldBossDependencies()), {
     initialHp: 3,
-    configuration: withQueue,
+    configuration: withNotification,
   });
 
   assert.equal(refused.status, "configurationUnresolved");
@@ -127,6 +128,24 @@ test("まだ実行できない線を含む構成の開始は、理由を返し�
     ["notExecutableYet"],
   );
   assert.match(refused.problems[0]?.message ?? "", /この版ではまだ実行できません/);
+});
+
+test("同期の線と非同期の線が混ざった構成の開始は、受付を示して開始しない", async () => {
+  const dependencies = worldBossDependencies();
+  const mixed = connected(
+    withResource(REFERENCE_SYNC_CONFIGURATION, "queue001", "sqsQueue"),
+    "line0001",
+    { sourceNodeId: RECEPTION, targetNodeId: "queue001", operation: "storeAcceptedAttack" },
+  );
+
+  const refused = await startWith(appWith(dependencies), { initialHp: 3, configuration: mixed });
+
+  assert.equal(refused.status, "configurationUnresolved");
+  assert.deepEqual(
+    refused.problems.map((problem) => [problem.kind, problem.nodeId]),
+    [["ambiguousConnection", RECEPTION]],
+  );
+  assert.deepEqual(dependencies.registry.list(), []);
 });
 
 test("構成に問題があれば、エミュレーターに届かなくても設定不足として返す", async () => {
