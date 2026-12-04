@@ -1,10 +1,13 @@
 import { Hono, type Context } from "hono";
 import { submitAttackRequestSchema } from "../../domain/worldBoss/attackSubmission.ts";
 import { startRunRequestSchema } from "../../domain/worldBoss/run.ts";
+import { rerunRequestSchema } from "../../domain/worldBoss/runRecords.ts";
 import { parseRequestBody } from "../requestBody.ts";
 import { readObservations, receiveAttack } from "./attackReception.ts";
+import { listRunRecords } from "./experimentRig.ts";
 import { createExperimentRoutes } from "./experimentRoutes.ts";
 import { createNotificationRoutes } from "./notificationRoutes.ts";
+import { rerunFrom } from "./rerun.ts";
 import { createWorkerRoutes } from "./workerRoutes.ts";
 import {
   endRun,
@@ -40,6 +43,17 @@ export const createWorldBossRoutes = (dependencies: WorldBossDependencies): Hono
     return parsed.ok
       ? context.json(await startRun(dependencies, parsed.body))
       : context.json({ error: parsed.error }, HTTP_BAD_REQUEST);
+  });
+  routes.get("/runs", (context) => context.json(listRunRecords(dependencies)));
+  routes.post("/runs/:runId/reruns", async (context) => {
+    const parsed = await parseRequestBody(context, rerunRequestSchema);
+    if (!parsed.ok) {
+      return context.json({ error: parsed.error }, HTTP_BAD_REQUEST);
+    }
+    const result = await rerunFrom(dependencies, context.req.param("runId"), parsed.body);
+    return result.status === "unknownRun"
+      ? unknownRunResponse(context, result)
+      : context.json(result);
   });
   routes.get("/runs/:runId/confirmed", async (context) => {
     const result = await readRunState(dependencies, context.req.param("runId"));

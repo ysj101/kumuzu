@@ -626,3 +626,156 @@
 .history-provenance {
   font-weight: 700;
 }
+
+/* 実行の一覧と比較。違いのある行は地の色と左の線で示し、未観察は破線の枠で同じ・違うと区別する */
+
+.run-identity,
+.comparison-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.rerun-controls {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.rerun-target select {
+  width: 100%;
+}
+
+.world-boss-runs,
+.run-comparison {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.world-boss-runs th,
+.world-boss-runs td,
+.run-comparison th,
+.run-comparison td {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.world-boss-runs th,
+.run-comparison th {
+  background: var(--paper);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.world-boss-runs tr[data-active="true"] td {
+  background: var(--paper);
+}
+
+.run-state {
+  margin-left: var(--space-2);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.compare-choice label {
+  margin-right: var(--space-2);
+  white-space: nowrap;
+}
+
+.rerun-notes {
+  margin-top: var(--space-1);
+  padding-left: var(--space-4);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.rerun-notes[data-rerun-plan="notReproducible"] {
+  color: var(--failed);
+}
+
+.comparison-premises {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: var(--space-4);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.comparison-caution {
+  color: var(--unconfirmed);
+}
+
+.run-comparison {
+  table-layout: fixed;
+}
+
+.run-comparison thead th:first-child {
+  width: 22%;
+}
+
+.run-comparison thead th:last-child {
+  width: 88px;
+}
+
+.column-configuration {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.column-run {
+  display: block;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.column-declaration {
+  font-weight: 400;
+}
+
+.column-declaration ul {
+  padding-left: var(--space-4);
+}
+
+.run-comparison .comparison-section th {
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 13px;
+}
+
+.run-comparison tr[data-verdict="different"] td,
+.run-comparison tr[data-verdict="different"] th {
+  background: #fdf3dc;
+}
+
+.run-comparison tr[data-verdict="different"] th {
+  border-left: 4px solid var(--unconfirmed);
+}
+
+.run-comparison tr[data-verdict="different"] .verdict {
+  color: var(--unconfirmed);
+  font-weight: 700;
+}
+
+.run-comparison tr[data-verdict="unobserved"] .verdict {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.run-comparison td.fact-unobserved {
+  border-style: dashed;
+}
+
+@media (max-width: 960px) {
+  .rerun-controls {
+    grid-template-columns: 1fr;
+  }
+}

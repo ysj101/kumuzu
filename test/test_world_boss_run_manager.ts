@@ -49,6 +49,8 @@ const registeredRun = (runId: string): WorldBossRun => ({
   initialHp: 3,
   configuration: REFERENCE_SYNC_SNAPSHOT,
   startedAt: FIXED_NOW,
+  declaration: {},
+  rerunOfRunId: null,
   endedAt: null,
 });
 

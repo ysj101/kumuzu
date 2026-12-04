@@ -1,19 +1,5 @@
-import { DECLARATION_PROMPT, type DesignerDeclaration } from "../../domain/worldBoss/challenge.ts";
-
-// 書きかけの宣言。空の項目があってもよい
-export type DeclarationDraft = Record<keyof DesignerDeclaration, string>;
-
-export const EMPTY_DECLARATION: DeclarationDraft = {
-  lastHitRule: "",
-  attackButtonPromise: "",
-  displayDelayTolerance: "",
-};
-
-const DECLARATION_ITEMS: (keyof DesignerDeclaration)[] = [
-  "lastHitRule",
-  "attackButtonPromise",
-  "displayDelayTolerance",
-];
+import { DECLARATION_PROMPT } from "../../domain/worldBoss/challenge.ts";
+import { DECLARATION_ITEMS, type DeclarationDraft } from "../../domain/worldBoss/runDeclaration.ts";
 
 const DECLARATION_ROWS = 2;
 
@@ -39,7 +25,7 @@ export const DeclarationForm = ({ draft, onChange }: DeclarationFormProps) => (
       </label>
     ))}
     <p className="requirement-note">
-      採点には使いません。実験の結果と見比べるために、実行の横に出したままにします。ページを再読み込みすると消えます。
+      採点には使いません。実行を始めるときと、入力を流し直すときに、その時点の宣言を実行に付けて保存します。書かなかった項目は未記入として残ります。実行の一覧と比較で見られます。
     </p>
   </section>
 );

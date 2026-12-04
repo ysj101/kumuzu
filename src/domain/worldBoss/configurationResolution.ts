@@ -46,6 +46,11 @@ type ResolvedRoute = SyncRoute | AsyncRoute;
 // display は、端末の表示の作り方（読直しか通知か）
 export type ResolvedExecution = ResolvedRoute & { display: TerminalDisplaySetup };
 
+export const EXECUTION_MODE_LABEL: Record<ResolvedExecution["mode"], string> = {
+  sync: "同期",
+  async: "非同期",
+};
+
 export const EXECUTION_MODE_SUMMARY: Record<ResolvedExecution["mode"], string> = {
   sync: "同期の構成として実行できます（受付が確定結果を待って応答します）",
   async: "非同期の構成として実行できます（受付はキューへの登録で応答し、集計ワーカーが確定します）",

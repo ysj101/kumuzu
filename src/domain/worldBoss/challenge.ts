@@ -15,6 +15,10 @@ export const designerDeclarationSchema = z.object({
 });
 export type DesignerDeclaration = z.infer<typeof designerDeclarationSchema>;
 
+// 実行に付けて保存する宣言。書かなかった項目は持たない。採点に使わないので、未記入でも実験は始められる
+export const runDeclarationSchema = designerDeclarationSchema.partial();
+export type RunDeclaration = z.infer<typeof runDeclarationSchema>;
+
 export const DECLARATION_PROMPT: Record<keyof DesignerDeclaration, string> = {
   lastHitRule: "あなたのいう「最後」とは何ですか",
   attackButtonPromise: "攻撃ボタンは何を約束しますか",

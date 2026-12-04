@@ -14,6 +14,7 @@ import type { UnnumberedObservation } from "../../domain/worldBoss/observationEv
 import type { PlayerId } from "../../domain/worldBoss/player.ts";
 import { NOTIFICATION_HOLD_NOT_APPLICABLE_REASON } from "../../domain/worldBoss/stepApplicability.ts";
 import { terminalReadingOf } from "../../domain/worldBoss/terminalDisplayLog.ts";
+import { rememberStep } from "./experimentRig.ts";
 import { refusalOf, type RunRefusal } from "./holdGate.ts";
 import { deliverToTerminal } from "./notificationDelivery.ts";
 import { inapplicableReasonFor, usesNotification } from "./runExecution.ts";
@@ -54,7 +55,7 @@ const rememberedIfApplicable = (
   if (refusal !== undefined) {
     return refusal;
   }
-  dependencies.experimentRig.remember(runId, step);
+  rememberStep(dependencies, runId, step);
   const reason = inapplicableReasonFor(dependencies, runId, step);
   return reason === null ? null : { status: "notApplicable", reason };
 };

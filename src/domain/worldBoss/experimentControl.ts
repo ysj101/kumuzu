@@ -187,11 +187,13 @@ export const procedureRunResponseSchema = z.discriminatedUnion("status", [
 ]);
 export type ProcedureRunResponse = z.infer<typeof procedureRunResponseSchema>;
 
-// executedSteps と run.initialHp を合わせると、別の実行にそのまま流し直せる手順になる
+// executedSteps と run.initialHp を合わせると、別の実行にそのまま流し直せる手順になる。
+// stepStartSequences は、各手順を始めた時点で記録済みだった最後の観測番号（まだ無ければ 0）。executedSteps と同じ並び
 export const experimentRecordResponseSchema = z.object({
   status: z.literal("read"),
   run: worldBossRunSchema,
   executedSteps: z.array(experimentStepSchema),
+  stepStartSequences: z.array(z.int().nonnegative()),
   observations: observationLogSchema,
 });
 export type ExperimentRecordResponse = z.infer<typeof experimentRecordResponseSchema>;

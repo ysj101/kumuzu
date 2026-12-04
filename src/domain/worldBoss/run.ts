@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { runIdSchema, type RunId } from "./attack.ts";
 import { confirmedSnapshotSchema } from "./bossState.ts";
-import { initialHpSchema } from "./challenge.ts";
+import { initialHpSchema, runDeclarationSchema } from "./challenge.ts";
 import { worldBossConfigurationSchema } from "./configuration.ts";
 import { configurationProblemSchema } from "./configurationResolution.ts";
 import { worldBossConfigurationSnapshotSchema } from "./configurationSnapshot.ts";
@@ -17,11 +17,14 @@ export const confirmedStatePathOf = (runId: RunId): string => `${runPathOf(runId
 export const endRunPathOf = (runId: RunId): string => `${runPathOf(runId)}/end`;
 
 // 実行部が覚えている一つの実行。終了すると保存先の状態は消え、endedAt だけが残る。
-// configuration は開始時の構成の版で、実行のあいだ変わらない
+// configuration は開始時の構成の版で、実行のあいだ変わらない。
+// declaration は開始時に設計者が書いていた宣言。rerunOfRunId は、入力と制御条件を引き継いだ元の実行
 export const worldBossRunSchema = z.object({
   runId: runIdSchema,
   initialHp: initialHpSchema,
   configuration: worldBossConfigurationSnapshotSchema,
+  declaration: runDeclarationSchema,
+  rerunOfRunId: runIdSchema.nullable(),
   startedAt: z.iso.datetime(),
   endedAt: z.iso.datetime().nullable(),
 });
@@ -31,6 +34,7 @@ export type WorldBossRun = z.infer<typeof worldBossRunSchema>;
 export const startRunRequestSchema = z.object({
   initialHp: initialHpSchema,
   configuration: worldBossConfigurationSchema.optional(),
+  declaration: runDeclarationSchema.optional(),
 });
 export type StartRunRequest = z.infer<typeof startRunRequestSchema>;
 
@@ -52,7 +56,7 @@ export type RunFailure = z.infer<typeof runFailureSchema>;
 const observedRunSchema = z.object({ run: worldBossRunSchema, confirmed: confirmedSnapshotSchema });
 
 // 構成から実行先を解決できず、実行を開始しなかった。problems はどの端点に問題があるかを示す
-const configurationUnresolvedSchema = z.object({
+export const configurationUnresolvedSchema = z.object({
   status: z.literal("configurationUnresolved"),
   problems: z.array(configurationProblemSchema).min(1),
 });
