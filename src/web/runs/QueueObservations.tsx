@@ -1,0 +1,76 @@
+import type { Design, DesignNode } from "../../domain/design.ts";
+import { canReceiveFrom } from "../../domain/nodeOperations.ts";
+import { queueObservationOf, type QueueObservation } from "../../domain/observation.ts";
+import type { RunRecord } from "../../domain/runRecord.ts";
+import { formatTime } from "./formatTime.ts";
+
+const ObservedFact = ({ observation }: { observation: QueueObservation }) => {
+  if (observation.state === "unobserved" || observation.receive.outcome.status !== "received") {
+    return <p className="fact fact-unobserved">未確認（最後の入力のあと、まだ調べていない）</p>;
+  }
+  const { messages } = observation.receive.outcome;
+  return (
+    <div className="fact fact-observed">
+      <p>
+        {formatTime(observation.receive.at)} に調べた結果：
+        {messages.length === 0 ? "メッセージは無かった" : `${messages.length} 件を受信`}
+      </p>
+      {messages.map((message) => (
+        <code key={message.messageId}>{message.payload}</code>
+      ))}
+    </div>
+  );
+};
+
+type QueueRowProps = {
+  node: DesignNode;
+  observation: QueueObservation;
+  busy: boolean;
+  onReceive: () => void;
+};
+
+const QueueRow = ({ node, observation, busy, onReceive }: QueueRowProps) => (
+  <li className="queue-row" data-node-id={node.id} data-observation={observation.state}>
+    <div className="queue-row-head">
+      <span className="queue-row-name">{node.label}</span>
+      <button type="button" className="quiet" disabled={busy} onClick={onReceive}>
+        受信して調べる
+      </button>
+    </div>
+    <ObservedFact observation={observation} />
+  </li>
+);
+
+type QueueObservationsProps = {
+  design: Design;
+  records: RunRecord[];
+  busy: boolean;
+  onReceive: (nodeId: string) => void;
+};
+
+export const QueueObservations = ({ design, records, busy, onReceive }: QueueObservationsProps) => {
+  const queues = design.nodes.filter((node) => canReceiveFrom(node.kind));
+  return (
+    <section className="run-section" aria-labelledby="observe-heading">
+      <h2 id="observe-heading">結果を調べる</h2>
+      <p className="hint">
+        受信したメッセージはキューから取り除かれます。同じキューをもう一度調べても現れません。
+      </p>
+      {queues.length === 0 ? (
+        <p className="hint">調べられるのはキューです。構成にキューを置いてください。</p>
+      ) : (
+        <ul className="queue-list">
+          {queues.map((node) => (
+            <QueueRow
+              key={node.id}
+              node={node}
+              observation={queueObservationOf(records, node.id)}
+              busy={busy}
+              onReceive={() => onReceive(node.id)}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+};
