@@ -81,6 +81,8 @@ pnpm emulator:start && pnpm test:integration
 
 世界ボス戦は実装の途中で、画面はまだありません。ローカル実行部には、実行ごとに分かれたボスの状態を扱う API があります（開始 `POST /api/world-boss/runs`、確定状態の読出し `GET /api/world-boss/runs/<runId>/confirmed`、終了 `POST /api/world-boss/runs/<runId>/end`）。攻撃は `POST /api/world-boss/runs/<runId>/attacks` で送り、確定結果を待って応答が返ります。受付と確定の観測記録は `GET /api/world-boss/runs/<runId>/observations` で読めます。依頼と応答の形は `src/domain/worldBoss/run.ts` と `src/domain/worldBoss/attackSubmission.ts` にあります。
 
+押した順と受付に届く順を入れ替える実験装置の API は `/api/world-boss/runs/<runId>/experiment` の下にあります。保留を仕掛ける `POST …/holds`、押下 `POST …/presses`（保留が効いていれば受付に届けずに止めます）、解放と同時解放 `POST …/releases`、決定打の再送 `POST …/decisive-resends`、手順をまとめて実行 `POST …/procedure`、実行した手順と観測記録の読出し `GET …/experiment`。依頼と応答の形は `src/domain/worldBoss/experimentControl.ts` に、設計は [plans/feat-world-boss-experiment-control.md](plans/feat-world-boss-experiment-control.md) にあります。
+
 ## 参考
 
 - ローカル実行基盤の仕組みについては、[AWS Emulatorの公式解説](https://aws.amazon.com/jp/blogs/news/test-your-applications-against-aws-locally-with-aws-emulator/)。

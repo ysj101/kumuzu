@@ -1,5 +1,6 @@
 import type { RunId } from "../src/domain/worldBoss/attack.ts";
 import type { WorldBossDependencies } from "../src/runner/worldBoss/runManager.ts";
+import { createExperimentRig } from "../src/runner/worldBoss/experimentRig.ts";
 import { createObservationRecorder } from "../src/runner/worldBoss/observationRecorder.ts";
 import { createWorldBossRunRegistry } from "../src/runner/worldBoss/runRegistry.ts";
 import { createMemoryWorldBossStore } from "./memory_world_boss_store.ts";
@@ -25,6 +26,7 @@ export const worldBossDependencies = (
   store: createMemoryWorldBossStore(),
   registry: createWorldBossRunRegistry(),
   observations: createObservationRecorder(),
+  experimentRig: createExperimentRig(),
   issueRunId: sequentialRunIds(),
   now: () => new Date(FIXED_NOW),
   ...overrides,

@@ -10,6 +10,7 @@ import { emulatorFiles } from "../../src/emulator/location.ts";
 import { createRunnerApp } from "../../src/runner/app.ts";
 import { createRunHistory } from "../../src/runner/runs/runHistory.ts";
 import { createEmulatorWorldBossStore } from "../../src/runner/worldBoss/emulatorWorldBossStore.ts";
+import { createExperimentRig } from "../../src/runner/worldBoss/experimentRig.ts";
 import { createObservationRecorder } from "../../src/runner/worldBoss/observationRecorder.ts";
 import { createWorldBossRunRegistry } from "../../src/runner/worldBoss/runRegistry.ts";
 import { createMemoryGateway } from "../memory_gateway.ts";
@@ -48,6 +49,7 @@ const emulatorApp = (): Hono =>
       store: createEmulatorWorldBossStore({ files, checkHealth }),
       registry: createWorldBossRunRegistry(),
       observations: createObservationRecorder(),
+      experimentRig: createExperimentRig(),
       issueRunId: () => `sync-attack-${randomUUID()}`,
       now: () => new Date(),
     },
