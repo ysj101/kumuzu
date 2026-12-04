@@ -35,17 +35,17 @@ test("E2 の観測記録から、アオイが先に押して保留され、レ�
     [
       [1, "pressed", "terminal"],
       [2, "held", "experimentRig"],
-      [7, "released", "experimentRig"],
-      [8, "accepted", "reception"],
-      [9, "confirmed", "database"],
+      [8, "released", "experimentRig"],
+      [9, "accepted", "reception"],
+      [10, "confirmed", "database"],
     ],
   );
   assert.deepEqual(
     ren?.stages.map((stage) => [stage.sequence, stage.point]),
     [
-      [3, "pressed"],
-      [4, "accepted"],
-      [5, "confirmed"],
+      [4, "pressed"],
+      [5, "accepted"],
+      [6, "confirmed"],
     ],
   );
   assert.deepEqual(

@@ -35,6 +35,7 @@ import {
   AOI_ATTACK_ID,
   E1_NORMAL,
   E2_LAST_HIT,
+  E1_REFERENCE_SYNC_LOG,
   E2_REFERENCE_SYNC_LOG,
   E5_SIMULTANEOUS_AND_RESEND,
   REN_ATTACK_ID,
@@ -85,10 +86,7 @@ test("E2 の手順をそのまま流すと、固定の待機なしに期待ど�
     confirmed: [REN_ATTACK_ID, AOI_ATTACK_ID],
   });
   assert.equal(confirmed.boss.lastHit?.winnerPlayerId, "ren");
-  assert.deepEqual(
-    observedFactsOf(log),
-    observedFactsOf(E2_REFERENCE_SYNC_LOG.filter((event) => event.point !== "terminalReflected")),
-  );
+  assert.deepEqual(observedFactsOf(log), observedFactsOf(E2_REFERENCE_SYNC_LOG));
   assert.deepEqual(reports.at(-1)?.result, { status: "confirmedStateRead", confirmed });
   assert.equal(procedureRunResponseSchema.safeParse(response).success, true);
 });
@@ -117,21 +115,18 @@ test("実行した手順は実行ごとに読み出せ、別の実行にその�
   );
 });
 
-test("E1 の手順は確定まで進み、端末表示の更新は何も行わなかったと報告する", async () => {
+test("E1 の手順は確定まで進み、端末表示の更新で両方の端末が確定状態を読み直す", async () => {
   const { dependencies, runId } = await startedExperiment(E1_NORMAL.procedure.initialHp);
 
   const reports = completedReportsOf(await runProcedure(dependencies, runId, E1_NORMAL.procedure));
 
   assert.deepEqual(
     reports.map((report) => report.result.status),
-    ["confirmed", "observationRecorded", "notApplicable", "confirmedStateRead"],
+    ["confirmed", "observationRecorded", "terminalsRefreshed", "confirmedStateRead"],
   );
   const log = dependencies.observations.read(runId);
   assertMatchesExpectation(E1_NORMAL, await storedSnapshot(dependencies, runId), log);
-  assert.deepEqual(
-    log.map((event) => event.point),
-    ["pressed", "accepted", "confirmed", "confirmedStateRead"],
-  );
+  assert.deepEqual(observedFactsOf(log), observedFactsOf(E1_REFERENCE_SYNC_LOG));
   assert.deepEqual(dependencies.experimentRig.executedStepsOf(runId), E1_NORMAL.procedure.steps);
 });
 
@@ -191,7 +186,7 @@ test("保留したまま確定を待つ手順は、上限で時間切れにな�
   assert.deepEqual((await storedSnapshot(dependencies, runId)).attackResults, []);
   assert.deepEqual(
     dependencies.observations.read(runId).map((event) => event.point),
-    ["pressed", "held"],
+    ["pressed", "held", "terminalReflected"],
   );
 });
 
@@ -234,9 +229,11 @@ test("保存先に届かないと、押下の手順で止まり、後の手順�
     [
       ["pressed", "observed"],
       ["held", "observed"],
+      ["terminalReflected", "observed"],
       ["pressed", "observed"],
       ["accepted", "observed"],
       ["confirmed", "failed"],
+      ["terminalReflected", "observed"],
     ],
   );
   assert.equal((await storedSnapshot(dependencies, runId)).boss.lastHit, null);

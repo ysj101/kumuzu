@@ -188,7 +188,7 @@ test("API: 規則に反する操作は 409 と理由を返し、読めない依�
   }
   assert.deepEqual(
     (await readObservationLog(app, runId)).map((event) => event.point),
-    ["pressed", "accepted", "confirmed"],
+    ["pressed", "accepted", "confirmed", "terminalReflected"],
   );
 });
 
@@ -231,6 +231,7 @@ test("API: 知らない実行は 404、終了した実行への操作は 409 で
     [
       ["pressed", "terminal"],
       ["held", "experimentRig"],
+      ["terminalReflected", "terminal"],
     ],
   );
 });

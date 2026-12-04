@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import { WORLD_BOSS_CHALLENGE } from "../../domain/worldBoss/challenge.ts";
 import { LOCAL_COMPONENT_NOTE } from "../../domain/worldBoss/component.ts";
 
-export const WorldBossBrief = () => (
+export const WorldBossBrief = ({ children }: { children: ReactNode }) => (
   <aside className="requirement" aria-label="お題の要件">
     <p className="eyebrow">お題</p>
     <h1 className="requirement-title">{WORLD_BOSS_CHALLENGE.title}</h1>
@@ -24,5 +25,6 @@ export const WorldBossBrief = () => (
       達成したかどうかは、要件を決めた人が判断します。kumuzu
       が示すのは、構成・流した入力・観察した結果です。
     </p>
+    {children}
   </aside>
 );
