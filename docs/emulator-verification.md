@@ -4,7 +4,9 @@ spec.md §6-1「実機で一連の入出力を確認してから採用する」�
 
 ## 確認方法
 
-`pnpm emulator:start` と同じ構成のコンテナに対し、SQS（AWS JSON プロトコル）と SNS（Query プロトコル）の API を HTTP で直接呼んだ。この確認は署名検証を切った状態（`--auth off`）で行った。**AWS SDK 経由・署名ありの経路はここでは確認していない**（Issue #4 で確認する）。
+`pnpm emulator:start` と同じ構成のコンテナに対し、SQS（AWS JSON プロトコル）と SNS（Query プロトコル）の API を HTTP で直接呼んだ。この確認は署名検証を切った状態（`--auth off`）で行った。
+
+AWS SDK 経由・署名ありの経路は `pnpm emulator:start && pnpm test:integration` で確認できる。下の表のうち SDK で繰り返し確かめている内容は `test/gateway_contract.ts` にある。加えて、キューポリシーを空にすると購読が残っていても届かなくなること、1 つのキューに複数のトピックを許可できることを確認している。
 
 ## 観察したこと
 
@@ -29,7 +31,6 @@ spec.md §6-1「実機で一連の入出力を確認してから採用する」�
 
 ## 確認していないこと
 
-- AWS SDK 経由・署名ありの呼び出し
 - 配信までの遅延の上限（確認した範囲では `Publish` 直後の受信で届いていた）
 - raw message delivery、FIFO、デッドレターキュー、Lambda 連携（Lambda のイベントソースマッピングは公式リポジトリの既知の不具合一覧に載っている）
 - Linux と Windows での起動（macOS + colima でだけ実行した）

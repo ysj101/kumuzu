@@ -39,6 +39,12 @@ pnpm emulator:status
 pnpm emulator:stop     # 停止。エミュレーター上のリソースは消える
 ```
 
+エミュレーターを使うテストは別のコマンドです。起動してから実行します。
+
+```bash
+pnpm emulator:start && pnpm test:integration
+```
+
 対象バージョンで確認した連携は [docs/emulator-verification.md](docs/emulator-verification.md) にあります。
 
 ## 参考

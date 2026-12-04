@@ -34,12 +34,9 @@ const requestHealth = (caCertificate: Buffer): Promise<EmulatorHealth> =>
   });
 
 export const checkEmulatorHealth = async (caCertificatePath: string): Promise<EmulatorHealth> => {
-  try {
-    return await requestHealth(await readFile(caCertificatePath));
-  } catch (error) {
-    return {
-      reachable: false,
-      reason: `証明書を読めません（${caCertificatePath}）: ${errorMessage(error)}`,
-    };
-  }
+  const caCertificate = await readFile(caCertificatePath).catch(() => undefined);
+  // 証明書はエミュレーターが起動時に書き出し、正常に止まると消える
+  return caCertificate === undefined
+    ? { reachable: false, reason: "起動していません" }
+    : requestHealth(caCertificate);
 };
