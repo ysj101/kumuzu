@@ -6,7 +6,8 @@ import { initialHpSchema } from "./challenge.ts";
 export const WORLD_BOSS_API_BASE = "/api/world-boss";
 export const WORLD_BOSS_RUNS_PATH = `${WORLD_BOSS_API_BASE}/runs`;
 
-const runPathOf = (runId: RunId): string => `${WORLD_BOSS_RUNS_PATH}/${encodeURIComponent(runId)}`;
+export const runPathOf = (runId: RunId): string =>
+  `${WORLD_BOSS_RUNS_PATH}/${encodeURIComponent(runId)}`;
 
 export const confirmedStatePathOf = (runId: RunId): string => `${runPathOf(runId)}/confirmed`;
 

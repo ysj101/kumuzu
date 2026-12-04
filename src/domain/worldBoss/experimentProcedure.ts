@@ -44,6 +44,9 @@ const awaitObservationStepSchema = z.object({
   point: observationPointSchema,
 });
 
+// 決定打は実行するまで決まらないので、攻撃ID を書かずに「決定打になった攻撃」の再送を表す
+const resendDecisiveStepSchema = z.object({ action: z.literal("resendDecisive") });
+
 const refreshTerminalsStepSchema = z.object({ action: z.literal("refreshTerminals") });
 
 const observeStepSchema = z.object({ action: z.literal("observe") });
@@ -54,6 +57,7 @@ export const experimentStepSchema = z.discriminatedUnion("action", [
   releaseStepSchema,
   releaseTogetherStepSchema,
   awaitObservationStepSchema,
+  resendDecisiveStepSchema,
   refreshTerminalsStepSchema,
   observeStepSchema,
 ]);
@@ -65,6 +69,7 @@ export const EXPERIMENT_ACTION_LABEL: Record<ExperimentStep["action"], string> =
   release: "解放",
   releaseTogether: "同時解放",
   awaitObservation: "観測を待つ",
+  resendDecisive: "決定打の再送",
   refreshTerminals: "端末表示の更新",
   observe: "確定状態の観察",
 };
@@ -118,6 +123,11 @@ const afterAwait = (progress: Progress, attackId: AttackId): Progress =>
     ? progress
     : withProblems(progress, [`押下していない攻撃の観測は待てません: ${attackId}`]);
 
+const afterResendDecisive = (progress: Progress): Progress =>
+  progress.pressedBy.size > 0
+    ? progress
+    : withProblems(progress, ["押下より前には決定打を再送できません"]);
+
 const afterStep = (progress: Progress, step: ExperimentStep): Progress => {
   switch (step.action) {
     case "press":
@@ -130,6 +140,8 @@ const afterStep = (progress: Progress, step: ExperimentStep): Progress => {
       return afterRelease(progress, step.attackIds);
     case "awaitObservation":
       return afterAwait(progress, step.attackId);
+    case "resendDecisive":
+      return afterResendDecisive(progress);
     case "refreshTerminals":
     case "observe":
       return progress;

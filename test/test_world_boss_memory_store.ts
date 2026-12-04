@@ -11,4 +11,6 @@ test("メモリ内実装: テーブルを用意する前の読み書きは失敗
   await assert.rejects(store.initializeBoss("run-1", 1), /ResourceNotFoundException/);
   await assert.rejects(store.readConfirmed("run-1"), /ResourceNotFoundException/);
   await assert.rejects(store.deleteRun("run-1"), /ResourceNotFoundException/);
+  await assert.rejects(store.readBoss("run-1"), /ResourceNotFoundException/);
+  await assert.rejects(store.readAttackResult("run-1", "a"), /ResourceNotFoundException/);
 });

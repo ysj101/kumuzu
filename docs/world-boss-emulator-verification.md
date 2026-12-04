@@ -134,7 +134,27 @@ pnpm emulator:start && pnpm test:integration
 
 窓口が保存する項目の属性名は、契約（`src/domain/worldBoss/bossState.ts`）に合わせて `confirmedHp`、`stateVersion`、`winnerPlayerId`、`decisiveAttackId` とした。上の確認で使った `hp`、`version`、`finishingAttackId` とは名前だけが違う。
 
-SDK 経由では確認していないこと：条件付きの `UpdateItem`、`TransactWriteItems` と取り消し理由の読み取り（T04 で使う）、複数ページにまたがる `Query`、SQS のメッセージ属性と可視性タイムアウト。
+### トランザクションと取り消し理由（T04 で確認）
+
+同期の攻撃処理（T04）では、同じコンテナに対し、同じ SDK で「データ更新に使う API」の手順を呼んだ。`pnpm test:integration` のうち、`test/integration/test_world_boss_emulator_store.ts` が窓口の `readBoss`・`readAttackResult`・`commitVerdict` に契約テストを通し、`test/integration/test_world_boss_sync_attack.ts` が実行部の API 経由で E1 と E5 を通す。E5 は新しい実行で繰り返す（回数は同じファイルの `E5_ROUNDS`。送り出す順は回ごとに入れ替える）。
+
+`TransactWriteItems` の並びは、ボスの条件付き `Update`（不成立のときは `ConditionCheck`）、攻撃結果の `attribute_not_exists(itemId)` 付き `Put` の順。どちらにも `ReturnValuesOnConditionCheckFailure: ALL_OLD` を付けた。ボスの条件は「読んだ `stateVersion` のまま」だけで、`Update` は判定で決めた値をそのまま `SET` する。
+
+| 操作 | 観察した結果 |
+|---|---|
+| `GetItem`（`ConsistentRead`）でボスと攻撃結果を読む | 項目が無ければ `Item` の無い応答。あれば直前の確定が読める |
+| 未処理の攻撃を、最新のバージョンを条件にして送る | 成功。ボスの `confirmedHp`・`stateVersion` と攻撃結果がまとめて確定する。HP を 0 にする更新では `winnerPlayerId`・`decisiveAttackId` も同じ `Update` で書ける |
+| 別の攻撃ID を、古いバージョンを条件にして送る | `TransactionCanceledException`（SDK の同名の例外クラスで受け取れる）。`CancellationReasons` は `[ConditionalCheckFailed, None]` で、ボス側の理由の `Item` に現在のボスが入る。何も保存されない |
+| 確定済みの攻撃ID を、最新のバージョンを条件にして再送する | `CancellationReasons` は `[None, ConditionalCheckFailed]`。攻撃結果側の理由の `Item` に保存済みの結果が入り、契約の形としてそのまま読める |
+| 確定済みの攻撃ID を、古いバージョンのまま再送する | `CancellationReasons` は `[ConditionalCheckFailed, ConditionalCheckFailed]`。攻撃結果側の `Item` に保存済みの結果が入る |
+| 討伐後に、ボスの `ConditionCheck` と不成立の結果の `Put` を送る | 成功。ボスは変わらない。同じ攻撃ID の再送は `[None, ConditionalCheckFailed]`、ボスの版が違えば `[ConditionalCheckFailed, None]` |
+| ボスの無い `runId` に対して送る | `[ConditionalCheckFailed, None]`。何も保存されない |
+| HP1 のボスに、別ID の 2 攻撃を API 経由で同時に送る（E5） | すべての回で、命中の確定は 1 件、HP は 0、バージョンは一つだけ進み、もう一方は読み直しのあと不成立として確定した。勝った側は回によって変わる |
+| 決定打を同じID で再送する | 保存済みの結果が返り、確定状態は再送の前と変わらない |
+
+SDK は `CancellationReasons` を `TransactItems` と同じ並びの配列で返すので、署名なしの確認と同じく位置で読める。E5 の競合は「読み直して再判定」ですべて解決した。負けた側の取り消し理由が条件不一致と `TransactionConflict` のどちらだったかは、分けて数えていない（どちらも読み直しに入る）。
+
+SDK 経由では確認していないこと：トランザクションの外での条件付き `UpdateItem`、`TransactionConflict`（取り消し理由）と `TransactionConflictException` を実際に受け取ること、攻撃結果側の理由に `Item` が入らない場合（`GetItem` で読み直す経路）、複数ページにまたがる `Query`、SQS のメッセージ属性と可視性タイムアウト。
 
 ## 確認していないこと
 

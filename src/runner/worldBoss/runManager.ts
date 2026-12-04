@@ -12,6 +12,7 @@ import type { EmulatorHealth } from "../../emulator/health.ts";
 import { EMULATOR_START_COMMAND } from "../../emulator/location.ts";
 import { describeError } from "../describeError.ts";
 import { EmulatorUnreachableError } from "../emulatorUnreachableError.ts";
+import type { ObservationRecorder } from "./observationRecorder.ts";
 import type { WorldBossRunRegistry } from "./runRegistry.ts";
 import type { WorldBossStore } from "./worldBossStore.ts";
 
@@ -19,6 +20,7 @@ export type WorldBossDependencies = {
   checkEmulatorHealth: () => Promise<EmulatorHealth>;
   store: WorldBossStore;
   registry: WorldBossRunRegistry;
+  observations: ObservationRecorder;
   issueRunId: () => RunId;
   now: () => Date;
 };
@@ -32,7 +34,7 @@ const unreachable = (reason: string): RunFailure => ({
   retryCommand: EMULATOR_START_COMMAND,
 });
 
-const failureOf = (operation: string, error: unknown): RunFailure =>
+export const failureOf = (operation: string, error: unknown): RunFailure =>
   error instanceof EmulatorUnreachableError
     ? unreachable(error.reason)
     : { status: "failed", reason: `${operation}に失敗しました: ${describeError(error)}` };

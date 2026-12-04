@@ -1,15 +1,30 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { submitAttackRequestSchema } from "../../domain/worldBoss/attackSubmission.ts";
 import { startRunRequestSchema } from "../../domain/worldBoss/run.ts";
 import { parseRequestBody } from "../requestBody.ts";
-import { endRun, readRunState, startRun, type WorldBossDependencies } from "./runManager.ts";
+import { readObservations, receiveAttack } from "./attackReception.ts";
+import {
+  endRun,
+  readRunState,
+  startRun,
+  type RunAlreadyEnded,
+  type UnknownRun,
+  type WorldBossDependencies,
+} from "./runManager.ts";
 
 const HTTP_BAD_REQUEST = 400;
 const HTTP_NOT_FOUND = 404;
 const HTTP_CONFLICT = 409;
 
-const unknownRunError = (runId: string) => ({ error: `実行 ${runId} はありません` });
+const unknownRunResponse = (context: Context, { runId }: UnknownRun): Response =>
+  context.json({ error: `実行 ${runId} はありません` }, HTTP_NOT_FOUND);
 
-// 取り付け先からの相対の経路。画面は src/domain/worldBoss/run.ts の経路を使う
+const refusedRunResponse = (context: Context, refusal: UnknownRun | RunAlreadyEnded): Response =>
+  refusal.status === "unknownRun"
+    ? unknownRunResponse(context, refusal)
+    : context.json({ error: `実行 ${refusal.run.runId} は終了しています` }, HTTP_CONFLICT);
+
+// 取り付け先からの相対の経路。画面は src/domain/worldBoss/ の経路を使う
 export const createWorldBossRoutes = (dependencies: WorldBossDependencies): Hono => {
   const routes = new Hono();
   routes.post("/runs", async (context) => {
@@ -20,17 +35,30 @@ export const createWorldBossRoutes = (dependencies: WorldBossDependencies): Hono
   });
   routes.get("/runs/:runId/confirmed", async (context) => {
     const result = await readRunState(dependencies, context.req.param("runId"));
-    if (result.status === "unknownRun") {
-      return context.json(unknownRunError(result.runId), HTTP_NOT_FOUND);
+    return result.status === "unknownRun" || result.status === "runEnded"
+      ? refusedRunResponse(context, result)
+      : context.json(result);
+  });
+  routes.post("/runs/:runId/attacks", async (context) => {
+    const parsed = await parseRequestBody(context, submitAttackRequestSchema);
+    if (!parsed.ok) {
+      return context.json({ error: parsed.error }, HTTP_BAD_REQUEST);
     }
-    return result.status === "runEnded"
-      ? context.json({ error: `実行 ${result.run.runId} は終了しています` }, HTTP_CONFLICT)
+    const result = await receiveAttack(dependencies, context.req.param("runId"), parsed.body);
+    return result.status === "unknownRun" || result.status === "runEnded"
+      ? refusedRunResponse(context, result)
+      : context.json(result);
+  });
+  routes.get("/runs/:runId/observations", (context) => {
+    const result = readObservations(dependencies, context.req.param("runId"));
+    return result.status === "unknownRun"
+      ? unknownRunResponse(context, result)
       : context.json(result);
   });
   routes.post("/runs/:runId/end", async (context) => {
     const result = await endRun(dependencies, context.req.param("runId"));
     return result.status === "unknownRun"
-      ? context.json(unknownRunError(result.runId), HTTP_NOT_FOUND)
+      ? unknownRunResponse(context, result)
       : context.json(result);
   });
   return routes;

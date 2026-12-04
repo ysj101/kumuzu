@@ -62,6 +62,10 @@ export const observationEventSchema = z.discriminatedUnion("point", [
 ]);
 export type ObservationEvent = z.infer<typeof observationEventSchema>;
 
+type Unnumbered<Event> = Event extends ObservationEvent ? Omit<Event, "runId" | "sequence"> : never;
+// 実行ID と観測番号は記録するときに付ける
+export type UnnumberedObservation = Unnumbered<ObservationEvent>;
+
 const logProblemsOf = (events: ObservationEvent[]): string[] => {
   const sequences = events.map((event) => event.sequence);
   return [
