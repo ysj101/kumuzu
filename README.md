@@ -61,6 +61,8 @@ pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 画面は `src/web`、ローカル実行部は `src/runner`、両方が使う純粋関数は `src/domain` にあります。ブラウザは実行部の API だけを呼び、エミュレーターの認証情報は実行部だけが読みます。
 
+サービスの絵は [AWS アーキテクチャアイコン](https://aws.amazon.com/jp/architecture/icons/) の配布物 `Icon-package_01302026` に含まれるサービスアイコンです。`src/web/design/icons/` に、配布物のファイルを加工せず同じファイル名で置いています。
+
 AWS Emulator はコンテナで動かします。証明書と認証情報は `.kumuzu/emulator/` に書き出され、利用統計の送信は切って起動します。
 
 ```bash

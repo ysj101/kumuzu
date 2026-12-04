@@ -1,43 +1,22 @@
 import type { ServiceKind } from "../../domain/design.ts";
+import snsTopicIconUrl from "./icons/Arch_Amazon-Simple-Notification-Service_48.svg";
+import sqsQueueIconUrl from "./icons/Arch_Amazon-Simple-Queue-Service_48.svg";
 
-const GLYPH_SIZE = 28;
+const GLYPH_SIZE_PX = 28;
 
-const QueueShape = () => (
-  <>
-    <rect
-      x="3"
-      y="7"
-      width="22"
-      height="14"
-      rx="2"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    />
-    <path d="M9 11v6M14 11v6M19 11v6" stroke="currentColor" strokeWidth="2" />
-  </>
-);
+const SERVICE_ICON_URL: Record<ServiceKind, string> = {
+  sqsQueue: sqsQueueIconUrl,
+  snsTopic: snsTopicIconUrl,
+};
 
-const TopicShape = () => (
-  <>
-    <circle cx="8" cy="14" r="3.5" fill="currentColor" />
-    <path
-      d="M11 14h6M17 14l5-7M17 14l5 7M17 14h7"
-      stroke="currentColor"
-      strokeWidth="2"
-      fill="none"
-    />
-  </>
-);
-
+// 隣にサービス名の文字があるので alt は空。draggable を切らないと、絵の上から始めたドラッグが画像の持ち出しになる
 export const ServiceGlyph = ({ kind }: { kind: ServiceKind }) => (
-  <svg
+  <img
     className="service-glyph"
-    width={GLYPH_SIZE}
-    height={GLYPH_SIZE}
-    viewBox="0 0 28 28"
-    aria-hidden="true"
-  >
-    {kind === "sqsQueue" ? <QueueShape /> : <TopicShape />}
-  </svg>
+    src={SERVICE_ICON_URL[kind]}
+    width={GLYPH_SIZE_PX}
+    height={GLYPH_SIZE_PX}
+    alt=""
+    draggable={false}
+  />
 );
