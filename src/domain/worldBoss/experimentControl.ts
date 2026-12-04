@@ -6,6 +6,7 @@ import { experimentStepSchema, holdPointSchema } from "./experimentProcedure.ts"
 import { observationLogSchema } from "./observationEvent.ts";
 import { playerIdSchema } from "./player.ts";
 import { runPathOf, worldBossRunSchema } from "./run.ts";
+import { terminalDisplaySchema } from "./terminalDisplay.ts";
 
 export const experimentPathOf = (runId: RunId): string => `${runPathOf(runId)}/experiment`;
 export const holdsPathOf = (runId: RunId): string => `${experimentPathOf(runId)}/holds`;
@@ -26,7 +27,7 @@ export const releaseAttacksRequestSchema = z.object({ attackIds: z.array(attackI
 export type ReleaseAttacksRequest = z.infer<typeof releaseAttacksRequestSchema>;
 
 // 手順の規則に反するので、実験装置は何も行っていない
-const refusedSchema = z.object({
+export const refusedSchema = z.object({
   status: z.literal("refused"),
   problems: z.array(z.string().min(1)).min(1),
 });
@@ -92,9 +93,15 @@ const notApplicableSchema = z.object({
   reason: z.string().min(1),
 });
 
-const confirmedStateReadSchema = z.object({
+export const confirmedStateReadSchema = z.object({
   status: z.literal("confirmedStateRead"),
   confirmed: confirmedSnapshotSchema,
+});
+
+// displays は、確定状態を読み直した端末それぞれの、読み直したあとの表示
+export const terminalsRefreshedSchema = z.object({
+  status: z.literal("terminalsRefreshed"),
+  displays: z.array(terminalDisplaySchema).min(1),
 });
 
 export const stepResultSchema = z.discriminatedUnion("status", [
@@ -106,6 +113,7 @@ export const stepResultSchema = z.discriminatedUnion("status", [
   awaitTimedOutSchema,
   notApplicableSchema,
   confirmedStateReadSchema,
+  terminalsRefreshedSchema,
   refusedSchema,
 ]);
 export type StepResult = z.infer<typeof stepResultSchema>;

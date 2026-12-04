@@ -61,9 +61,7 @@ const withRun = async <Result>(
 const roundsOf = (count: number): number[] =>
   Array.from({ length: count }, (unused, round) => round);
 
-const E2_EXPECTED_FACTS = observedFactsOf(
-  E2_REFERENCE_SYNC_LOG.filter((event) => event.point !== "terminalReflected"),
-);
+const E2_EXPECTED_FACTS = observedFactsOf(E2_REFERENCE_SYNC_LOG);
 
 test("AWS Emulator: E2 の手順を繰り返し流すと、毎回レンが勝ち、観測記録も毎回同じになる", async () => {
   const dependencies = emulatorDependencies();

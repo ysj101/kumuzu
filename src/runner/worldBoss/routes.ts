@@ -12,6 +12,7 @@ import {
   type UnknownRun,
   type WorldBossDependencies,
 } from "./runManager.ts";
+import { createTerminalRoutes } from "./terminalRoutes.ts";
 
 const HTTP_BAD_REQUEST = 400;
 const HTTP_NOT_FOUND = 404;
@@ -29,6 +30,7 @@ const refusedRunResponse = (context: Context, refusal: UnknownRun | RunAlreadyEn
 export const createWorldBossRoutes = (dependencies: WorldBossDependencies): Hono => {
   const routes = new Hono();
   routes.route("/", createExperimentRoutes(dependencies, refusedRunResponse));
+  routes.route("/", createTerminalRoutes(dependencies, refusedRunResponse));
   routes.post("/runs", async (context) => {
     const parsed = await parseRequestBody(context, startRunRequestSchema);
     return parsed.ok

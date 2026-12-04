@@ -51,6 +51,30 @@ pnpm dev              # 画面とローカル実行部を起動
 - 名前を変える、図から外す、といった操作では、エミュレーター上のリソースは削除されません。`pnpm emulator:stop` ですべて消えます。
 - 構成はページの再読み込みで、実行履歴は `pnpm dev` の再起動で消えます。
 
+### 世界ボス戦の一局（E2「最後の一撃」）
+
+同じ起動のまま、お題の一覧に戻って試します。
+
+1. **お題を開く。** 「世界ボス戦、最後の一撃は誰のもの？」を選びます。左の列の「設計者の宣言」に、自分のいう「最後」などを先に書いておけます。
+2. **構成を用意する。** キャンバスの上の「参照の同期構成を読み込む」を押します。「この図は同期の構成として実行できます」と出ます。
+3. **実験を選ぶ。** 「E2「最後の一撃」を始める」を押します。ボスの初期HP 1 で新しい実行が始まり、実験装置がアオイの次の攻撃に保留を仕掛けた状態になります。あとは「進め方」の「次」の行に従います。
+4. **アオイ、レンの順に押す。** アオイの端末は「送信中」のまま止まり、レンの端末は「命中確定」で表示HP 0 になります。
+5. **レンの確定を見る。** 観察パネルの「DB を読み出す」を押します。DB は確定HP 0・勝者レン、アオイの端末は表示HP 1 のままで、「DB の読出しと違う」と出ます。
+6. **アオイを解放する。** 実験装置の「解放」を押します。アオイの端末は「討伐後のため不成立」になります。
+7. **見比べる。** もう一度「DB を読み出す」を押します。「押した順」は「アオイが先に押した」、「確定した順」は「レンが先に確定した」と並び、下の履歴で観測番号の順に追えます。
+
+試せること：
+
+- 「E1「正常系」を始める」では、アオイの攻撃のあと、レンの端末は「表示を更新」を押すまで HP が変わりません。
+- 「案内なしで新しい実行を開始」では、実験装置の「…の次の攻撃に保留を仕掛ける」「解放」「保留中の攻撃を同時に解放」を自分で組み合わせられます。保留は、押す前に仕掛けます。
+- `pnpm dev` や `pnpm emulator:stop` で止めてから操作すると、接続断と失敗した操作が出て、命中や勝者の表示は出ません。
+
+知っておくこと：
+
+- 端末の表示は、その端末が受け取った応答と「表示を更新」だけで進みます。「DB を読み出す」では変わりません。
+- 観察パネルの DB の列は、読み出した時点の状態です。どの観測番号の時点かが見出しに出ます。
+- 実行と観測記録は `pnpm dev` の再起動で、宣言はページの再読み込みで消えます。
+
 終わるときは `pnpm dev` を Ctrl+C で止め、`pnpm emulator:stop` を実行します。
 
 ## 開発
@@ -79,11 +103,11 @@ pnpm emulator:start && pnpm test:integration
 
 対象バージョンで確認した連携は [docs/emulator-verification.md](docs/emulator-verification.md) にあります。世界ボス戦のお題で使う DynamoDB と SQS の確認（`pnpm emulator:verify-world-boss`）は [docs/world-boss-emulator-verification.md](docs/world-boss-emulator-verification.md) にあります。
 
-世界ボス戦は実装の途中です。お題の一覧から「世界ボス戦、最後の一撃は誰のもの？」を開くと、キャンバスで構成を作れます。端末 2 台、受付、集計ワーカー、通知配送は教材が提供するローカル処理で、最初から図にあります。パレットから DynamoDB テーブルと SQS キューを置き、「つなぐ」→「ここへつなぐ」で線を引くと、線に操作名（「攻撃を送る」「HP を条件付き更新」など）が付きます。「参照の同期構成を読み込む」で、実行できる構成を読み込めます。いま図から実行できるのは同期の構成（端末 → 受付「攻撃を送る」、受付 → DynamoDB テーブル「HP を条件付き更新」）だけで、必要な線が欠けていると、どの部品の線が無いかが出て開始できません。キューやワーカー、通知の線は引けますが、「この版ではまだ実行できない」と表示されます。実行を開始すると、その実行の構成は開始時の図に固定され、あとの編集は次の実行に適用されます。図の DynamoDB テーブルは、教材の固定のテーブル `kumuzu-world-boss` の、その実行ID の項目に対応します。端末の表示や入力の保留を扱う画面はまだありません。DynamoDB のアイコンは未配置で、文字だけの仮の表示です。
+世界ボス戦は実装の途中です（非同期の構成、通知、実行の比較はまだありません）。お題の一覧から「世界ボス戦、最後の一撃は誰のもの？」を開くと、キャンバスで構成を作れます。端末 2 台、受付、集計ワーカー、通知配送は教材が提供するローカル処理で、最初から図にあります。パレットから DynamoDB テーブルと SQS キューを置き、「つなぐ」→「ここへつなぐ」で線を引くと、線に操作名（「攻撃を送る」「HP を条件付き更新」など）が付きます。「参照の同期構成を読み込む」で、実行できる構成を読み込めます。いま図から実行できるのは同期の構成（端末 → 受付「攻撃を送る」、受付 → DynamoDB テーブル「HP を条件付き更新」）だけで、必要な線が欠けていると、どの部品の線が無いかが出て開始できません。キューやワーカー、通知の線は引けますが、「この版ではまだ実行できない」と表示されます。実行を開始すると、その実行の構成は開始時の図に固定され、あとの編集は次の実行に適用されます。図の DynamoDB テーブルは、教材の固定のテーブル `kumuzu-world-boss` の、その実行ID の項目に対応します。構成の下には一局の操作画面があり、実験メニュー、二人の端末（攻撃、表示の更新、攻撃の状態、表示HP、最終受信バージョン）、実験装置の保留と解放、観察パネル（DB を読み出した時点の確定HP・勝者と、各端末の表示）、押した順・受付に届いた順・確定した順、履歴が並びます。設計は [plans/feat-world-boss-match-screen.md](plans/feat-world-boss-match-screen.md) にあります。DynamoDB のアイコンは未配置で、文字だけの仮の表示です。
 
 ローカル実行部には、実行ごとに分かれたボスの状態を扱う API があります（開始 `POST /api/world-boss/runs`、確定状態の読出し `GET /api/world-boss/runs/<runId>/confirmed`、終了 `POST /api/world-boss/runs/<runId>/end`）。開始の依頼には初期HP と構成（省くと参照の同期構成）を渡し、構成から実行先を解決できなければ、実行を作らずに問題の一覧を返します。攻撃は `POST /api/world-boss/runs/<runId>/attacks` で送り、確定結果を待って応答が返ります。受付と確定の観測記録は `GET /api/world-boss/runs/<runId>/observations` で読めます。依頼と応答の形は `src/domain/worldBoss/run.ts` と `src/domain/worldBoss/attackSubmission.ts` に、構成の形は `src/domain/worldBoss/configuration.ts` にあります。
 
-押した順と受付に届く順を入れ替える実験装置の API は `/api/world-boss/runs/<runId>/experiment` の下にあります。保留を仕掛ける `POST …/holds`、押下 `POST …/presses`（保留が効いていれば受付に届けずに止めます）、解放と同時解放 `POST …/releases`、決定打の再送 `POST …/decisive-resends`、手順をまとめて実行 `POST …/procedure`、実行した手順と観測記録の読出し `GET …/experiment`。依頼と応答の形は `src/domain/worldBoss/experimentControl.ts` に、設計は [plans/feat-world-boss-experiment-control.md](plans/feat-world-boss-experiment-control.md) にあります。
+押した順と受付に届く順を入れ替える実験装置の API は `/api/world-boss/runs/<runId>/experiment` の下にあります。保留を仕掛ける `POST …/holds`、押下 `POST …/presses`（保留が効いていれば受付に届けずに止めます）、解放と同時解放 `POST …/releases`、決定打の再送 `POST …/decisive-resends`、手順をまとめて実行 `POST …/procedure`、端末の表示の更新 `POST …/terminal-refreshes`（端末が確定状態を読み直します）、確定状態の観察 `POST …/confirmed-state-reads`、実行した手順と観測記録の読出し `GET …/experiment`。押下・解放・表示の更新のたびに、端末が見せた内容が観測記録に `terminalReflected` として残ります。依頼と応答の形は `src/domain/worldBoss/experimentControl.ts` と `src/domain/worldBoss/terminalControl.ts` に、設計は [plans/feat-world-boss-experiment-control.md](plans/feat-world-boss-experiment-control.md) にあります。
 
 ## 参考
 

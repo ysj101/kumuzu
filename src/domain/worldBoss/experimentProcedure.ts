@@ -47,7 +47,11 @@ const awaitObservationStepSchema = z.object({
 // 決定打は実行するまで決まらないので、攻撃ID を書かずに「決定打になった攻撃」の再送を表す
 const resendDecisiveStepSchema = z.object({ action: z.literal("resendDecisive") });
 
-const refreshTerminalsStepSchema = z.object({ action: z.literal("refreshTerminals") });
+// playerIds を省くと、すべての端末が確定状態を読み直す
+const refreshTerminalsStepSchema = z.object({
+  action: z.literal("refreshTerminals"),
+  playerIds: z.array(playerIdSchema).min(1).optional(),
+});
 
 const observeStepSchema = z.object({ action: z.literal("observe") });
 
