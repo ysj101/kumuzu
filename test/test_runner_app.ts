@@ -3,10 +3,20 @@ import { test } from "node:test";
 import { emulatorStatusSchema } from "../src/domain/emulatorStatus.ts";
 import { runnerHealthSchema } from "../src/domain/runnerHealth.ts";
 import type { EmulatorHealth } from "../src/emulator/health.ts";
+import { applyResultSchema } from "../src/domain/applyResult.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
+import { FAN_OUT_DESIGN } from "./design_fixtures.ts";
+import { createMemoryGateway } from "./memory_gateway.ts";
 
 const appWithEmulator = (health: EmulatorHealth) =>
-  createRunnerApp({ checkEmulatorHealth: async () => health });
+  createRunnerApp({ checkEmulatorHealth: async () => health, gateway: createMemoryGateway() });
+
+const postJson = (path: string, body: string) =>
+  appWithEmulator({ reachable: true }).request(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body,
+  });
 
 test("GET /api/health は疎通確認の応答を返す", async () => {
   const response = await appWithEmulator({ reachable: true }).request("/api/health");
@@ -38,4 +48,28 @@ test("GET /api/emulator は接続できないときに理由と再試行方法�
     reason: "接続を拒否されました",
     retryCommand: "pnpm emulator:start",
   });
+});
+
+test("POST /api/design/apply は要素ごとの状態を返す", async () => {
+  const response = await postJson("/api/design/apply", JSON.stringify(FAN_OUT_DESIGN));
+
+  const result = applyResultSchema.parse(await response.json());
+  assert.equal(response.status, 200);
+  assert.deepEqual(Object.keys(result.nodes).sort(), ["queue001", "queue002", "topic001"]);
+  assert.deepEqual(Object.keys(result.connections).sort(), ["conn0001", "conn0002"]);
+});
+
+test("POST /api/design/apply は構成として読めない入力を 400 で拒否する", async () => {
+  const invalidBodies = [
+    "",
+    "not json",
+    "null",
+    "{}",
+    JSON.stringify({ nodes: [{}], connections: [] }),
+  ];
+
+  for (const body of invalidBodies) {
+    const response = await postJson("/api/design/apply", body);
+    assert.equal(response.status, 400, body);
+  }
 });

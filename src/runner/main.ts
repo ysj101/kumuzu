@@ -4,12 +4,16 @@ import { checkEmulatorHealth } from "../emulator/health.ts";
 import { emulatorFiles } from "../emulator/location.ts";
 import { RUNNER_HOST, RUNNER_ORIGIN, RUNNER_PORT } from "./address.ts";
 import { createRunnerApp } from "./app.ts";
+import { createEmulatorGateway } from "./emulatorGateway.ts";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..", "..");
 const files = emulatorFiles(repositoryRoot);
 
+const checkHealth = () => checkEmulatorHealth(files.caCertificatePath);
+
 const app = createRunnerApp({
-  checkEmulatorHealth: () => checkEmulatorHealth(files.caCertificatePath),
+  checkEmulatorHealth: checkHealth,
+  gateway: createEmulatorGateway({ files, checkHealth }),
 });
 
 serve({ fetch: app.fetch, hostname: RUNNER_HOST, port: RUNNER_PORT }, () => {
