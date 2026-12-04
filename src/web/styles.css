@@ -544,3 +544,167 @@ button.quiet {
   padding: 2px var(--space-2);
   color: var(--ink);
 }
+
+/* 実行と観察 */
+
+.run-area {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+
+.run-section {
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  border-bottom: 1px solid var(--line);
+}
+
+.run-section h2 {
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+
+.field {
+  width: 100%;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.field > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.field select,
+.field textarea {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.queue-list,
+.run-list {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.queue-row {
+  padding: var(--space-2);
+  display: grid;
+  gap: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.queue-row[data-observation="unobserved"] {
+  border-style: dashed;
+}
+
+.queue-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.queue-row-name {
+  font-weight: 700;
+}
+
+.fact {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.fact code {
+  overflow-wrap: anywhere;
+}
+
+div.fact-observed > code {
+  display: block;
+}
+
+.fact-observed {
+  color: var(--observed);
+}
+
+.fact-observed code {
+  color: var(--ink);
+}
+
+.fact-unobserved {
+  color: var(--unconfirmed);
+}
+
+.fact-failed {
+  color: var(--failed);
+}
+
+.run-entry {
+  padding: var(--space-2);
+  display: grid;
+  gap: var(--space-1);
+  border-left: 3px solid var(--observed);
+  background: var(--paper);
+}
+
+.run-entry[data-outcome="failed"] {
+  border-left-color: var(--failed);
+}
+
+.run-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: 12px;
+}
+
+.run-entry-head time {
+  font-family: var(--font-data);
+  color: var(--muted);
+}
+
+.run-entry-operation {
+  font-weight: 700;
+}
+
+.run-entry-payload {
+  overflow-wrap: anywhere;
+}
+
+.run-configuration {
+  font-size: 12px;
+}
+
+.run-configuration summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.run-configuration[data-same-as-current="false"] summary {
+  color: var(--unconfirmed);
+  font-weight: 600;
+}
+
+.run-configuration ul {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--line);
+}
+
+@media (max-width: 960px) {
+  .run-area {
+    position: static;
+    max-height: none;
+  }
+}

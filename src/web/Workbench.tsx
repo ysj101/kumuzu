@@ -5,6 +5,7 @@ import { DesignCanvas } from "./design/DesignCanvas.tsx";
 import { useAppliedDesign } from "./design/useAppliedDesign.ts";
 import { EnvironmentNotice } from "./EnvironmentNotice.tsx";
 import { RequirementPanel } from "./RequirementPanel.tsx";
+import { RunPanel } from "./runs/RunPanel.tsx";
 import { useExecutionEnvironment } from "./useExecutionEnvironment.ts";
 
 type WorkbenchProps = { challenge: Challenge; onLeave: () => void };
@@ -26,7 +27,7 @@ export const Workbench = ({ challenge, onLeave }: WorkbenchProps) => {
       <div className="workbench-columns">
         <RequirementPanel challenge={challenge} />
         <DesignCanvas design={design} application={application} onChange={setDesign} />
-        <section className="run-area" aria-label="実行と観察" />
+        <RunPanel design={design} sampleInput={challenge.sampleInput} />
       </div>
     </div>
   );
