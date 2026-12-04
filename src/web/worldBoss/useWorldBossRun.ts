@@ -1,20 +1,17 @@
 import { useCallback, useState } from "react";
 import { runnerHealthSchema } from "../../domain/runnerHealth.ts";
-import type { AttackId } from "../../domain/worldBoss/attack.ts";
+import type { AttackId, RunId } from "../../domain/worldBoss/attack.ts";
 import { nextAttackIdOf } from "../../domain/worldBoss/attackNaming.ts";
 import type { SubmitAttackRequest } from "../../domain/worldBoss/attackSubmission.ts";
-import { ATTACK_DAMAGE } from "../../domain/worldBoss/challenge.ts";
+import { ATTACK_DAMAGE, type RunDeclaration } from "../../domain/worldBoss/challenge.ts";
 import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
 import {
-  experimentPathOf,
-  experimentRecordResponseSchema,
   holdAttackResponseSchema,
   holdsPathOf,
   pressAttackResponseSchema,
   pressesPathOf,
   releaseAttacksResponseSchema,
   releasesPathOf,
-  type ExperimentRecordResponse,
   type HoldAttackRequest,
   type ReleaseAttacksRequest,
 } from "../../domain/worldBoss/experimentControl.ts";
@@ -28,13 +25,23 @@ import {
   type NotificationTargetRequest,
 } from "../../domain/worldBoss/notificationControl.ts";
 import type { PlayerId } from "../../domain/worldBoss/player.ts";
+import { haltReasonOfRun } from "../../domain/worldBoss/procedureHalt.ts";
 import {
   WORLD_BOSS_RUNS_PATH,
+  endRunPathOf,
+  endRunResponseSchema,
   startRunResponseSchema,
   type RunFailure,
   type StartRunRequest,
   type WorldBossRun,
 } from "../../domain/worldBoss/run.ts";
+import {
+  rerunResponseSchema,
+  rerunsPathOf,
+  runRecordsResponseSchema,
+  type RerunRequest,
+  type RunRecord,
+} from "../../domain/worldBoss/runRecords.ts";
 import {
   confirmedStateReadsPathOf,
   readConfirmedStateResponseSchema,
@@ -51,7 +58,16 @@ import {
 } from "./runTrouble.ts";
 
 // 実行部が覚えている、実行した手順と観測記録。端末の表示も確定状態の読出しも、ここから読む
-export type MatchRecord = Pick<ExperimentRecordResponse, "executedSteps" | "observations">;
+export type MatchRecord = Pick<RunRecord, "executedSteps" | "observations">;
+
+// 流し直しの結果。notes は、元の実行と同じ並びになるとは限らない箇所の注意。
+// haltReason は、手順が途中で止まった理由。最後まで流れていれば null
+export type RerunReport = {
+  runId: RunId;
+  sourceRunId: RunId;
+  notes: string[];
+  haltReason: string | null;
+};
 
 // record は最後に読み出せた記録。最後の読出しに失敗していれば null（未観察）で、前に読んだ記録は残さない。
 // experiment は、実験メニューから始めた実行で案内する実験
@@ -61,15 +77,22 @@ export type ActiveRun = {
   experiment: MenuExperiment | null;
 };
 
+// records は、この画面から始めた実行の記録（開始した順）。最後の読出しに失敗していれば null（未観察）
 export type WorldBossRunState = {
   busy: boolean;
   active: ActiveRun | null;
   trouble: RunTrouble | null;
+  records: RunRecord[] | null;
+  rerunReport: RerunReport | null;
   start: (
     initialHp: number,
     configuration: WorldBossConfiguration,
+    declaration: RunDeclaration,
     experiment: MenuExperiment | null,
   ) => Promise<void>;
+  // 流し直せたら、その結果。流し直せなければ null（理由は trouble）
+  rerun: (sourceRunId: RunId, request: RerunRequest) => Promise<RerunReport | null>;
+  endActive: () => Promise<void>;
   press: (playerId: PlayerId) => Promise<void>;
   armHold: (playerId: PlayerId) => Promise<void>;
   release: (attackIds: AttackId[]) => Promise<void>;
@@ -121,13 +144,40 @@ const requestStart = (body: StartRunRequest): Promise<Outcome<WorldBossRun>> =>
       : { ok: false, trouble: troubleOfFailure(response) };
   });
 
-const requestRecord = (run: WorldBossRun): Promise<Outcome<MatchRecord>> =>
-  requested("観測記録の読出し", async () => {
-    const { executedSteps, observations } = await requestRunner(
-      experimentPathOf(run.runId),
-      experimentRecordResponseSchema,
-    );
-    return { ok: true, value: { executedSteps, observations } };
+const requestRecords = (): Promise<Outcome<RunRecord[]>> =>
+  requested("実行の記録の読出し", async () => {
+    const { records } = await requestRunner(WORLD_BOSS_RUNS_PATH, runRecordsResponseSchema);
+    return { ok: true, value: records };
+  });
+
+const requestEnd = (runId: RunId): Promise<Outcome<null>> =>
+  requested("実行の終了", async () =>
+    doneUnlessFailed(await requestRunner(endRunPathOf(runId), endRunResponseSchema, {})),
+  );
+
+type Rerun = { run: WorldBossRun; report: RerunReport };
+
+const requestRerun = (sourceRunId: RunId, body: RerunRequest): Promise<Outcome<Rerun>> =>
+  requested("入力の流し直し", async () => {
+    const response = await requestRunner(rerunsPathOf(sourceRunId), rerunResponseSchema, body);
+    switch (response.status) {
+      case "rerun": {
+        const { run, notes, outcome } = response;
+        const report = {
+          runId: run.runId,
+          sourceRunId,
+          notes,
+          haltReason: haltReasonOfRun(outcome),
+        };
+        return { ok: true, value: { run, report } };
+      }
+      case "notReproducible":
+        return { ok: false, trouble: { category: "failed", message: response.reasons.join("、") } };
+      case "configurationUnresolved":
+        return { ok: false, trouble: troubleOfUnresolved(response.problems) };
+      default:
+        return { ok: false, trouble: troubleOfFailure(response) };
+    }
   });
 
 const requestHold = (run: WorldBossRun, attackId: AttackId): Promise<Outcome<null>> =>
@@ -212,22 +262,48 @@ export const useWorldBossRun = (): WorldBossRunState => {
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<ActiveRun | null>(null);
   const [trouble, setTrouble] = useState<RunTrouble | null>(null);
+  const [ownRunIds, setOwnRunIds] = useState<RunId[]>([]);
+  const [records, setRecords] = useState<RunRecord[] | null>([]);
+  const [rerunReport, setRerunReport] = useState<RerunReport | null>(null);
 
   // 操作のたびに記録を読み直す。読めなければ、前に読んだ記録を今の状態として残さない
-  const settle = useCallback(async (settled: ActiveRun, operated: Outcome<null>) => {
-    const read = await requestRecord(settled.run);
-    setTrouble(operated.ok ? (read.ok ? null : read.trouble) : operated.trouble);
-    setActive({ ...settled, record: read.ok ? read.value : null });
-    setBusy(false);
-  }, []);
+  const settle = useCallback(
+    async (settled: ActiveRun | null, operated: Outcome<null>, runIds: RunId[]) => {
+      const read = await requestRecords();
+      const own = read.ok ? read.value.filter(({ run }) => runIds.includes(run.runId)) : null;
+      const current = own?.find(({ run }) => run.runId === settled?.run.runId);
+      setTrouble(operated.ok ? (read.ok ? null : read.trouble) : operated.trouble);
+      setRecords(own);
+      setOwnRunIds(runIds);
+      setActive(
+        settled === null
+          ? null
+          : { ...settled, run: current?.run ?? settled.run, record: current ?? null },
+      );
+      setBusy(false);
+    },
+    [],
+  );
+
+  // 新しい実行を始める前に、進行中の実行を終了して、キュー、集計ワーカー、保存先の項目を片付ける
+  const endRunning = useCallback(
+    async (exceptRunId: RunId | null): Promise<Outcome<null>> =>
+      active === null || active.run.endedAt !== null || active.run.runId === exceptRunId
+        ? DONE
+        : requestEnd(active.run.runId),
+    [active],
+  );
 
   const start = useCallback<WorldBossRunState["start"]>(
-    async (initialHp, configuration, experiment) => {
+    async (initialHp, configuration, declaration, experiment) => {
       setBusy(true);
-      const started = await requestStart({ initialHp, configuration });
+      setRerunReport(null);
+      const ended = await endRunning(null);
+      const started = ended.ok
+        ? await requestStart({ initialHp, configuration, declaration })
+        : ended;
       if (!started.ok) {
-        setTrouble(started.trouble);
-        setBusy(false);
+        await settle(active, started, ownRunIds);
         return;
       }
       const setupSteps = experiment === null ? [] : setupStepsOf(experiment.procedure.steps);
@@ -235,10 +311,36 @@ export const useWorldBossRun = (): WorldBossRunState => {
         started.value,
         setupSteps.map((step) => step.attackId),
       );
-      await settle({ run: started.value, record: null, experiment }, armed);
+      const runIds = [...ownRunIds, started.value.runId];
+      await settle({ run: started.value, record: null, experiment }, armed, runIds);
     },
-    [settle],
+    [active, endRunning, ownRunIds, settle],
   );
+
+  const rerun = useCallback<WorldBossRunState["rerun"]>(
+    async (sourceRunId, request) => {
+      setBusy(true);
+      setRerunReport(null);
+      const ended = await endRunning(sourceRunId);
+      const flowed = ended.ok ? await requestRerun(sourceRunId, request) : ended;
+      if (!flowed.ok) {
+        await settle(active, flowed, ownRunIds);
+        return null;
+      }
+      const { run, report } = flowed.value;
+      setRerunReport(report);
+      await settle({ run, record: null, experiment: null }, DONE, [...ownRunIds, run.runId]);
+      return report;
+    },
+    [active, endRunning, ownRunIds, settle],
+  );
+
+  const endActive = useCallback(async () => {
+    if (active !== null) {
+      setBusy(true);
+      await settle(active, await requestEnd(active.run.runId), ownRunIds);
+    }
+  }, [active, ownRunIds, settle]);
 
   const operate = useCallback(
     async (operation: Operation) => {
@@ -246,23 +348,25 @@ export const useWorldBossRun = (): WorldBossRunState => {
         return;
       }
       setBusy(true);
-      await settle(active, await operation(active, active.record));
+      await settle(active, await operation(active, active.record), ownRunIds);
     },
-    [active, settle],
+    [active, ownRunIds, settle],
   );
 
   const reloadRecord = useCallback(async () => {
-    if (active !== null) {
-      setBusy(true);
-      await settle(active, DONE);
-    }
-  }, [active, settle]);
+    setBusy(true);
+    await settle(active, DONE, ownRunIds);
+  }, [active, ownRunIds, settle]);
 
   return {
     busy,
     active,
     trouble,
+    records,
+    rerunReport,
     start,
+    rerun,
+    endActive,
     press: (playerId) =>
       operate(({ run }, { executedSteps }) =>
         requestPress(run, {

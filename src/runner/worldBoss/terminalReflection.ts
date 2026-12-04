@@ -13,6 +13,7 @@ import { playerIdSchema, type PlayerId } from "../../domain/worldBoss/player.ts"
 import type { RunFailure } from "../../domain/worldBoss/run.ts";
 import { runFailureReasonOf } from "../../domain/worldBoss/runFailureReason.ts";
 import type { TerminalReception } from "../../domain/worldBoss/terminalDisplayProgress.ts";
+import { rememberStep } from "./experimentRig.ts";
 import {
   pressAttack,
   refusalOf,
@@ -130,7 +131,7 @@ export const refreshTerminals = async (
   if (refusal !== undefined) {
     return refusal;
   }
-  dependencies.experimentRig.remember(runId, step);
+  rememberStep(dependencies, runId, step);
   const reason = inapplicableReasonFor(dependencies, runId, step);
   if (reason !== null) {
     return { status: "notApplicable", reason };

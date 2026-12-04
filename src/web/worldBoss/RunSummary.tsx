@@ -22,16 +22,38 @@ const StorageBindingNote = ({ run }: { run: WorldBossRun }) => {
   );
 };
 
-type RunSummaryProps = { run: WorldBossRun; current: WorldBossConfigurationSnapshot };
+type RunSummaryProps = {
+  run: WorldBossRun;
+  current: WorldBossConfigurationSnapshot;
+  busy: boolean;
+  onEnd: () => void;
+};
 
-export const RunSummary = ({ run, current }: RunSummaryProps) => {
+export const RunSummary = ({ run, current, busy, onEnd }: RunSummaryProps) => {
   const edited = !isSameWorldBossConfiguration(run.configuration, current);
   return (
     <section className="run-section" aria-labelledby="active-run-heading">
-      <h2 id="active-run-heading">実行中の実行</h2>
-      <p className="fact">
-        実行ID <code>{run.runId}</code>／初期HP {run.initialHp}
-      </p>
+      <h2 id="active-run-heading">{run.endedAt === null ? "実行中の実行" : "終了した実行"}</h2>
+      <div className="run-identity">
+        <p className="fact" data-run-ended={run.endedAt !== null}>
+          実行ID <code>{run.runId}</code>／初期HP {run.initialHp}
+          {run.rerunOfRunId !== null && (
+            <>
+              ／再実行元 <code>{run.rerunOfRunId}</code>
+            </>
+          )}
+        </p>
+        {run.endedAt === null && (
+          <button type="button" className="quiet" disabled={busy} onClick={onEnd}>
+            この実行を終了する
+          </button>
+        )}
+      </div>
+      {run.endedAt !== null && (
+        <p className="hint">
+          この実行は終了しました。キュー、集計ワーカー、保存先の項目は片付けてあり、操作はできません。下の端末の表示と履歴は、残っている観測記録から作っています。
+        </p>
+      )}
       <details className="run-details" open={edited}>
         <summary data-edited={edited}>
           この実行の構成と保存先{edited && "（いまの図は、この実行の構成から変わっています）"}

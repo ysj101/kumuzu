@@ -215,6 +215,8 @@ test("実行に付いた構成から実行先を解決できない攻撃は、�
     initialHp: 3,
     configuration: snapshotConfiguration(INITIAL_CONFIGURATION),
     startedAt: FIXED_NOW,
+    declaration: {},
+    rerunOfRunId: null,
     endedAt: null,
   });
 

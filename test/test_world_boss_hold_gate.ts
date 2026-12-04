@@ -164,6 +164,7 @@ test("E2 のあとに攻撃を重ねても、勝者も決定打も上書きさ�
       PRESS_AOI,
       { action: "resendDecisive" },
     ],
+    stepStartSequences: [0, 0, 2, 5, 8, 11, 14],
     observations: log,
   });
 });

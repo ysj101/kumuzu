@@ -6,6 +6,7 @@ import type {
 import type { ExperimentStep } from "../../domain/worldBoss/experimentProcedure.ts";
 import type { UnnumberedObservation } from "../../domain/worldBoss/observationEvent.ts";
 import { WORKER_NOT_APPLICABLE_REASON } from "../../domain/worldBoss/stepApplicability.ts";
+import { rememberStep } from "./experimentRig.ts";
 import { refusalOf, type RunRefusal } from "./holdGate.ts";
 import type { WorldBossDependencies } from "./runManager.ts";
 
@@ -35,7 +36,7 @@ const rememberedIfApplicable = (
   if (refusal !== undefined) {
     return refusal;
   }
-  dependencies.experimentRig.remember(runId, step);
+  rememberStep(dependencies, runId, step);
   return dependencies.asyncPath.workerStatusOf(runId) === undefined ? NOT_APPLICABLE : undefined;
 };
 

@@ -14,6 +14,7 @@ import { OBSERVATION_POINT_LABEL } from "../../domain/worldBoss/observationPoint
 import { haltReasonOf } from "../../domain/worldBoss/procedureHalt.ts";
 import type { WorldBossRun } from "../../domain/worldBoss/run.ts";
 import { runFailureReasonOf } from "../../domain/worldBoss/runFailureReason.ts";
+import { rememberStep } from "./experimentRig.ts";
 import { armHold, refusalOf, type RunRefusal } from "./holdGate.ts";
 import { holdNotifications, releaseNotifications } from "./notificationHold.ts";
 import { readRunState, type WorldBossDependencies } from "./runManager.ts";
@@ -47,7 +48,7 @@ export const observeConfirmedState = async (
   if (refusal !== undefined) {
     return refusal;
   }
-  dependencies.experimentRig.remember(runId, step);
+  rememberStep(dependencies, runId, step);
   const read = await readRunState(dependencies, runId);
   if (read.status === "unknownRun" || read.status === "runEnded") {
     return read;
@@ -77,7 +78,7 @@ export const awaitObservation = async (
     return refusal;
   }
   const { observations, experimentRig } = dependencies;
-  experimentRig.remember(runId, step);
+  rememberStep(dependencies, runId, step);
   const limitMs = experimentRig.observationWaitLimitMs;
   const event = await observations.whenRecorded(
     runId,

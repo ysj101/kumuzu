@@ -1,5 +1,6 @@
 import type { RunId } from "../../domain/worldBoss/attack.ts";
 import type { ConfirmedSnapshot } from "../../domain/worldBoss/bossState.ts";
+import type { RunDeclaration } from "../../domain/worldBoss/challenge.ts";
 import { resolveConfiguration } from "../../domain/worldBoss/configurationResolution.ts";
 import {
   snapshotConfiguration,
@@ -38,7 +39,7 @@ export type WorldBossDependencies = {
 export type UnknownRun = { status: "unknownRun"; runId: RunId };
 export type RunAlreadyEnded = { status: "runEnded"; run: WorldBossRun };
 
-const unreachable = (reason: string): RunFailure => ({
+export const unreachable = (reason: string): RunFailure => ({
   status: "emulatorUnreachable",
   reason,
   retryCommand: EMULATOR_START_COMMAND,
@@ -63,7 +64,12 @@ const initializeAndRead = async (
   return confirmed;
 };
 
-type RunSettings = { initialHp: number; configuration: WorldBossConfigurationSnapshot };
+type RunSettings = {
+  initialHp: number;
+  configuration: WorldBossConfigurationSnapshot;
+  declaration: RunDeclaration;
+  rerunOfRunId: RunId | null;
+};
 
 const startIssuedRun = async (
   { store, registry, observations, experimentRig, asyncPath, now }: WorldBossDependencies,
@@ -96,16 +102,23 @@ const startResolvedRun = async (
   }
 };
 
-// 構成から実行先を解決できないときは、保存先に触れず、実行ID も発行しない
+// 構成から実行先を解決できないときは、保存先に触れず、実行ID も発行しない。
+// rerunOfRunId は、入力と制御条件を引き継ぐ元の実行。引き継ぐのは記録上の対応だけで、状態は何も持ち込まない
 export const startRun = async (
   dependencies: WorldBossDependencies,
-  { initialHp, configuration = REFERENCE_SYNC_CONFIGURATION }: StartRunRequest,
+  { initialHp, configuration = REFERENCE_SYNC_CONFIGURATION, declaration = {} }: StartRunRequest,
+  rerunOfRunId: RunId | null = null,
 ): Promise<StartRunResponse> => {
   const snapshot = snapshotConfiguration(configuration);
   const resolution = resolveConfiguration(snapshot);
   return resolution.status === "unresolved"
     ? { status: "configurationUnresolved", problems: resolution.problems }
-    : startResolvedRun(dependencies, { initialHp, configuration: snapshot });
+    : startResolvedRun(dependencies, {
+        initialHp,
+        configuration: snapshot,
+        declaration,
+        rerunOfRunId,
+      });
 };
 
 const readStoredState = async (

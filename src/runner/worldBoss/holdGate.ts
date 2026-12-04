@@ -18,6 +18,7 @@ import type {
 } from "../../domain/worldBoss/experimentControl.ts";
 import type { ExperimentStep, HoldPoint } from "../../domain/worldBoss/experimentProcedure.ts";
 import type { UnnumberedObservation } from "../../domain/worldBoss/observationEvent.ts";
+import { rememberStep } from "./experimentRig.ts";
 import { receiveAttack } from "./attackReception.ts";
 import {
   failureOf,
@@ -93,7 +94,7 @@ export const armHold = (
   if (refusal !== undefined) {
     return refusal;
   }
-  dependencies.experimentRig.remember(runId, step);
+  rememberStep(dependencies, runId, step);
   return { status: "holdArmed", attackId, holdPoint };
 };
 
@@ -122,7 +123,7 @@ export const pressAttack = async (
   }
   const stepsBeforePress = dependencies.experimentRig.executedStepsOf(runId);
   const attack: Attack = { runId, attackId, playerId, damage };
-  dependencies.experimentRig.remember(runId, step);
+  rememberStep(dependencies, runId, step);
   dependencies.observations.record(runId, pressedObservation(attack));
   const holdPoint = armedHoldPointOf(stepsBeforePress, attackId);
   return holdPoint === undefined
@@ -178,7 +179,7 @@ export const releaseAttacks = async (
   }
   const steps = dependencies.experimentRig.executedStepsOf(runId);
   const heldAttacks = attackIds.map((attackId) => heldAttackOf(steps, runId, attackId));
-  dependencies.experimentRig.remember(runId, step);
+  rememberStep(dependencies, runId, step);
   heldAttacks.forEach((held) => {
     dependencies.observations.record(runId, rigObservation("released", held));
   });
@@ -218,7 +219,7 @@ const resendStored = async (
   if (decisive === undefined) {
     return { status: "refused", problems: ["決定打がまだ確定していないため、再送できません"] };
   }
-  dependencies.experimentRig.remember(runId, RESEND_DECISIVE_STEP);
+  rememberStep(dependencies, runId, RESEND_DECISIVE_STEP);
   dependencies.observations.record(runId, pressedObservation(decisive));
   return deliverToReception(dependencies, decisive);
 };
