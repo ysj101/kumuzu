@@ -113,9 +113,31 @@ HP1 のボスに対し、別ID の攻撃のトランザクションを `Promise.
 - **キューは実行ごとに作る。** 1 つのキューを使い回すと、前の実行で削除されなかったメッセージが次の実行に再配信される。`CreateQueue` の直後から送受信でき、`DeleteQueue` で片付けられる
 - エミュレーターを止めると、テーブルもキューも消える
 
+## AWS SDK・署名ありの経路（T03 で確認）
+
+上の確認は署名検証を切ったコンテナへの HTTP 呼び出しだった。ローカル実行管理（T03）では、`pnpm emulator:start` のコンテナ（署名を検証する。版は上と同じ）に対し、AWS SDK for JavaScript v3 の `@aws-sdk/client-dynamodb` で、エミュレーターが書き出した認証情報と証明書を使って呼んだ。
+
+```bash
+pnpm emulator:start && pnpm test:integration
+```
+
+`test/integration/test_world_boss_emulator_store.ts` が、保存先の窓口（`src/runner/worldBoss/emulatorWorldBossStore.ts`）にメモリ内実装と同じ契約テスト（`test/world_boss_store_contract.ts`）を通す。
+
+| 操作 | 観察した結果 |
+|---|---|
+| `CreateTable`（複合キー、オンデマンド）→ `DescribeTable` で `ACTIVE` を待つ → `PutItem` | 成功。テーブルが無いこと（`ListTables` が空）を見てから実行して通った。テーブルが既にある場合より時間がかかる |
+| テーブルがある状態でもう一度同じ手順 | `ResourceInUseException` を「既にある」として扱え、既存の項目は変わらない |
+| `attribute_not_exists(itemId)` を条件にしたボスの `PutItem` を、同じ `runId` で 2 回 | 2 回目は `ConditionalCheckFailedException`（SDK の同名の例外クラスで受け取れる）。ボスは変わらない |
+| `runId` を条件に `Query`（`ConsistentRead`） | その実行の項目だけが返る。項目の無い `runId` では空 |
+| `Query` で得たキーで `DeleteItem` | その実行の項目だけが消え、別の `runId` の項目は残る。消した `runId` はもう一度初期化できる |
+| 秘密鍵だけを変えた認証情報で呼ぶ | `InvalidSignatureException`。署名は検証されている |
+
+窓口が保存する項目の属性名は、契約（`src/domain/worldBoss/bossState.ts`）に合わせて `confirmedHp`、`stateVersion`、`winnerPlayerId`、`decisiveAttackId` とした。上の確認で使った `hp`、`version`、`finishingAttackId` とは名前だけが違う。
+
+SDK 経由では確認していないこと：条件付きの `UpdateItem`、`TransactWriteItems` と取り消し理由の読み取り（T04 で使う）、複数ページにまたがる `Query`、SQS のメッセージ属性と可視性タイムアウト。
+
 ## 確認していないこと
 
-- AWS SDK 経由・署名ありの経路（`pnpm emulator:start` のコンテナ）。この確認は署名検証を切ったコンテナへの HTTP 呼び出しだけで行った。T03 で確かめる
 - エミュレーターの版の固定。`src/emulator/Dockerfile` は配布元の最新の長期サポート版を取得するので、イメージを作り直すと版が変わりうる。この文書は確認した版を記録しているだけで、取得する版は固定していない
 - 競合時の `TransactionConflict`（取り消し理由）と `TransactionConflictException`。この版では一度も観察できなかった。実装では、条件不一致と同じく「読み直して再判定」に含めておくのが安全
 - `ClientRequestToken` によるトランザクションの冪等性、`TransactGetItems`、二次索引、TTL

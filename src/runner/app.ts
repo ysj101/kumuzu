@@ -4,6 +4,7 @@ import type { EmulatorStatus } from "../domain/emulatorStatus.ts";
 import { canReceiveFrom } from "../domain/nodeOperations.ts";
 import { inputRequestSchema, receiveRequestSchema } from "../domain/runRecord.ts";
 import type { RunnerHealth } from "../domain/runnerHealth.ts";
+import { WORLD_BOSS_API_BASE } from "../domain/worldBoss/run.ts";
 import type { EmulatorHealth } from "../emulator/health.ts";
 import { EMULATOR_ENDPOINT, EMULATOR_START_COMMAND } from "../emulator/location.ts";
 import type { MessagingGateway } from "./messagingGateway.ts";
@@ -11,6 +12,8 @@ import { applyDesign } from "./provisioning/applyDesign.ts";
 import { parseRequestBody } from "./requestBody.ts";
 import { executeInput, executeReceive } from "./runs/executeRun.ts";
 import type { RunHistory } from "./runs/runHistory.ts";
+import { createWorldBossRoutes } from "./worldBoss/routes.ts";
+import type { WorldBossDependencies } from "./worldBoss/runManager.ts";
 
 const HTTP_BAD_REQUEST = 400;
 const NODE_NOT_IN_DESIGN = "対象のノードが構成にありません";
@@ -21,6 +24,7 @@ export type RunnerDependencies = {
   checkEmulatorHealth: () => Promise<EmulatorHealth>;
   gateway: MessagingGateway;
   history: RunHistory;
+  worldBoss: WorldBossDependencies;
 };
 
 const toEmulatorStatus = (health: EmulatorHealth): EmulatorStatus =>
@@ -32,8 +36,10 @@ export const createRunnerApp = ({
   checkEmulatorHealth,
   gateway,
   history,
+  worldBoss,
 }: RunnerDependencies): Hono => {
   const app = new Hono();
+  app.route(WORLD_BOSS_API_BASE, createWorldBossRoutes(worldBoss));
   app.get("/api/health", (context) => {
     const health: RunnerHealth = { status: "ok" };
     return context.json(health);

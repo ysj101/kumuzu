@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import {
   CreateTopicCommand,
   ListSubscriptionsByTopicCommand,
@@ -16,16 +15,15 @@ import {
   SetQueueAttributesCommand,
   SQSClient,
 } from "@aws-sdk/client-sqs";
-import { parseEmulatorCredentials } from "../emulator/credentials.ts";
-import type { EmulatorHealth } from "../emulator/health.ts";
-import { EMULATOR_ENDPOINT, EMULATOR_REGION, type EmulatorFiles } from "../emulator/location.ts";
-import { EmulatorUnreachableError } from "./emulatorUnreachableError.ts";
+import type { EmulatorFiles } from "../emulator/location.ts";
+import {
+  readEmulatorClientConfig,
+  reportingUnreachable,
+  type EmulatorConnectionDependencies,
+} from "./emulatorConnection.ts";
 import type { MessagingGateway, ReceivedMessage, SubscriptionRef } from "./messagingGateway.ts";
 import { queuePolicyAllowingTopics } from "./queuePolicy.ts";
 
-const CONNECTION_TIMEOUT_MS = 2000;
-const REQUEST_TIMEOUT_MS = 10_000;
-const SINGLE_ATTEMPT = 1;
 const RECEIVE_BATCH_SIZE = 10;
 const RECEIVE_WAIT_SECONDS = 1;
 
@@ -38,24 +36,8 @@ const required = <Value>(value: Value | undefined, name: string): Value => {
   return value;
 };
 
-// エミュレーターは起動のたびに証明書と認証情報を作り直すので、操作ごとに読み直す
 const openClients = async (files: EmulatorFiles): Promise<Clients> => {
-  const [caCertificate, credentialsText] = await Promise.all([
-    readFile(files.caCertificatePath),
-    readFile(files.credentialsPath, "utf8"),
-  ]);
-  const config = {
-    endpoint: EMULATOR_ENDPOINT,
-    region: EMULATOR_REGION,
-    credentials: parseEmulatorCredentials(credentialsText),
-    maxAttempts: SINGLE_ATTEMPT,
-    disableHostPrefix: true,
-    requestHandler: {
-      httpsAgent: { ca: caCertificate },
-      connectionTimeout: CONNECTION_TIMEOUT_MS,
-      requestTimeout: REQUEST_TIMEOUT_MS,
-    },
-  };
+  const config = await readEmulatorClientConfig(files);
   return { sqs: new SQSClient(config), sns: new SNSClient(config) };
 };
 
@@ -146,20 +128,17 @@ const operations = (clients: Clients): MessagingGateway => ({
   },
 });
 
-export type EmulatorGatewayDependencies = {
-  files: EmulatorFiles;
-  checkHealth: () => Promise<EmulatorHealth>;
-};
+export type EmulatorGatewayDependencies = EmulatorConnectionDependencies;
 
 // 接続先はループバックのエミュレーターに固定する。引数でも環境変数でも変えられない
 export const createEmulatorGateway = ({
   files,
   checkHealth,
 }: EmulatorGatewayDependencies): MessagingGateway => {
-  const run = async <Result>(
+  const run = <Result>(
     operation: (gateway: MessagingGateway) => Promise<Result>,
-  ): Promise<Result> => {
-    try {
+  ): Promise<Result> =>
+    reportingUnreachable(checkHealth, async () => {
       const clients = await openClients(files);
       try {
         return await operation(operations(clients));
@@ -167,14 +146,7 @@ export const createEmulatorGateway = ({
         clients.sqs.destroy();
         clients.sns.destroy();
       }
-    } catch (error) {
-      const health = await checkHealth();
-      if (!health.reachable) {
-        throw new EmulatorUnreachableError(health.reason);
-      }
-      throw error;
-    }
-  };
+    });
   return {
     ensureQueue: (queueName) => run((gateway) => gateway.ensureQueue(queueName)),
     ensureTopic: (topicName) => run((gateway) => gateway.ensureTopic(topicName)),
