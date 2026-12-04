@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { z } from "zod";
 import type { ApplyResult } from "../src/domain/applyResult.ts";
 import { EMPTY_DESIGN, type Design } from "../src/domain/design.ts";
-import { EmulatorUnreachableError } from "../src/runner/emulatorUnreachableError.ts";
 import type { MessagingGateway } from "../src/runner/messagingGateway.ts";
 import { applyDesign } from "../src/runner/provisioning/applyDesign.ts";
 import {
@@ -14,6 +13,7 @@ import {
   SHIPPING_QUEUE,
 } from "./design_fixtures.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
+import { UNREACHABLE_GATEWAY } from "./unreachable_gateway.ts";
 
 const notificationSchema = z.object({ Message: z.string() });
 
@@ -215,20 +215,7 @@ test("実行できない接続は理由つきの失敗になり、両端のノ�
 });
 
 test("エミュレーターに届かないときは全要素が失敗になり、利用可能の表示を作らない", async () => {
-  const unreachable = async (): Promise<never> => {
-    throw new EmulatorUnreachableError("起動していません");
-  };
-  const gateway: MessagingGateway = {
-    ensureQueue: unreachable,
-    ensureTopic: unreachable,
-    allowTopicsToSend: unreachable,
-    subscribe: unreachable,
-    listSubscriptions: unreachable,
-    unsubscribe: unreachable,
-    sendMessage: unreachable,
-    publish: unreachable,
-    receiveAndDelete: unreachable,
-  };
+  const gateway = UNREACHABLE_GATEWAY;
 
   const result = await applyDesign(gateway, FAN_OUT_DESIGN);
 

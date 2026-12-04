@@ -1,18 +1,26 @@
 import { Hono } from "hono";
-import { designSchema } from "../domain/design.ts";
+import { designSchema, findNode } from "../domain/design.ts";
 import type { EmulatorStatus } from "../domain/emulatorStatus.ts";
+import { canReceiveFrom } from "../domain/nodeOperations.ts";
+import { inputRequestSchema, receiveRequestSchema } from "../domain/runRecord.ts";
 import type { RunnerHealth } from "../domain/runnerHealth.ts";
 import type { EmulatorHealth } from "../emulator/health.ts";
 import { EMULATOR_ENDPOINT, EMULATOR_START_COMMAND } from "../emulator/location.ts";
 import type { MessagingGateway } from "./messagingGateway.ts";
 import { applyDesign } from "./provisioning/applyDesign.ts";
 import { parseRequestBody } from "./requestBody.ts";
+import { executeInput, executeReceive } from "./runs/executeRun.ts";
+import type { RunHistory } from "./runs/runHistory.ts";
 
 const HTTP_BAD_REQUEST = 400;
+const NODE_NOT_IN_DESIGN = "対象のノードが構成にありません";
+const CANNOT_RECEIVE_FROM_NODE =
+  "トピックはメッセージを保持しないので受信できません。購読しているキューを調べてください";
 
 export type RunnerDependencies = {
   checkEmulatorHealth: () => Promise<EmulatorHealth>;
   gateway: MessagingGateway;
+  history: RunHistory;
 };
 
 const toEmulatorStatus = (health: EmulatorHealth): EmulatorStatus =>
@@ -20,7 +28,11 @@ const toEmulatorStatus = (health: EmulatorHealth): EmulatorStatus =>
     ? { reachable: true, endpoint: EMULATOR_ENDPOINT }
     : { reachable: false, reason: health.reason, retryCommand: EMULATOR_START_COMMAND };
 
-export const createRunnerApp = ({ checkEmulatorHealth, gateway }: RunnerDependencies): Hono => {
+export const createRunnerApp = ({
+  checkEmulatorHealth,
+  gateway,
+  history,
+}: RunnerDependencies): Hono => {
   const app = new Hono();
   app.get("/api/health", (context) => {
     const health: RunnerHealth = { status: "ok" };
@@ -34,6 +46,32 @@ export const createRunnerApp = ({ checkEmulatorHealth, gateway }: RunnerDependen
     return parsed.ok
       ? context.json(await applyDesign(gateway, parsed.body))
       : context.json({ error: parsed.error }, HTTP_BAD_REQUEST);
+  });
+  app.get("/api/runs", (context) => context.json(history.list()));
+  app.post("/api/runs/input", async (context) => {
+    const parsed = await parseRequestBody(context, inputRequestSchema);
+    if (!parsed.ok) {
+      return context.json({ error: parsed.error }, HTTP_BAD_REQUEST);
+    }
+    const { design, nodeId, payload } = parsed.body;
+    const node = findNode(design, nodeId);
+    return node === undefined
+      ? context.json({ error: NODE_NOT_IN_DESIGN }, HTTP_BAD_REQUEST)
+      : context.json(await executeInput({ gateway, history }, design, node, payload));
+  });
+  app.post("/api/runs/receive", async (context) => {
+    const parsed = await parseRequestBody(context, receiveRequestSchema);
+    if (!parsed.ok) {
+      return context.json({ error: parsed.error }, HTTP_BAD_REQUEST);
+    }
+    const { design, nodeId } = parsed.body;
+    const node = findNode(design, nodeId);
+    if (node === undefined) {
+      return context.json({ error: NODE_NOT_IN_DESIGN }, HTTP_BAD_REQUEST);
+    }
+    return canReceiveFrom(node.kind)
+      ? context.json(await executeReceive({ gateway, history }, design, node))
+      : context.json({ error: CANNOT_RECEIVE_FROM_NODE }, HTTP_BAD_REQUEST);
   });
   return app;
 };
