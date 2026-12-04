@@ -54,6 +54,14 @@ const AttackResponseFact = ({ response }: { response: AttackResponse | null }) =
   if (response === null) {
     return <p className="fact fact-unobserved">この実行では、まだ応答を受け取っていません。</p>;
   }
+  if (response.status === "accepted") {
+    return (
+      <p className="fact fact-observed" data-attack-outcome="accepted">
+        攻撃への応答（{OBSERVATION_SOURCE_LABEL.sqs} への送信成功）：
+        {ATTACK_DISPLAY_STATUS_LABEL.accepted}／確定結果は待っていません
+      </p>
+    );
+  }
   const { result, newlyConfirmed } = response;
   return (
     <p className="fact fact-observed" data-attack-outcome={result.outcome}>

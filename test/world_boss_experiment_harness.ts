@@ -3,10 +3,14 @@ import type { AttackId, RunId } from "../src/domain/worldBoss/attack.ts";
 import type { SubmitAttackRequest } from "../src/domain/worldBoss/attackSubmission.ts";
 import type { ConfirmedSnapshot } from "../src/domain/worldBoss/bossState.ts";
 import { ATTACK_DAMAGE } from "../src/domain/worldBoss/challenge.ts";
-import type { ExperimentScenario } from "../src/domain/worldBoss/experimentExpectation.ts";
+import type {
+  ExperimentScenario,
+  ReferenceConfiguration,
+} from "../src/domain/worldBoss/experimentExpectation.ts";
 import type { ExperimentStep } from "../src/domain/worldBoss/experimentProcedure.ts";
 import type { ObservationLog } from "../src/domain/worldBoss/observationEvent.ts";
 import { attackOrdersOf } from "../src/domain/worldBoss/observationOrder.ts";
+import { REFERENCE_CONFIGURATIONS } from "../src/domain/worldBoss/referenceConfigurations.ts";
 import { startRun, type WorldBossDependencies } from "../src/runner/worldBoss/runManager.ts";
 import type { WorldBossStore } from "../src/runner/worldBoss/worldBossStore.ts";
 import { matchingOutcomeOf } from "./world_boss_attack_harness.ts";
@@ -38,9 +42,11 @@ export type StartedExperiment = { dependencies: WorldBossDependencies; runId: Ru
 export const startedExperiment = async (
   initialHp: number,
   overrides: Partial<WorldBossDependencies> = {},
+  reference: ReferenceConfiguration = "referenceSync",
 ): Promise<StartedExperiment> => {
   const dependencies = worldBossDependencies(overrides);
-  const started = await startRun(dependencies, { initialHp });
+  const configuration = REFERENCE_CONFIGURATIONS[reference];
+  const started = await startRun(dependencies, { initialHp, configuration });
   assert.equal(started.status, "started");
   return { dependencies, runId: started.run.runId };
 };
@@ -54,6 +60,10 @@ export const storedSnapshot = async (
   return snapshot;
 };
 
+// SQS が返す MessageId は送信のたびに変わるので、登録できたかどうかだけを比べる
+const comparableOutcomeOf = (event: ObservationLog[number]): unknown =>
+  event.point === "enqueued" ? event.outcome.status : event.outcome;
+
 // 観測番号と実行ID を除いた、観測の中身の並び
 export const observedFactsOf = (log: ObservationLog): unknown[] =>
   log.map((event) => [
@@ -61,7 +71,7 @@ export const observedFactsOf = (log: ObservationLog): unknown[] =>
     event.source,
     event.attackId,
     event.terminalPlayerId,
-    event.outcome,
+    comparableOutcomeOf(event),
   ]);
 
 // 端末表示はここでは作らないので、期待のうち確定状態と攻撃の順序だけを照らす
@@ -69,8 +79,9 @@ export const assertMatchesExpectation = (
   scenario: ExperimentScenario,
   confirmed: ConfirmedSnapshot,
   log: ObservationLog,
+  configuration: ReferenceConfiguration = "referenceSync",
 ): void => {
-  const outcome = matchingOutcomeOf(scenario, confirmed);
+  const outcome = matchingOutcomeOf(scenario, confirmed, configuration);
   const orders = attackOrdersOf(log);
   assert.deepEqual({ ...orders, ...outcome.attackOrders }, orders);
 };

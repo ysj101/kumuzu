@@ -4,6 +4,7 @@ import type { WorldBossConfiguration } from "../src/domain/worldBoss/configurati
 import { INITIAL_CONFIGURATION } from "../src/domain/worldBoss/configurationEditing.ts";
 import {
   configurationProblemSchema,
+  EXECUTION_MODE_SUMMARY,
   resolveConfiguration,
   type ConfigurationProblem,
 } from "../src/domain/worldBoss/configurationResolution.ts";
@@ -12,8 +13,17 @@ import {
   snapshotConfiguration,
   worldBossConfigurationSnapshotSchema,
 } from "../src/domain/worldBoss/configurationSnapshot.ts";
-import { REFERENCE_SYNC_CONFIGURATION } from "../src/domain/worldBoss/referenceConfigurations.ts";
-import { storageBindingOf } from "../src/domain/worldBoss/storageBinding.ts";
+import type { NewConnection } from "../src/domain/worldBoss/configurationEditing.ts";
+import {
+  REFERENCE_ASYNC_CONFIGURATION,
+  REFERENCE_SYNC_CONFIGURATION,
+} from "../src/domain/worldBoss/referenceConfigurations.ts";
+import {
+  attackQueueNameOf,
+  isSqsQueueName,
+  queueBindingOf,
+  storageBindingOf,
+} from "../src/domain/worldBoss/storageBinding.ts";
 import {
   AOI,
   connected,
@@ -27,6 +37,7 @@ import {
 
 const TABLE = "bosstable";
 const QUEUE = "queue001";
+const ASYNC_QUEUE = "attackqueue";
 
 const problemsOf = (configuration: WorldBossConfiguration): ConfigurationProblem[] => {
   const resolution = resolveConfiguration(snapshotConfiguration(configuration));
@@ -35,23 +46,11 @@ const problemsOf = (configuration: WorldBossConfiguration): ConfigurationProblem
   return resolution.problems;
 };
 
-const REFERENCE_ASYNC_SHAPE = connected(
-  connected(
-    connected(
-      withoutConnectionBetween(
-        withResource(REFERENCE_SYNC_CONFIGURATION, QUEUE, "sqsQueue"),
-        RECEPTION,
-        TABLE,
-      ),
-      "line0001",
-      { sourceNodeId: RECEPTION, targetNodeId: QUEUE, operation: "storeAcceptedAttack" },
-    ),
-    "line0002",
-    { sourceNodeId: QUEUE, targetNodeId: WORKER, operation: "receiveStoredAttack" },
-  ),
-  "line0003",
-  { sourceNodeId: WORKER, targetNodeId: TABLE, operation: "updateHpConditionally" },
-);
+const resolutionOf = (configuration: WorldBossConfiguration) =>
+  resolveConfiguration(snapshotConfiguration(configuration));
+
+const endpointsOf = (configuration: WorldBossConfiguration): [string, string][] =>
+  problemsOf(configuration).map((problem) => [problem.kind, problem.nodeId]);
 
 test("参照の同期構成は、受付が図上のテーブルを更新する同期の実行として解決される", () => {
   assert.deepEqual(resolveConfiguration(snapshotConfiguration(REFERENCE_SYNC_CONFIGURATION)), {
@@ -119,26 +118,168 @@ test("受付が複数のテーブルを更新する構成は、受付を示し�
   );
 });
 
-test("キューとワーカーを通す構成は、線ごとに「この版ではまだ実行できない」と理由を示す", () => {
-  const problems = problemsOf(REFERENCE_ASYNC_SHAPE);
+test("参照の非同期構成は、キューと集計ワーカーを通す非同期の実行として解決される", () => {
+  assert.deepEqual(resolutionOf(REFERENCE_ASYNC_CONFIGURATION), {
+    status: "resolved",
+    execution: {
+      mode: "async",
+      receptionNodeId: RECEPTION,
+      queueNodeId: ASYNC_QUEUE,
+      workerNodeId: WORKER,
+      tableNodeId: TABLE,
+    },
+  });
+});
+
+test("参照の非同期構成から線を 1 本ずつ外すと、その線が出るはずの端点が示される", () => {
+  const cases: [string, string, string, RegExp][] = [
+    [AOI, RECEPTION, AOI, /「アオイの端末」から「受付」への「攻撃を送る」がありません/],
+    [REN, RECEPTION, REN, /「レンの端末」から「受付」への「攻撃を送る」がありません/],
+    [
+      RECEPTION,
+      ASYNC_QUEUE,
+      RECEPTION,
+      /「受付」から「SQS キュー」への「受理した攻撃を格納」がありません$/,
+    ],
+    [
+      ASYNC_QUEUE,
+      WORKER,
+      ASYNC_QUEUE,
+      /「attack-queue」から「集計ワーカー」への「格納された攻撃を受信」がありません$/,
+    ],
+    [
+      WORKER,
+      TABLE,
+      WORKER,
+      /「集計ワーカー」から「DynamoDB テーブル」への「HP を条件付き更新」がありません$/,
+    ],
+  ];
+
+  for (const [sourceNodeId, targetNodeId, endpointNodeId, message] of cases) {
+    const problems = problemsOf(
+      withoutConnectionBetween(REFERENCE_ASYNC_CONFIGURATION, sourceNodeId, targetNodeId),
+    );
+
+    assert.equal(problems.length, 1, sourceNodeId);
+    assert.equal(problems[0]?.kind, "missingConnection");
+    assert.equal(problems[0]?.nodeId, endpointNodeId);
+    assert.match(problems[0]?.message ?? "", message);
+  }
+});
+
+test("非同期の線が 1 本だけの構成は、残りの線が出るはずの端点をすべて示す", () => {
+  const onlyUpdate = connected(
+    withoutConnectionBetween(REFERENCE_SYNC_CONFIGURATION, RECEPTION, TABLE),
+    "line0001",
+    { sourceNodeId: WORKER, targetNodeId: TABLE, operation: "updateHpConditionally" },
+  );
+
+  const problems = problemsOf(onlyUpdate);
 
   assert.deepEqual(
     problems.map((problem) => [problem.kind, problem.nodeId]),
     [
-      ["notExecutableYet", QUEUE],
-      ["notExecutableYet", RECEPTION],
-      ["notExecutableYet", WORKER],
+      ["missingConnection", RECEPTION],
+      ["missingConnection", WORKER],
     ],
   );
-  for (const problem of problems) {
-    assert.match(
-      problem.message,
-      /この版ではまだ実行できません（キューと集計ワーカーを通す非同期の構成は未対応）/,
-    );
-  }
+  assert.match(problems[0]?.message ?? "", /パレットから「SQS キュー」を置いてつなぎます$/);
   assert.match(
     problems[1]?.message ?? "",
-    /「受付」から「attack-queue-1」への「受理した攻撃を格納」/,
+    /「SQS キュー」から「集計ワーカー」への「格納された攻撃を受信」がありません$/,
+  );
+});
+
+test("同期の線と非同期の線の両方がある構成は、受付を示して理由つきで解決しない", () => {
+  const asyncLines: NewConnection[] = [
+    { sourceNodeId: RECEPTION, targetNodeId: QUEUE, operation: "storeAcceptedAttack" },
+    { sourceNodeId: QUEUE, targetNodeId: WORKER, operation: "receiveStoredAttack" },
+    { sourceNodeId: WORKER, targetNodeId: TABLE, operation: "updateHpConditionally" },
+  ];
+  const withQueue = withResource(REFERENCE_SYNC_CONFIGURATION, QUEUE, "sqsQueue");
+
+  for (const line of asyncLines) {
+    const problems = problemsOf(connected(withQueue, "line0001", line));
+
+    assert.deepEqual(
+      problems.map((problem) => [problem.kind, problem.nodeId]),
+      [["ambiguousConnection", RECEPTION]],
+      line.operation,
+    );
+    assert.match(problems[0]?.message ?? "", /同期の線と、.*非同期の線の両方があります/);
+  }
+});
+
+test("受付が複数のキューへ格納する構成は、受付を示して解決しない", () => {
+  const twoQueues = connected(
+    withResource(REFERENCE_ASYNC_CONFIGURATION, QUEUE, "sqsQueue"),
+    "line0001",
+    { sourceNodeId: RECEPTION, targetNodeId: QUEUE, operation: "storeAcceptedAttack" },
+  );
+
+  const problems = problemsOf(twoQueues);
+
+  assert.deepEqual(
+    problems.map((problem) => [problem.kind, problem.nodeId]),
+    [["ambiguousConnection", RECEPTION]],
+  );
+  assert.match(problems[0]?.message ?? "", /受理した攻撃を格納するキューは 1 個にします/);
+});
+
+test("集計ワーカーが複数のキューから受信する構成は、集計ワーカーを示して解決しない", () => {
+  const twoSources = connected(
+    withResource(REFERENCE_ASYNC_CONFIGURATION, QUEUE, "sqsQueue"),
+    "line0001",
+    { sourceNodeId: QUEUE, targetNodeId: WORKER, operation: "receiveStoredAttack" },
+  );
+
+  assert.deepEqual(endpointsOf(twoSources), [["ambiguousConnection", WORKER]]);
+});
+
+test("受付が格納するキューと集計ワーカーが読むキューが違う構成は、格納先のキューを示す", () => {
+  const otherQueue = connected(
+    withoutConnectionBetween(
+      withResource(REFERENCE_ASYNC_CONFIGURATION, QUEUE, "sqsQueue"),
+      ASYNC_QUEUE,
+      WORKER,
+    ),
+    "line0001",
+    { sourceNodeId: QUEUE, targetNodeId: WORKER, operation: "receiveStoredAttack" },
+  );
+
+  const problems = problemsOf(otherQueue);
+
+  assert.deepEqual(
+    problems.map((problem) => [problem.kind, problem.nodeId]),
+    [["missingConnection", ASYNC_QUEUE]],
+  );
+  assert.match(
+    problems[0]?.message ?? "",
+    /「集計ワーカー」は「attack-queue-1」から受信しています/,
+  );
+});
+
+test("集計ワーカーが複数のテーブルを更新する構成は、集計ワーカーを示して解決しない", () => {
+  const twoTables = connected(
+    withResource(REFERENCE_ASYNC_CONFIGURATION, "table002", "dynamoDbTable"),
+    "line0001",
+    { sourceNodeId: WORKER, targetNodeId: "table002", operation: "updateHpConditionally" },
+  );
+
+  assert.deepEqual(endpointsOf(twoTables), [["ambiguousConnection", WORKER]]);
+});
+
+test("線につながっていないキューが余分に置かれていても、非同期構成として解決される", () => {
+  const withIdleQueue = withResource(REFERENCE_ASYNC_CONFIGURATION, QUEUE, "sqsQueue");
+
+  assert.equal(resolutionOf(withIdleQueue).status, "resolved");
+});
+
+test("実行の形ごとに、図がどう実行されるかの説明がある", () => {
+  assert.match(EXECUTION_MODE_SUMMARY.sync, /同期の構成として実行できます/);
+  assert.match(
+    EXECUTION_MODE_SUMMARY.async,
+    /非同期の構成として実行できます（受付はキューへの登録で応答し、集計ワーカーが確定します）/,
   );
 });
 
@@ -167,11 +308,17 @@ test("同期構成に通知や読直しの線を足すと、その線の始点�
 });
 
 test("欠けた線と、まだ実行できない線は、同じ一覧に並ぶ", () => {
-  const problems = problemsOf(withoutConnectionBetween(REFERENCE_ASYNC_SHAPE, AOI, RECEPTION));
+  const problems = problemsOf(
+    connected(withoutConnectionBetween(REFERENCE_ASYNC_CONFIGURATION, AOI, RECEPTION), "line0001", {
+      sourceNodeId: NOTIFIER,
+      targetNodeId: AOI,
+      operation: "notifyConfirmedState",
+    }),
+  );
 
   assert.deepEqual(
     problems.map((problem) => problem.kind),
-    ["missingConnection", "notExecutableYet", "notExecutableYet", "notExecutableYet"],
+    ["missingConnection", "notExecutableYet"],
   );
 });
 
@@ -252,4 +399,36 @@ test("図上のテーブルは、教材の固定のテーブルの、その実�
     tableName: "kumuzu-world-boss",
     runId: "run-1",
   });
+});
+
+test("図上のキューは、実行ID を名前に含む、その実行だけのキューに対応する", () => {
+  const resolution = resolutionOf(REFERENCE_ASYNC_CONFIGURATION);
+  assert.equal(resolution.status, "resolved");
+
+  assert.deepEqual(queueBindingOf(resolution.execution, "run-1"), {
+    queueNodeId: ASYNC_QUEUE,
+    queueName: "kumuzu-world-boss-run-1",
+  });
+  assert.equal(storageBindingOf(resolution.execution, "run-1").tableNodeId, TABLE);
+  assert.notEqual(attackQueueNameOf("run-1"), attackQueueNameOf("run-2"));
+});
+
+test("同期の構成には、対応するキューが無い", () => {
+  const resolution = resolutionOf(REFERENCE_SYNC_CONFIGURATION);
+  assert.equal(resolution.status, "resolved");
+
+  assert.equal(queueBindingOf(resolution.execution, "run-1"), undefined);
+});
+
+test("SQS のキュー名は、英数字・ハイフン・下線で、長さの上限までに限る", () => {
+  const longestAllowed = "a".repeat(80);
+
+  assert.ok(isSqsQueueName(attackQueueNameOf("0f8fad5b-d9cb-469f-a165-70867728950e")));
+  assert.ok(isSqsQueueName(longestAllowed));
+  assert.ok(isSqsQueueName("with_underscore-and-hyphen"));
+  assert.equal(isSqsQueueName(`${longestAllowed}a`), false);
+  assert.equal(isSqsQueueName(""), false);
+  assert.equal(isSqsQueueName(attackQueueNameOf("run 1")), false);
+  assert.equal(isSqsQueueName(attackQueueNameOf("run/1")), false);
+  assert.equal(isSqsQueueName(attackQueueNameOf("実行")), false);
 });

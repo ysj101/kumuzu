@@ -1,5 +1,6 @@
 import type { Attack, RunId } from "../../domain/worldBoss/attack.ts";
 import type {
+  AttackConfirmedResponse,
   ObservationLogResponse,
   SubmitAttackRequest,
   SubmitAttackResponse,
@@ -19,8 +20,11 @@ import {
   type WorldBossDependencies,
 } from "./runManager.ts";
 
-type ConfirmationDependencies = Pick<WorldBossDependencies, "store" | "observations">;
-type ReceptionDependencies = Pick<WorldBossDependencies, "store" | "observations" | "registry">;
+export type ConfirmationDependencies = Pick<WorldBossDependencies, "store" | "observations">;
+type ReceptionDependencies = Pick<
+  WorldBossDependencies,
+  "store" | "observations" | "registry" | "asyncPath"
+>;
 
 const acceptedObservation = (attack: Attack): UnnumberedObservation => ({
   point: "accepted",
@@ -63,7 +67,7 @@ export const confirmAndRecord = async (
   { store, observations }: ConfirmationDependencies,
   attack: Attack,
   observer: ObservationSource,
-): Promise<SubmitAttackResponse> => {
+): Promise<AttackConfirmedResponse | RunFailure> => {
   try {
     const confirmed = await confirmAttack(store, attack);
     observations.record(attack.runId, confirmedObservation(attack, confirmed));
@@ -71,6 +75,35 @@ export const confirmAndRecord = async (
   } catch (error) {
     const failure = failureOf(`実行 ${attack.runId} の攻撃 ${attack.attackId} の確定`, error);
     observations.record(attack.runId, failedConfirmationObservation(attack, observer, failure));
+    return failure;
+  }
+};
+
+type EnqueuedOutcome = Extract<UnnumberedObservation, { point: "enqueued" }>["outcome"];
+
+const enqueuedObservation = (attack: Attack, outcome: EnqueuedOutcome): UnnumberedObservation => ({
+  point: "enqueued",
+  source: outcome.status === "observed" ? "sqs" : "reception",
+  attackId: attack.attackId,
+  terminalPlayerId: attack.playerId,
+  outcome,
+});
+
+// キューへの登録までで応答し、確定は待たない。登録できなければ、受付済みにしない
+const enqueueAndRecord = async (
+  { asyncPath, observations }: ReceptionDependencies,
+  attack: Attack,
+): Promise<SubmitAttackResponse> => {
+  const { runId, attackId } = attack;
+  try {
+    const { messageId } = await asyncPath.enqueue(attack);
+    const outcome: EnqueuedOutcome = { status: "observed", response: { messageId } };
+    observations.record(runId, enqueuedObservation(attack, outcome));
+    return { status: "accepted", attackId, messageId };
+  } catch (error) {
+    const failure = failureOf(`実行 ${runId} の攻撃 ${attackId} のキューへの登録`, error);
+    const outcome: EnqueuedOutcome = { status: "failed", reason: failureReasonOf(failure) };
+    observations.record(runId, enqueuedObservation(attack, outcome));
     return failure;
   }
 };
@@ -83,6 +116,7 @@ type ReceptionHandler = (
 // 受付に届いたあとの処理は、実行の構成から解決した実行の形で決まる
 const RECEPTION_HANDLER: Record<ResolvedExecution["mode"], ReceptionHandler> = {
   sync: (dependencies, attack) => confirmAndRecord(dependencies, attack, "reception"),
+  async: enqueueAndRecord,
 };
 
 // 開始時に検証した構成なので、解決できないのは実行の記録が壊れているときだけ

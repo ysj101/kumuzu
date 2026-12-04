@@ -8,6 +8,7 @@ import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 import { ActiveRunPanel } from "./ActiveRunPanel.tsx";
 import { ConfigurationCanvas } from "./ConfigurationCanvas.tsx";
 import { RunStarter } from "./RunStarter.tsx";
+import { TallyWorkerSection } from "./TallyWorkerSection.tsx";
 import { TroubleNotice } from "./TroubleNotice.tsx";
 import { useWorldBossRun } from "./useWorldBossRun.ts";
 import { WorldBossBrief } from "./WorldBossBrief.tsx";
@@ -41,6 +42,7 @@ export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
         <section className="run-area" aria-label="実行と観察">
           <RunStarter
             problems={problems}
+            mode={resolution.status === "resolved" ? resolution.execution.mode : null}
             busy={worldBossRun.busy}
             onStart={(initialHp) => void worldBossRun.start(initialHp, configuration)}
           />
@@ -53,6 +55,7 @@ export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
               onAttack={(playerId) => void worldBossRun.attack(playerId)}
             />
           )}
+          {worldBossRun.active !== null && <TallyWorkerSection run={worldBossRun.active.run} />}
         </section>
       </div>
     </div>

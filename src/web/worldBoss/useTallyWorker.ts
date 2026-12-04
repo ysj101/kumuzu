@@ -1,0 +1,70 @@
+import { useCallback, useEffect, useState } from "react";
+import type { RunId } from "../../domain/worldBoss/attack.ts";
+import {
+  workerControlResponseSchema,
+  workerPathOf,
+  workerResumePathOf,
+  workerStatusResponseSchema,
+  workerStopPathOf,
+  type WorkerStatusResponse,
+} from "../../domain/worldBoss/experimentControl.ts";
+import { requestRunner } from "../runnerClient.ts";
+
+// status は実行部から読んだ集計ワーカーの状態。読めていなければ null（未観察）
+type WorkerView = { runId: RunId; status: WorkerStatusResponse | null; failure: string | null };
+
+export type TallyWorkerControl = {
+  status: WorkerStatusResponse | null;
+  failure: string | null;
+  busy: boolean;
+  stop: () => Promise<void>;
+  resume: () => Promise<void>;
+};
+
+const failureOf = async (request: () => Promise<unknown>): Promise<string | null> => {
+  try {
+    await request();
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+};
+
+const readView = async (runId: RunId, operationFailure: string | null): Promise<WorkerView> => {
+  try {
+    const status = await requestRunner(workerPathOf(runId), workerStatusResponseSchema);
+    return { runId, status, failure: operationFailure };
+  } catch (error) {
+    const readFailure = error instanceof Error ? error.message : String(error);
+    return { runId, status: null, failure: operationFailure ?? readFailure };
+  }
+};
+
+export const useTallyWorker = (runId: RunId): TallyWorkerControl => {
+  const [view, setView] = useState<WorkerView>({ runId, status: null, failure: null });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void readView(runId, null).then(setView);
+  }, [runId]);
+
+  const operate = useCallback(
+    async (path: string) => {
+      setBusy(true);
+      const failure = await failureOf(() => requestRunner(path, workerControlResponseSchema, {}));
+      setView(await readView(runId, failure));
+      setBusy(false);
+    },
+    [runId],
+  );
+
+  // 前の実行について読んだ状態を、今の実行の状態として見せない
+  const current = view.runId === runId ? view : { status: null, failure: null };
+  return {
+    status: current.status,
+    failure: current.failure,
+    busy,
+    stop: () => operate(workerStopPathOf(runId)),
+    resume: () => operate(workerResumePathOf(runId)),
+  };
+};

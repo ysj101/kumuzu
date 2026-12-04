@@ -23,6 +23,7 @@ import {
   type RunRefusal,
 } from "./holdGate.ts";
 import { readRunState, type WorldBossDependencies } from "./runManager.ts";
+import { resumeTallyWorker, stopTallyWorker } from "./workerControl.ts";
 
 type AwaitObservationStep = Extract<ExperimentStep, { action: "awaitObservation" }>;
 
@@ -131,6 +132,10 @@ const executeStep = async (
       return skipTerminalRefresh(dependencies, runId);
     case "observe":
       return observeConfirmedState(dependencies, runId);
+    case "stopWorker":
+      return stopTallyWorker(dependencies, runId);
+    case "resumeWorker":
+      return resumeTallyWorker(dependencies, runId);
   }
 };
 

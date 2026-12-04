@@ -14,6 +14,9 @@ export const releasesPathOf = (runId: RunId): string => `${experimentPathOf(runI
 export const decisiveResendsPathOf = (runId: RunId): string =>
   `${experimentPathOf(runId)}/decisive-resends`;
 export const procedurePathOf = (runId: RunId): string => `${experimentPathOf(runId)}/procedure`;
+export const workerPathOf = (runId: RunId): string => `${experimentPathOf(runId)}/worker`;
+export const workerStopPathOf = (runId: RunId): string => `${workerPathOf(runId)}/stop`;
+export const workerResumePathOf = (runId: RunId): string => `${workerPathOf(runId)}/resume`;
 
 export const holdAttackRequestSchema = z.object({
   attackId: attackIdSchema,
@@ -97,6 +100,39 @@ const confirmedStateReadSchema = z.object({
   confirmed: confirmedSnapshotSchema,
 });
 
+// 止めたあとは、再開するまで集計ワーカーはキューを受信しない
+const workerStoppedSchema = z.object({ status: z.literal("workerStopped") });
+
+const workerResumedSchema = z.object({ status: z.literal("workerResumed") });
+
+// notApplicable は、集計ワーカーを通らない構成の実行。何も止めず、観測も残さない
+export const workerControlResponseSchema = z.discriminatedUnion("status", [
+  workerStoppedSchema,
+  workerResumedSchema,
+  notApplicableSchema,
+  refusedSchema,
+]);
+export type WorkerControlResponse = z.infer<typeof workerControlResponseSchema>;
+
+export const tallyWorkerStateSchema = z.enum(["running", "stopped"]);
+export type TallyWorkerState = z.infer<typeof tallyWorkerStateSchema>;
+
+export const TALLY_WORKER_STATE_LABEL: Record<TallyWorkerState, string> = {
+  running: "稼働中",
+  stopped: "停止中",
+};
+
+// lastTrouble は、直近の一巡で集計ワーカーが出会った問題（受信の失敗、読めないメッセージの破棄など）。無ければ null
+export const workerStatusResponseSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("read"),
+    state: tallyWorkerStateSchema,
+    lastTrouble: z.string().min(1).nullable(),
+  }),
+  notApplicableSchema,
+]);
+export type WorkerStatusResponse = z.infer<typeof workerStatusResponseSchema>;
+
 export const stepResultSchema = z.discriminatedUnion("status", [
   holdArmedSchema,
   heldSchema,
@@ -106,6 +142,8 @@ export const stepResultSchema = z.discriminatedUnion("status", [
   awaitTimedOutSchema,
   notApplicableSchema,
   confirmedStateReadSchema,
+  workerStoppedSchema,
+  workerResumedSchema,
   refusedSchema,
 ]);
 export type StepResult = z.infer<typeof stepResultSchema>;

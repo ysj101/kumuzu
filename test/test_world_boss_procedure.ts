@@ -11,6 +11,7 @@ import {
   AOI_ATTACK_ID,
   E1_NORMAL,
   E2_LAST_HIT,
+  E3_WORKER_STOPPED,
   E5_SIMULTANEOUS_AND_RESEND,
   REN_ATTACK_ID,
 } from "./world_boss_fixtures.ts";
@@ -126,9 +127,30 @@ test("押していない攻撃の観測は待てない", () => {
   ]);
 });
 
+test("集計ワーカーの停止と再開は、押下の前後どこにでも交互に並べられる", () => {
+  const stop: ExperimentStep = { action: "stopWorker" };
+  const resume: ExperimentStep = { action: "resumeWorker" };
+
+  assert.deepEqual(procedureProblemsOf(E3_WORKER_STOPPED.procedure.steps), []);
+  assert.deepEqual(procedureProblemsOf([stop, resume, PRESS_AOI, stop, resume]), []);
+  assert.deepEqual(procedureProblemsOf([PRESS_AOI, stop]), []);
+});
+
+test("停止中の停止と、停止していないときの再開は問題になる", () => {
+  const stop: ExperimentStep = { action: "stopWorker" };
+  const resume: ExperimentStep = { action: "resumeWorker" };
+
+  assert.deepEqual(procedureProblemsOf([stop, stop]), ["集計ワーカーはすでに停止しています"]);
+  assert.deepEqual(procedureProblemsOf([resume]), ["停止していない集計ワーカーは再開できません"]);
+  assert.deepEqual(procedureProblemsOf([stop, resume, resume]), [
+    "停止していない集計ワーカーは再開できません",
+  ]);
+  assert.equal(isValidProcedure([resume]), false);
+});
+
 test("空の手順、未知の操作、正でない初期HP は受け付けない", () => {
   assert.equal(isValidProcedure([]), false);
-  assert.equal(isValidProcedure([{ action: "stopWorker" }]), false);
+  assert.equal(isValidProcedure([{ action: "restartWorker" }]), false);
   assert.equal(isValidProcedure([{ ...PRESS_AOI, damage: 0 }]), false);
   assert.equal(isValidProcedure(undefined), false);
   assert.equal(

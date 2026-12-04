@@ -4,8 +4,9 @@ import {
   attacksPathOf,
   submitAttackResponseSchema,
   type SubmitAttackRequest,
+  type SubmitAttackResponse,
 } from "../../domain/worldBoss/attackSubmission.ts";
-import type { AttackResult, ConfirmedSnapshot } from "../../domain/worldBoss/bossState.ts";
+import type { ConfirmedSnapshot } from "../../domain/worldBoss/bossState.ts";
 import { ATTACK_DAMAGE } from "../../domain/worldBoss/challenge.ts";
 import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
 import type { PlayerId } from "../../domain/worldBoss/player.ts";
@@ -14,6 +15,7 @@ import {
   confirmedStatePathOf,
   confirmedStateResponseSchema,
   startRunResponseSchema,
+  type RunFailure,
   type StartRunRequest,
   type WorldBossRun,
 } from "../../domain/worldBoss/run.ts";
@@ -25,8 +27,8 @@ import {
   type RunTrouble,
 } from "./runTrouble.ts";
 
-// 受付の応答。result は保存先で確定した結果で、画面で組み立てたものではない
-export type AttackResponse = { result: AttackResult; newlyConfirmed: boolean };
+// 受付の応答。確定の result は保存先で確定した結果で、画面で組み立てたものではない
+export type AttackResponse = Exclude<SubmitAttackResponse, RunFailure>;
 
 // confirmed は保存先を読み出した時点の確定状態。最後の読出しに失敗していれば null（未観察）
 export type ActiveRun = {
@@ -89,8 +91,8 @@ const requestAttack = (run: WorldBossRun, playerId: PlayerId): Promise<Outcome<A
       submitAttackResponseSchema,
       body,
     );
-    return response.status === "confirmed"
-      ? { ok: true, value: { result: response.result, newlyConfirmed: response.newlyConfirmed } }
+    return response.status === "confirmed" || response.status === "accepted"
+      ? { ok: true, value: response }
       : { ok: false, trouble: troubleOfFailure(response) };
   });
 

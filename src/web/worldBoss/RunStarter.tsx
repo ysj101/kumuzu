@@ -1,21 +1,31 @@
 import { useState } from "react";
 import { initialHpSchema } from "../../domain/worldBoss/challenge.ts";
-import type { ConfigurationProblem } from "../../domain/worldBoss/configurationResolution.ts";
+import {
+  EXECUTION_MODE_SUMMARY,
+  type ConfigurationProblem,
+  type ResolvedExecution,
+} from "../../domain/worldBoss/configurationResolution.ts";
 
 const DEFAULT_INITIAL_HP = 3;
 const MIN_INITIAL_HP = 1;
 const INITIAL_HP_STEP = 1;
 
+type ExecutionMode = ResolvedExecution["mode"];
+
+// mode は、図から解決できた実行の形。解決できていなければ null
 type RunStarterProps = {
   problems: ConfigurationProblem[];
+  mode: ExecutionMode | null;
   busy: boolean;
   onStart: (initialHp: number) => void;
 };
 
-const ConfigurationCheck = ({ problems }: { problems: ConfigurationProblem[] }) =>
-  problems.length === 0 ? (
-    <p className="fact fact-observed">
-      この図は同期の構成として実行できます（受付が確定結果を待って応答します）。
+type ConfigurationCheckProps = { problems: ConfigurationProblem[]; mode: ExecutionMode | null };
+
+const ConfigurationCheck = ({ problems, mode }: ConfigurationCheckProps) =>
+  mode !== null ? (
+    <p className="fact fact-observed" data-execution-mode={mode}>
+      この図は{EXECUTION_MODE_SUMMARY[mode]}。
     </p>
   ) : (
     <div className="fact fact-failed" role="status">
@@ -30,14 +40,14 @@ const ConfigurationCheck = ({ problems }: { problems: ConfigurationProblem[] }) 
     </div>
   );
 
-export const RunStarter = ({ problems, busy, onStart }: RunStarterProps) => {
+export const RunStarter = ({ problems, mode, busy, onStart }: RunStarterProps) => {
   const [initialHpText, setInitialHpText] = useState(String(DEFAULT_INITIAL_HP));
   const initialHp = initialHpSchema.safeParse(Number(initialHpText));
 
   return (
     <section className="run-section" aria-labelledby="start-heading">
       <h2 id="start-heading">図の構成で実行を始める</h2>
-      <ConfigurationCheck problems={problems} />
+      <ConfigurationCheck problems={problems} mode={mode} />
       <label className="field">
         <span>ボスの初期HP（正の整数）</span>
         <input
@@ -51,7 +61,7 @@ export const RunStarter = ({ problems, busy, onStart }: RunStarterProps) => {
       <button
         type="button"
         className="primary"
-        disabled={busy || problems.length > 0 || !initialHp.success}
+        disabled={busy || mode === null || !initialHp.success}
         onClick={() => initialHp.success && onStart(initialHp.data)}
       >
         新しい実行を開始

@@ -154,14 +154,39 @@ pnpm emulator:start && pnpm test:integration
 
 SDK は `CancellationReasons` を `TransactItems` と同じ並びの配列で返すので、署名なしの確認と同じく位置で読める。E5 の競合は「読み直して再判定」ですべて解決した。負けた側の取り消し理由が条件不一致と `TransactionConflict` のどちらだったかは、分けて数えていない（どちらも読み直しに入る）。
 
-SDK 経由では確認していないこと：トランザクションの外での条件付き `UpdateItem`、`TransactionConflict`（取り消し理由）と `TransactionConflictException` を実際に受け取ること、攻撃結果側の理由に `Item` が入らない場合（`GetItem` で読み直す経路）、複数ページにまたがる `Query`、SQS のメッセージ属性と可視性タイムアウト。
+SDK 経由では確認していないこと：トランザクションの外での条件付き `UpdateItem`、`TransactionConflict`（取り消し理由）と `TransactionConflictException` を実際に受け取ること、攻撃結果側の理由に `Item` が入らない場合（`GetItem` で読み直す経路）、複数ページにまたがる `Query`、SQS のメッセージ属性。
+
+### SQS の受信と削除の分離、実行ごとのキュー（T08 で確認）
+
+非同期経路（T08）では、同じコンテナに対し、`@aws-sdk/client-sqs` で、受信と削除を分けた操作と、実行ごとのキューの作成・削除を呼んだ。`pnpm test:integration` のうち、`test/integration/test_emulator_gateway.ts` が窓口（`src/runner/emulatorGateway.ts` の `receive`・`deleteMessage`・`deleteQueue`）にメモリ内実装と同じ契約テスト（`test/gateway_contract.ts`）を通し、`test/integration/test_world_boss_async_path.ts` が、実行部と同じ組み立ての集計ワーカーで E3 と非同期の E1 を新しい実行で繰り返す（回数は同じファイルの `E3_ROUNDS` と `ASYNC_E1_ROUNDS`）。
+
+| 操作 | 観察した結果 |
+|---|---|
+| 実行ID（UUID）を含む名前と属性 `VisibilityTimeout` で `CreateQueue` | 成功。直後から送受信できる。同じ名前と属性でもう一度呼ぶと同じ `QueueUrl` が返る（※） |
+| 空のキューに `WaitTimeSeconds` を付けて `ReceiveMessage`（※） | 指定した秒数のあと、メッセージなしで返る |
+| 待ち受けを始めた直後に `SendMessage` | 待ち受けの上限を待たずに、そのメッセージを受信する。`MessageId` は送信の応答と同じ |
+| 削除せずに、すぐもう一度 `ReceiveMessage` | 何も受信しない |
+| 削除しないまま、可視性タイムアウトより長い待ち受けの `ReceiveMessage` | 可視性タイムアウトが過ぎた時点で、同じメッセージを受信する。`MessageId` は変わらず、`ReceiptHandle` は変わる |
+| 受信したメッセージの一部だけを、その `ReceiptHandle` で `DeleteMessage` → 可視性タイムアウトより長く待ち受ける | 削除しなかったメッセージだけが再配信される |
+| 再配信のあとに、古い `ReceiptHandle` で `DeleteMessage`（※） | 成功が返る |
+| 待ち受け中の `ReceiveMessage` を、SDK の中断の合図（`abortSignal`）で打ち切る | すぐに `AbortError` で失敗する。そのあとに送ったメッセージは、次の `ReceiveMessage` で受信できる（打ち切った受信に取られない） |
+| `DeleteQueue` | 成功。そのキューへの `SendMessage`・`ReceiveMessage`・もう一度の `DeleteQueue` は `QueueDoesNotExist`（SDK の同名の例外クラスで受け取れる） |
+| 集計ワーカーを止めてから攻撃を送り、確定状態を読んでから再開する（E3） | すべての回で、停止中の確定状態は初期HP のまま、再開後に同じ攻撃ID の命中が 1 件だけ確定し、メッセージは削除された |
+| 集計ワーカーを動かしたまま攻撃を送る（非同期の E1） | すべての回で、送信の応答（`MessageId`）を受けた時点では確定しておらず、集計ワーカーが確定した |
+| 最初の確定だけ失敗させる | メッセージは削除されず、可視性タイムアウトのあとに再配信され、同じ攻撃ID で一度だけ確定した |
+
+（※）の行は、SDK を直接呼ぶ一時的な確認で観察した。テストには残していない。
+
+これを受けて、集計ワーカーは待ち受けつきの `ReceiveMessage` を繰り返し、停止と実行の終了では待ち受けを打ち切る。キューは実行の開始で作り、終了で `DeleteQueue` する（無いキューの削除は成功として扱う）。可視性タイムアウトは `src/runner/worldBoss/asyncPath.ts` の `ATTACK_QUEUE_VISIBILITY_TIMEOUT_SECONDS`、待ち受けの長さは `src/runner/worldBoss/tallyWorker.ts` の `RECEIVE_WAIT_SECONDS` にある。
+
+確認していないこと：打ち切った `ReceiveMessage` が、打ち切りと同時に届いたメッセージを取っていた場合の挙動（取られていれば、可視性タイムアウトのあとに再配信されるはず）、実行部を強制終了したときに残るキューの後始末（エミュレーターを止めれば消える）。
 
 ## 確認していないこと
 
 - エミュレーターの版の固定。`src/emulator/Dockerfile` は配布元の最新の長期サポート版を取得するので、イメージを作り直すと版が変わりうる。この文書は確認した版を記録しているだけで、取得する版は固定していない
 - 競合時の `TransactionConflict`（取り消し理由）と `TransactionConflictException`。この版では一度も観察できなかった。実装では、条件不一致と同じく「読み直して再判定」に含めておくのが安全
 - `ClientRequestToken` によるトランザクションの冪等性、`TransactGetItems`、二次索引、TTL
-- 再配信のあとに古い `ReceiptHandle` で `DeleteMessage` したときの応答、`ChangeMessageVisibility`、FIFO キュー、デッドレターキュー、複数のワーカーによる同時受信
+- `ChangeMessageVisibility`、FIFO キュー、デッドレターキュー、複数のワーカーによる同時受信
 - 再配信までの時間の正確さ（短い待ち受けを繰り返して、再配信されることだけを確かめた）
 - Lambda 連携、広域ネットワークの再現（範囲外）
 - Linux と Windows での起動（macOS + colima でだけ実行した）
