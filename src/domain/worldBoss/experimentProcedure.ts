@@ -74,11 +74,13 @@ export const EXPERIMENT_ACTION_LABEL: Record<ExperimentStep["action"], string> =
   observe: "確定状態の観察",
 };
 
-type Progress = {
+// heldAttackIds は、保留を仕掛けてあり、まだ解放していない攻撃
+export type ProcedureProgress = {
   pressedBy: ReadonlyMap<AttackId, PlayerId>;
   heldAttackIds: ReadonlySet<AttackId>;
   problems: readonly string[];
 };
+type Progress = ProcedureProgress;
 
 const withProblems = (progress: Progress, problems: string[]): Progress => ({
   ...progress,
@@ -150,8 +152,11 @@ const afterStep = (progress: Progress, step: ExperimentStep): Progress => {
 
 const NOT_STARTED: Progress = { pressedBy: new Map(), heldAttackIds: new Set(), problems: [] };
 
+export const procedureProgressOf = (steps: ExperimentStep[]): ProcedureProgress =>
+  steps.reduce(afterStep, NOT_STARTED);
+
 export const procedureProblemsOf = (steps: ExperimentStep[]): string[] => [
-  ...steps.reduce(afterStep, NOT_STARTED).problems,
+  ...procedureProgressOf(steps).problems,
 ];
 
 // 入力と制御条件だけを持つ。実行ID と構成は含めないので、別の構成でそのまま流し直せる
