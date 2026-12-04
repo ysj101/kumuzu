@@ -19,6 +19,7 @@ import {
   E1_REFERENCE_SYNC_LOG,
   E2_LAST_HIT,
   E2_REFERENCE_SYNC_LOG,
+  E5_SIMULTANEOUS_AND_RESEND,
   REN_ATTACK_ID,
 } from "./world_boss_fixtures.ts";
 
@@ -187,4 +188,62 @@ test("実験の定義は、期待が空、手順が欠落していれば受け�
     false,
   );
   assert.equal(experimentScenarioSchema.safeParse({ ...E1_NORMAL, id: "" }).success, false);
+});
+
+const e5OutcomesOf = (): ExpectedOutcome[] => {
+  const [expectation] = E5_SIMULTANEOUS_AND_RESEND.expectations;
+  if (expectation?.kind !== "oneOfOutcomes") {
+    throw new Error("E5 の期待は、複数の結果のどれかになる形です");
+  }
+  return expectation.outcomes;
+};
+
+test("E5 の手順と期待は契約に適合し、押下順は手順の押下の並びと一致する", () => {
+  assert.deepEqual(
+    experimentScenarioSchema.parse(E5_SIMULTANEOUS_AND_RESEND),
+    E5_SIMULTANEOUS_AND_RESEND,
+  );
+  e5OutcomesOf().forEach((outcome) => {
+    assert.deepEqual(outcome.attackOrders.pressed, pressedAttackIdsOf(E5_SIMULTANEOUS_AND_RESEND));
+  });
+});
+
+test("E5 は HP1 の二つの攻撃を同時に解放し、両方の確定を待ってから決定打を再送する", () => {
+  assert.equal(E5_SIMULTANEOUS_AND_RESEND.procedure.initialHp, 1);
+  assert.deepEqual(
+    E5_SIMULTANEOUS_AND_RESEND.procedure.steps.map((step) => step.action),
+    [
+      "hold",
+      "hold",
+      "press",
+      "press",
+      "releaseTogether",
+      "awaitObservation",
+      "awaitObservation",
+      "resendDecisive",
+      "observe",
+    ],
+  );
+});
+
+test("E5 の期待は、どちらが勝っても勝者は 1 人・HP は 0・もう一方は不成立で、受付順は固定しない", () => {
+  const outcomes = e5OutcomesOf();
+
+  assert.deepEqual(
+    outcomes.map((outcome) => outcome.confirmed.boss.lastHit?.winnerPlayerId),
+    ["aoi", "ren"],
+  );
+  outcomes.forEach((outcome) => {
+    const decisiveAttackId = outcome.confirmed.boss.lastHit?.decisiveAttackId;
+    assert.deepEqual(
+      { ...outcome.confirmed.boss, lastHit: null },
+      { confirmedHp: 0, stateVersion: 1, lastHit: null },
+    );
+    assert.deepEqual(
+      outcome.confirmed.attackResults.map((result) => result.outcome),
+      ["hitConfirmed", "rejectedAfterDefeat"],
+    );
+    assert.equal(outcome.attackOrders.confirmed?.[0], decisiveAttackId);
+    assert.equal(outcome.attackOrders.accepted, undefined);
+  });
 });

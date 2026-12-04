@@ -18,6 +18,7 @@ import {
   UNREACHABLE_REASON,
   UNREACHABLE_WORLD_BOSS_STORE,
 } from "./unreachable_world_boss_store.ts";
+import { postJson, startedRunId } from "./world_boss_attack_harness.ts";
 import { FIXED_NOW, worldBossDependencies } from "./world_boss_run_harness.ts";
 
 const appWith = (overrides: Partial<WorldBossDependencies> = {}): Hono =>
@@ -28,19 +29,10 @@ const appWith = (overrides: Partial<WorldBossDependencies> = {}): Hono =>
     worldBoss: worldBossDependencies(overrides),
   });
 
-const post = (app: Hono, path: string, body?: string) =>
-  app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body });
-
 const start = async (app: Hono, initialHp: number): Promise<StartRunResponse> => {
-  const response = await post(app, WORLD_BOSS_RUNS_PATH, JSON.stringify({ initialHp }));
+  const response = await postJson(app, WORLD_BOSS_RUNS_PATH, JSON.stringify({ initialHp }));
   assert.equal(response.status, 200);
   return startRunResponseSchema.parse(await response.json());
-};
-
-const startedRunId = async (app: Hono, initialHp: number): Promise<string> => {
-  const started = await start(app, initialHp);
-  assert.equal(started.status, "started");
-  return started.run.runId;
 };
 
 const confirmedHp = async (app: Hono, runId: string): Promise<number> => {
@@ -75,8 +67,8 @@ test("実行を終了すると、その実行は読めなくなり、別の実�
   const first = await startedRunId(app, 3);
   const second = await startedRunId(app, 1);
 
-  const ended = endRunResponseSchema.parse(await (await post(app, endRunPathOf(first))).json());
-  const again = endRunResponseSchema.parse(await (await post(app, endRunPathOf(first))).json());
+  const ended = endRunResponseSchema.parse(await (await postJson(app, endRunPathOf(first))).json());
+  const again = endRunResponseSchema.parse(await (await postJson(app, endRunPathOf(first))).json());
   const readAfterEnd = await app.request(confirmedStatePathOf(first));
 
   assert.equal(ended.status, "ended");
@@ -91,7 +83,7 @@ test("実行ID に区切りの文字が含まれていても、同じ実行を�
   const runId = await startedRunId(app, 2);
 
   assert.equal(await confirmedHp(app, runId), 2);
-  assert.equal((await post(app, endRunPathOf(runId))).status, 200);
+  assert.equal((await postJson(app, endRunPathOf(runId))).status, 200);
 });
 
 test("開始の依頼として読めない入力は 400 で拒否し、実行を作らない", async () => {
@@ -111,7 +103,7 @@ test("開始の依頼として読めない入力は 400 で拒否し、実行を
   ];
 
   for (const body of invalidBodies) {
-    const response = await post(app, WORLD_BOSS_RUNS_PATH, body);
+    const response = await postJson(app, WORLD_BOSS_RUNS_PATH, body);
     assert.equal(response.status, 400, body);
   }
   assert.deepEqual(dependencies.registry.list(), []);
@@ -122,7 +114,7 @@ test("知らない実行ID の読出しと終了は 404 を返す", async () => 
   await startedRunId(app, 3);
 
   const read = await app.request(confirmedStatePathOf("run-unknown"));
-  const ended = await post(app, endRunPathOf("run-unknown"));
+  const ended = await postJson(app, endRunPathOf("run-unknown"));
 
   assert.equal(read.status, 404);
   assert.equal(ended.status, 404);

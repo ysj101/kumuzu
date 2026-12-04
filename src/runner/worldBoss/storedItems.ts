@@ -7,12 +7,17 @@ import {
 } from "../../domain/worldBoss/attack.ts";
 import {
   INITIAL_STATE_VERSION,
+  attackResultSchema,
+  bossStateSchema,
   confirmedSnapshotSchema,
   hpSchema,
   stateVersionSchema,
+  type AttackResult,
+  type BossState,
   type ConfirmedSnapshot,
   type LastHit,
 } from "../../domain/worldBoss/bossState.ts";
+import { inConfirmationOrder } from "../../domain/worldBoss/confirmationOrder.ts";
 import { playerIdSchema } from "../../domain/worldBoss/player.ts";
 
 export const RUN_ID_ATTRIBUTE = "runId";
@@ -38,9 +43,18 @@ const storedBossSchema = storedKeySchema.extend({
 });
 type StoredBoss = z.infer<typeof storedBossSchema>;
 
-export const initialBossItem = (runId: RunId, initialHp: number): PlainItem => ({
+export const bossItemKey = (runId: RunId): PlainItem => ({
   [RUN_ID_ATTRIBUTE]: runId,
   [ITEM_ID_ATTRIBUTE]: BOSS_ITEM_ID,
+});
+
+export const attackResultItemKey = (runId: RunId, attackId: AttackId): PlainItem => ({
+  [RUN_ID_ATTRIBUTE]: runId,
+  [ITEM_ID_ATTRIBUTE]: attackItemIdOf(attackId),
+});
+
+export const initialBossItem = (runId: RunId, initialHp: number): PlainItem => ({
+  ...bossItemKey(runId),
   confirmedHp: initialHp,
   stateVersion: INITIAL_STATE_VERSION,
 });
@@ -68,7 +82,32 @@ const lastHitOf = (boss: StoredBoss): LastHit | null => {
   throw new Error(`実行 ${boss.runId} のボス項目は、勝者と決定打の片方しか持っていません`);
 };
 
-// items は一つの実行の項目すべて。ボスの項目が無ければ、その実行の状態は保存先に無い
+export const bossOfStoredItem = (runId: RunId, item: unknown): BossState => {
+  const stored = parsedOrThrow(storedBossSchema, item, `実行 ${runId} のボス項目`);
+  const boss = {
+    confirmedHp: stored.confirmedHp,
+    stateVersion: stored.stateVersion,
+    lastHit: lastHitOf(stored),
+  };
+  return parsedOrThrow(bossStateSchema, boss, `実行 ${runId} のボス状態`);
+};
+
+// 命中のあとのボスの属性。勝者と決定打は討伐の命中のときだけ加わる
+export const bossAttributesOf = ({ confirmedHp, stateVersion, lastHit }: BossState): PlainItem => ({
+  confirmedHp,
+  stateVersion,
+  ...(lastHit === null ? {} : lastHit),
+});
+
+export const attackResultItem = (runId: RunId, result: AttackResult): PlainItem => ({
+  ...attackResultItemKey(runId, result.attackId),
+  ...result,
+});
+
+export const attackResultOfStoredItem = (runId: RunId, item: unknown): AttackResult =>
+  parsedOrThrow(attackResultSchema, item, `実行 ${runId} の攻撃結果`);
+
+// items は一つの実行の項目すべて。攻撃結果は確定順に並べる。ボスの項目が無ければ、その実行の状態は保存先に無い
 export const snapshotOfStoredItems = (
   runId: RunId,
   items: unknown[],
@@ -81,16 +120,12 @@ export const snapshotOfStoredItems = (
   if (bossItem === undefined) {
     return undefined;
   }
-  const boss = parsedOrThrow(storedBossSchema, bossItem.item, `実行 ${runId} のボス項目`);
   const candidate = {
-    boss: {
-      confirmedHp: boss.confirmedHp,
-      stateVersion: boss.stateVersion,
-      lastHit: lastHitOf(boss),
-    },
+    boss: bossOfStoredItem(runId, bossItem.item),
     attackResults: keyed
       .filter(({ itemId }) => itemId.startsWith(ATTACK_ITEM_ID_PREFIX))
       .map(({ item }) => item),
   };
-  return parsedOrThrow(confirmedSnapshotSchema, candidate, `実行 ${runId} の確定状態`);
+  const snapshot = parsedOrThrow(confirmedSnapshotSchema, candidate, `実行 ${runId} の確定状態`);
+  return { ...snapshot, attackResults: inConfirmationOrder(snapshot.attackResults) };
 };

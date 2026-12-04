@@ -11,5 +11,8 @@ export const UNREACHABLE_WORLD_BOSS_STORE: WorldBossStore = {
   ensureTable: unreachable,
   initializeBoss: unreachable,
   readConfirmed: unreachable,
+  readBoss: unreachable,
+  readAttackResult: unreachable,
+  commitVerdict: unreachable,
   deleteRun: unreachable,
 };

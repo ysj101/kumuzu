@@ -79,7 +79,7 @@ pnpm emulator:start && pnpm test:integration
 
 対象バージョンで確認した連携は [docs/emulator-verification.md](docs/emulator-verification.md) にあります。世界ボス戦のお題で使う DynamoDB と SQS の確認（`pnpm emulator:verify-world-boss`）は [docs/world-boss-emulator-verification.md](docs/world-boss-emulator-verification.md) にあります。
 
-世界ボス戦は実装の途中で、画面はまだありません。ローカル実行部には、実行ごとに分かれたボスの状態を扱う API があります（開始 `POST /api/world-boss/runs`、確定状態の読出し `GET /api/world-boss/runs/<runId>/confirmed`、終了 `POST /api/world-boss/runs/<runId>/end`）。依頼と応答の形は `src/domain/worldBoss/run.ts` にあります。
+世界ボス戦は実装の途中で、画面はまだありません。ローカル実行部には、実行ごとに分かれたボスの状態を扱う API があります（開始 `POST /api/world-boss/runs`、確定状態の読出し `GET /api/world-boss/runs/<runId>/confirmed`、終了 `POST /api/world-boss/runs/<runId>/end`）。攻撃は `POST /api/world-boss/runs/<runId>/attacks` で送り、確定結果を待って応答が返ります。受付と確定の観測記録は `GET /api/world-boss/runs/<runId>/observations` で読めます。依頼と応答の形は `src/domain/worldBoss/run.ts` と `src/domain/worldBoss/attackSubmission.ts` にあります。
 
 ## 参考
 

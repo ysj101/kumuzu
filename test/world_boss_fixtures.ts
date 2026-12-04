@@ -1,14 +1,19 @@
 import type { AttackId, RunId } from "../src/domain/worldBoss/attack.ts";
 import type { AttackResult, ConfirmedSnapshot } from "../src/domain/worldBoss/bossState.ts";
 import { ATTACK_DAMAGE } from "../src/domain/worldBoss/challenge.ts";
-import type { ExperimentScenario } from "../src/domain/worldBoss/experimentExpectation.ts";
+import type {
+  ExpectedOutcome,
+  ExperimentScenario,
+} from "../src/domain/worldBoss/experimentExpectation.ts";
 import { observationLogSchema } from "../src/domain/worldBoss/observationEvent.ts";
-import type { ObservationEvent, ObservationLog } from "../src/domain/worldBoss/observationEvent.ts";
+import type {
+  ObservationLog,
+  UnnumberedObservation,
+} from "../src/domain/worldBoss/observationEvent.ts";
 import type { PlayerId } from "../src/domain/worldBoss/player.ts";
 import type { TerminalDisplay } from "../src/domain/worldBoss/terminalDisplay.ts";
 
-type Unnumbered<Event> = Event extends ObservationEvent ? Omit<Event, "runId" | "sequence"> : never;
-export type UnnumberedEvent = Unnumbered<ObservationEvent>;
+export type UnnumberedEvent = UnnumberedObservation;
 
 const FIRST_SEQUENCE = 1;
 
@@ -243,3 +248,84 @@ export const E2_REFERENCE_SYNC_LOG: ObservationLog = observationLogOf("run-e2", 
   terminalReflected(E2_AOI_DISPLAY, AOI_ATTACK_ID),
   confirmedStateRead(E2_CONFIRMED),
 ]);
+
+const E5_AOI_DECISIVE_HIT: AttackResult = {
+  attackId: AOI_ATTACK_ID,
+  playerId: "aoi",
+  damage: ATTACK_DAMAGE,
+  outcome: "hitConfirmed",
+  confirmedHp: 0,
+  stateVersion: 1,
+  decisive: true,
+};
+
+const E5_REN_REJECTED: AttackResult = {
+  attackId: REN_ATTACK_ID,
+  playerId: "ren",
+  damage: ATTACK_DAMAGE,
+  outcome: "rejectedAfterDefeat",
+  confirmedHp: 0,
+  stateVersion: 1,
+  decisiveAttackId: AOI_ATTACK_ID,
+};
+
+const E5_PRESSED_ORDER = [AOI_ATTACK_ID, REN_ATTACK_ID];
+
+// 受付に届く順は同時解放では決まらないので、どちらの結果でも固定しない
+const E5_AOI_WINS: ExpectedOutcome = {
+  confirmed: {
+    boss: {
+      confirmedHp: 0,
+      stateVersion: 1,
+      lastHit: { winnerPlayerId: "aoi", decisiveAttackId: AOI_ATTACK_ID },
+    },
+    attackResults: [E5_AOI_DECISIVE_HIT, E5_REN_REJECTED],
+  },
+  terminalDisplays: [
+    {
+      playerId: "aoi",
+      displayedHp: 0,
+      lastReceivedVersion: 1,
+      attacks: [{ attackId: AOI_ATTACK_ID, status: "hitConfirmed" }],
+    },
+    {
+      playerId: "ren",
+      displayedHp: 0,
+      lastReceivedVersion: 1,
+      attacks: [{ attackId: REN_ATTACK_ID, status: "rejectedAfterDefeat" }],
+    },
+  ],
+  attackOrders: { pressed: E5_PRESSED_ORDER, confirmed: [AOI_ATTACK_ID, REN_ATTACK_ID] },
+};
+
+const E5_REN_WINS: ExpectedOutcome = {
+  confirmed: E2_CONFIRMED,
+  terminalDisplays: [E2_AOI_DISPLAY, E2_REN_DISPLAY],
+  attackOrders: { pressed: E5_PRESSED_ORDER, confirmed: [REN_ATTACK_ID, AOI_ATTACK_ID] },
+};
+
+export const E5_SIMULTANEOUS_AND_RESEND: ExperimentScenario = {
+  id: "E5",
+  title: "同時確定・再送",
+  procedure: {
+    initialHp: 1,
+    steps: [
+      { action: "hold", attackId: AOI_ATTACK_ID, holdPoint: "beforeAcceptance" },
+      { action: "hold", attackId: REN_ATTACK_ID, holdPoint: "beforeAcceptance" },
+      { action: "press", attackId: AOI_ATTACK_ID, playerId: "aoi", damage: ATTACK_DAMAGE },
+      { action: "press", attackId: REN_ATTACK_ID, playerId: "ren", damage: ATTACK_DAMAGE },
+      { action: "releaseTogether", attackIds: [AOI_ATTACK_ID, REN_ATTACK_ID] },
+      { action: "awaitObservation", attackId: AOI_ATTACK_ID, point: "confirmed" },
+      { action: "awaitObservation", attackId: REN_ATTACK_ID, point: "confirmed" },
+      { action: "resendDecisive" },
+      { action: "observe" },
+    ],
+  },
+  expectations: [
+    {
+      kind: "oneOfOutcomes",
+      configuration: "referenceSync",
+      outcomes: [E5_AOI_WINS, E5_REN_WINS],
+    },
+  ],
+};

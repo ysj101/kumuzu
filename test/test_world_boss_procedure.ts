@@ -7,7 +7,13 @@ import {
   procedureProblemsOf,
 } from "../src/domain/worldBoss/experimentProcedure.ts";
 import type { ExperimentStep } from "../src/domain/worldBoss/experimentProcedure.ts";
-import { AOI_ATTACK_ID, E1_NORMAL, E2_LAST_HIT, REN_ATTACK_ID } from "./world_boss_fixtures.ts";
+import {
+  AOI_ATTACK_ID,
+  E1_NORMAL,
+  E2_LAST_HIT,
+  E5_SIMULTANEOUS_AND_RESEND,
+  REN_ATTACK_ID,
+} from "./world_boss_fixtures.ts";
 
 const PRESS_AOI: ExperimentStep = {
   action: "press",
@@ -31,9 +37,28 @@ const RELEASE_BOTH: ExperimentStep = {
 const isValidProcedure = (steps: unknown): boolean =>
   experimentProcedureSchema.safeParse({ initialHp: 1, steps }).success;
 
-test("E1 と E2 の手順に問題はない", () => {
+test("E1、E2、E5 の手順に問題はない", () => {
   assert.deepEqual(procedureProblemsOf(E1_NORMAL.procedure.steps), []);
   assert.deepEqual(procedureProblemsOf(E2_LAST_HIT.procedure.steps), []);
+  assert.deepEqual(procedureProblemsOf(E5_SIMULTANEOUS_AND_RESEND.procedure.steps), []);
+});
+
+const RESEND_DECISIVE: ExperimentStep = { action: "resendDecisive" };
+
+test("決定打の再送は、攻撃ID を書かずに、押下のあとならどこにでも並べられる", () => {
+  const steps = [PRESS_AOI, PRESS_REN, RESEND_DECISIVE, RESEND_DECISIVE];
+
+  assert.deepEqual(procedureProblemsOf(steps), []);
+  assert.equal(isValidProcedure(steps), true);
+  assert.equal(EXPERIMENT_ACTION_LABEL.resendDecisive, "決定打の再送");
+});
+
+test("押下より前の決定打の再送は問題になり、攻撃ID を付けた形は読み飛ばさずに落とす", () => {
+  assert.deepEqual(procedureProblemsOf([RESEND_DECISIVE, PRESS_AOI]), [
+    "押下より前には決定打を再送できません",
+  ]);
+  assert.equal(isValidProcedure([RESEND_DECISIVE]), false);
+  assert.equal(isValidProcedure([HOLD_AOI, RESEND_DECISIVE]), false);
 });
 
 test("手順のどの操作にも表示名がある", () => {

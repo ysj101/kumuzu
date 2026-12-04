@@ -21,6 +21,24 @@ test("エミュレーターに届かないときの保存先の操作は、起�
   await assert.rejects(store.initializeBoss("run-1", 1), EmulatorUnreachableError);
   await assert.rejects(store.readConfirmed("run-1"), EmulatorUnreachableError);
   await assert.rejects(store.deleteRun("run-1"), EmulatorUnreachableError);
+  await assert.rejects(store.readBoss("run-1"), EmulatorUnreachableError);
+  await assert.rejects(store.readAttackResult("run-1", "attack-1"), EmulatorUnreachableError);
+  await assert.rejects(
+    store.commitVerdict("run-1", {
+      outcome: "rejectedAfterDefeat",
+      judgedStateVersion: 1,
+      result: {
+        attackId: "attack-1",
+        playerId: "aoi",
+        damage: 1,
+        outcome: "rejectedAfterDefeat",
+        confirmedHp: 0,
+        stateVersion: 1,
+        decisiveAttackId: "attack-2",
+      },
+    }),
+    EmulatorUnreachableError,
+  );
 });
 
 test("エミュレーターが応答しているときの保存先の失敗は、元のエラーのまま返す", async () => {

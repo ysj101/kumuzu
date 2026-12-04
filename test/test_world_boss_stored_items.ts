@@ -57,7 +57,7 @@ test("ボスの項目が無ければ、その実行の確定状態は無い", ()
   assert.equal(snapshotOfStoredItems(RUN_ID, [renDecisiveHit]), undefined);
 });
 
-test("討伐後の項目からは、勝者とその根拠の決定打を並びのまま読める", () => {
+test("討伐後の項目からは、勝者とその根拠の決定打を、項目の並びではなく確定順で読める", () => {
   const snapshot = snapshotOfStoredItems(RUN_ID, [aoiRejected, renDecisiveHit, defeatedBoss]);
 
   assert.deepEqual(snapshot?.boss.lastHit, {
@@ -67,8 +67,8 @@ test("討伐後の項目からは、勝者とその根拠の決定打を並び�
   assert.deepEqual(
     snapshot?.attackResults.map((result) => [result.attackId, result.outcome]),
     [
-      [AOI_ATTACK_ID, "rejectedAfterDefeat"],
       [REN_ATTACK_ID, "hitConfirmed"],
+      [AOI_ATTACK_ID, "rejectedAfterDefeat"],
     ],
   );
   assert.ok(snapshot?.attackResults.every((result) => !("runId" in result)));
