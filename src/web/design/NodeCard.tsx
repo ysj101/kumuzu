@@ -5,6 +5,8 @@ import { NODE_WIDTH } from "./geometry.ts";
 import { ServiceGlyph } from "./ServiceGlyph.tsx";
 import { StatusLine } from "./StatusLine.tsx";
 
+const CARD_GLYPH_SIZE_PX = 28;
+
 export type ConnectingRole = "idle" | "source" | "candidate";
 
 type NodeCardProps = {
@@ -72,7 +74,7 @@ export const NodeCard = (props: NodeCardProps) => {
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
       >
-        <ServiceGlyph kind={node.kind} />
+        <ServiceGlyph kind={node.kind} sizePx={CARD_GLYPH_SIZE_PX} />
         <span>{SERVICE_KIND_LABEL[node.kind]}</span>
       </div>
       <NameField key={node.label} label={node.label} onRename={props.onRename} />

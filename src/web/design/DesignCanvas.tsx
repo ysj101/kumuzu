@@ -16,6 +16,8 @@ import { NodeCard, type ConnectingRole } from "./NodeCard.tsx";
 import { ServiceGlyph } from "./ServiceGlyph.tsx";
 import type { DesignApplication } from "./useAppliedDesign.ts";
 
+const PALETTE_GLYPH_SIZE_PX = 48;
+
 type DesignCanvasProps = {
   design: Design;
   application: DesignApplication;
@@ -57,7 +59,7 @@ export const DesignCanvas = ({ design, application, onChange }: DesignCanvasProp
             className="palette-item"
             onClick={() => onChange(addNode(design, newElementId(), kind))}
           >
-            <ServiceGlyph kind={kind} />
+            <ServiceGlyph kind={kind} sizePx={PALETTE_GLYPH_SIZE_PX} />
             {SERVICE_KIND_LABEL[kind]}
           </button>
         ))}
