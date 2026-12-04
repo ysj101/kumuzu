@@ -19,7 +19,11 @@ import {
   UNREACHABLE_WORLD_BOSS_STORE,
 } from "./unreachable_world_boss_store.ts";
 import { postJson, startedRunId } from "./world_boss_attack_harness.ts";
-import { FIXED_NOW, worldBossDependencies } from "./world_boss_run_harness.ts";
+import {
+  FIXED_NOW,
+  REFERENCE_SYNC_SNAPSHOT,
+  worldBossDependencies,
+} from "./world_boss_run_harness.ts";
 
 const appWith = (overrides: Partial<WorldBossDependencies> = {}): Hono =>
   createRunnerApp({
@@ -47,7 +51,13 @@ test("実行を開始すると、実行ID と保存先の初期状態が返る",
 
   assert.deepEqual(started, {
     status: "started",
-    run: { runId: "run-1", initialHp: 3, startedAt: FIXED_NOW, endedAt: null },
+    run: {
+      runId: "run-1",
+      initialHp: 3,
+      configuration: REFERENCE_SYNC_SNAPSHOT,
+      startedAt: FIXED_NOW,
+      endedAt: null,
+    },
     confirmed: { boss: { confirmedHp: 3, stateVersion: 0, lastHit: null }, attackResults: [] },
   });
 });

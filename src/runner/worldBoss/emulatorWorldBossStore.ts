@@ -16,6 +16,7 @@ import {
 import type { AttackId, RunId } from "../../domain/worldBoss/attack.ts";
 import type { AttackVerdict } from "../../domain/worldBoss/attackJudgement.ts";
 import type { AttackResult } from "../../domain/worldBoss/bossState.ts";
+import { WORLD_BOSS_TABLE_NAME } from "../../domain/worldBoss/storageBinding.ts";
 import {
   readEmulatorClientConfig,
   reportingUnreachable,
@@ -36,8 +37,6 @@ import {
 import { waitUntilTableActive } from "./tableReadiness.ts";
 import { ITEM_IS_NEW, readCancellation, verdictTransaction } from "./verdictTransaction.ts";
 import type { VerdictCommit, WorldBossStore } from "./worldBossStore.ts";
-
-export const WORLD_BOSS_TABLE_NAME = "kumuzu-world-boss";
 
 const createTableUnlessExists = async (client: DynamoDBClient): Promise<void> => {
   try {

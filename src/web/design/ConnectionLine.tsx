@@ -1,5 +1,6 @@
 import { judgeConnection } from "../../domain/connectionRules.ts";
 import { findNode, type Design, type DesignConnection } from "../../domain/design.ts";
+import { ArrowStroke } from "./ConnectionArrow.tsx";
 import type { ElementStatus } from "./elementStatus.ts";
 import { anchorOf, midpointOf, type Point } from "./geometry.ts";
 import { StatusLine } from "./StatusLine.tsx";
@@ -21,15 +22,7 @@ export const ConnectionStroke = ({ design, connection, status }: ConnectionProps
   if (ends === undefined) {
     return null;
   }
-  const middle = midpointOf(ends.from, ends.to);
-  return (
-    <polyline
-      className="connection-stroke"
-      data-state={status.state}
-      points={`${ends.from.x},${ends.from.y} ${middle.x},${middle.y} ${ends.to.x},${ends.to.y}`}
-      markerMid="url(#connection-arrow)"
-    />
-  );
+  return <ArrowStroke from={ends.from} to={ends.to} state={status.state} />;
 };
 
 type ConnectionLabelProps = ConnectionProps & { onRemove: () => void; onRetry: () => void };
