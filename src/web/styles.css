@@ -316,3 +316,231 @@ button.quiet {
     border-top: 1px solid var(--line);
   }
 }
+
+/* 構成（キャンバス）
+   破線＝まだ確かめていない、実線＝確かめた、という約束を要素の枠と線に使う */
+
+.design-area {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  align-content: start;
+}
+
+.palette {
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.palette-item {
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.palette-item:hover {
+  border-color: var(--ink);
+}
+
+.service-glyph {
+  flex: none;
+  color: var(--integration);
+}
+
+.connecting-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.refusal {
+  margin: var(--space-3) var(--space-4) 0;
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border: 1px solid var(--failed);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--failed);
+}
+
+.refusal button {
+  flex: none;
+  color: var(--ink);
+}
+
+.canvas-scroll {
+  overflow: auto;
+}
+
+.canvas {
+  position: relative;
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.canvas-empty {
+  max-width: 420px;
+  padding: var(--space-8) var(--space-4);
+  color: var(--muted);
+}
+
+.connection-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.connection-stroke {
+  fill: none;
+  stroke: var(--observed);
+  stroke-width: 2;
+}
+
+.connection-stroke[data-state="pending"] {
+  stroke: var(--muted);
+  stroke-dasharray: 6 5;
+}
+
+.connection-stroke[data-state="failed"] {
+  stroke: var(--failed);
+  stroke-dasharray: 2 5;
+}
+
+.connection-label {
+  position: absolute;
+  /* カードを近づけて重なっても、接続を外す操作に届くよう手前に置く */
+  z-index: 1;
+  width: 216px;
+  margin-top: var(--space-3);
+  padding: var(--space-2);
+  transform: translateX(-50%);
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.connection-label[data-state="pending"] {
+  border-style: dashed;
+}
+
+.connection-footer {
+  width: 100%;
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.connection-footer > button {
+  flex: none;
+  padding: 0 var(--space-2);
+}
+
+.node-card {
+  position: absolute;
+  padding: var(--space-2);
+  display: grid;
+  gap: var(--space-2);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.node-card[data-state="pending"] {
+  border-style: dashed;
+  border-color: var(--muted);
+}
+
+.node-card[data-state="failed"] {
+  border-color: var(--failed);
+}
+
+.node-card[data-connecting="source"] {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.node-handle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.node-handle:active {
+  cursor: grabbing;
+}
+
+.node-name {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-weight: 700;
+}
+
+.node-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.node-actions button {
+  padding: 2px var(--space-2);
+  font-size: 12px;
+}
+
+.status {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.status code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.status-pending {
+  color: var(--muted);
+}
+
+.status-available {
+  color: var(--observed);
+  font-weight: 600;
+}
+
+.status-available code {
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.status-failed {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  color: var(--failed);
+}
+
+.status-failed button {
+  padding: 2px var(--space-2);
+  color: var(--ink);
+}
