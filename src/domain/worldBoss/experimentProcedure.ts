@@ -1,0 +1,153 @@
+import { z } from "zod";
+import { attackIdSchema, damageSchema } from "./attack.ts";
+import type { AttackId } from "./attack.ts";
+import { initialHpSchema } from "./challenge.ts";
+import { observationPointSchema } from "./observationPoint.ts";
+import { playerIdSchema } from "./player.ts";
+import type { PlayerId } from "./player.ts";
+
+const MIN_SIMULTANEOUS_RELEASE_COUNT = 2;
+
+export const holdPointSchema = z.enum(["beforeAcceptance"]);
+export type HoldPoint = z.infer<typeof holdPointSchema>;
+
+export const HOLD_POINT_LABEL: Record<HoldPoint, string> = {
+  beforeAcceptance: "受付に届く前",
+};
+
+// 同じ attackId をもう一度押す手順は、同じ攻撃の再送を表す
+const pressStepSchema = z.object({
+  action: z.literal("press"),
+  attackId: attackIdSchema,
+  playerId: playerIdSchema,
+  damage: damageSchema,
+});
+
+// 保留は押下より前に仕掛ける。押下のあとで仕掛けると、受付に届く順が手の速さで決まってしまう
+const holdStepSchema = z.object({
+  action: z.literal("hold"),
+  attackId: attackIdSchema,
+  holdPoint: holdPointSchema,
+});
+
+const releaseStepSchema = z.object({ action: z.literal("release"), attackId: attackIdSchema });
+
+const releaseTogetherStepSchema = z.object({
+  action: z.literal("releaseTogether"),
+  attackIds: z.array(attackIdSchema).min(MIN_SIMULTANEOUS_RELEASE_COUNT),
+});
+
+// 固定の待ち時間の代わりに、指定の観測点が記録されるまで次の手順へ進まない
+const awaitObservationStepSchema = z.object({
+  action: z.literal("awaitObservation"),
+  attackId: attackIdSchema,
+  point: observationPointSchema,
+});
+
+const refreshTerminalsStepSchema = z.object({ action: z.literal("refreshTerminals") });
+
+const observeStepSchema = z.object({ action: z.literal("observe") });
+
+export const experimentStepSchema = z.discriminatedUnion("action", [
+  pressStepSchema,
+  holdStepSchema,
+  releaseStepSchema,
+  releaseTogetherStepSchema,
+  awaitObservationStepSchema,
+  refreshTerminalsStepSchema,
+  observeStepSchema,
+]);
+export type ExperimentStep = z.infer<typeof experimentStepSchema>;
+
+export const EXPERIMENT_ACTION_LABEL: Record<ExperimentStep["action"], string> = {
+  press: "押下",
+  hold: "保留",
+  release: "解放",
+  releaseTogether: "同時解放",
+  awaitObservation: "観測を待つ",
+  refreshTerminals: "端末表示の更新",
+  observe: "確定状態の観察",
+};
+
+type Progress = {
+  pressedBy: ReadonlyMap<AttackId, PlayerId>;
+  heldAttackIds: ReadonlySet<AttackId>;
+  problems: readonly string[];
+};
+
+const withProblems = (progress: Progress, problems: string[]): Progress => ({
+  ...progress,
+  problems: [...progress.problems, ...problems],
+});
+
+const afterPress = (progress: Progress, attackId: AttackId, playerId: PlayerId): Progress => {
+  const firstPresser = progress.pressedBy.get(attackId);
+  if (firstPresser !== undefined && firstPresser !== playerId) {
+    return withProblems(progress, [`再送は同じプレイヤーの攻撃に限ります: ${attackId}`]);
+  }
+  return { ...progress, pressedBy: new Map([...progress.pressedBy, [attackId, playerId]]) };
+};
+
+const afterHold = (progress: Progress, attackId: AttackId): Progress => {
+  if (progress.pressedBy.has(attackId)) {
+    return withProblems(progress, [`押下より後には保留を仕掛けられません: ${attackId}`]);
+  }
+  if (progress.heldAttackIds.has(attackId)) {
+    return withProblems(progress, [`すでに保留を仕掛けています: ${attackId}`]);
+  }
+  return { ...progress, heldAttackIds: new Set([...progress.heldAttackIds, attackId]) };
+};
+
+const afterRelease = (progress: Progress, attackIds: AttackId[]): Progress => {
+  const releasable = (attackId: AttackId): boolean =>
+    progress.heldAttackIds.has(attackId) && progress.pressedBy.has(attackId);
+  const problems = [
+    ...attackIds
+      .filter((attackId) => !releasable(attackId))
+      .map((attackId) => `保留中で押下済みの攻撃だけを解放できます: ${attackId}`),
+    ...(new Set(attackIds).size === attackIds.length
+      ? []
+      : ["同時解放に同じ攻撃を重ねて指定できません"]),
+  ];
+  const stillHeld = [...progress.heldAttackIds].filter((held) => !attackIds.includes(held));
+  return withProblems({ ...progress, heldAttackIds: new Set(stillHeld) }, problems);
+};
+
+const afterAwait = (progress: Progress, attackId: AttackId): Progress =>
+  progress.pressedBy.has(attackId)
+    ? progress
+    : withProblems(progress, [`押下していない攻撃の観測は待てません: ${attackId}`]);
+
+const afterStep = (progress: Progress, step: ExperimentStep): Progress => {
+  switch (step.action) {
+    case "press":
+      return afterPress(progress, step.attackId, step.playerId);
+    case "hold":
+      return afterHold(progress, step.attackId);
+    case "release":
+      return afterRelease(progress, [step.attackId]);
+    case "releaseTogether":
+      return afterRelease(progress, step.attackIds);
+    case "awaitObservation":
+      return afterAwait(progress, step.attackId);
+    case "refreshTerminals":
+    case "observe":
+      return progress;
+  }
+};
+
+const NOT_STARTED: Progress = { pressedBy: new Map(), heldAttackIds: new Set(), problems: [] };
+
+export const procedureProblemsOf = (steps: ExperimentStep[]): string[] => [
+  ...steps.reduce(afterStep, NOT_STARTED).problems,
+];
+
+// 入力と制御条件だけを持つ。実行ID と構成は含めないので、別の構成でそのまま流し直せる
+export const experimentProcedureSchema = z
+  .object({ initialHp: initialHpSchema, steps: z.array(experimentStepSchema).min(1) })
+  .superRefine((procedure, context) => {
+    procedureProblemsOf(procedure.steps).forEach((message) => {
+      context.addIssue({ code: "custom", message });
+    });
+  });
+export type ExperimentProcedure = z.infer<typeof experimentProcedureSchema>;
