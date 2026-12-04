@@ -13,6 +13,7 @@ import type { UnnumberedObservation } from "../../domain/worldBoss/observationEv
 import type { ObservationSource } from "../../domain/worldBoss/observationPoint.ts";
 import type { RunFailure, WorldBossRun } from "../../domain/worldBoss/run.ts";
 import { confirmAttack, type ConfirmedAttack } from "./confirmAttack.ts";
+import { notifyConfirmedState } from "./notificationDelivery.ts";
 import {
   failureOf,
   type RunAlreadyEnded,
@@ -20,11 +21,12 @@ import {
   type WorldBossDependencies,
 } from "./runManager.ts";
 
-export type ConfirmationDependencies = Pick<WorldBossDependencies, "store" | "observations">;
-type ReceptionDependencies = Pick<
+// registry と experimentRig は、確定を各端末へ通知するかと、通知を保留するかを決めるために要る
+export type ConfirmationDependencies = Pick<
   WorldBossDependencies,
-  "store" | "observations" | "registry" | "asyncPath"
+  "store" | "observations" | "registry" | "experimentRig"
 >;
+type ReceptionDependencies = ConfirmationDependencies & Pick<WorldBossDependencies, "asyncPath">;
 
 const acceptedObservation = (attack: Attack): UnnumberedObservation => ({
   point: "accepted",
@@ -62,21 +64,34 @@ const failedConfirmationObservation = (
   outcome: { status: "failed", reason: failureReasonOf(failure) },
 });
 
-// 確定を試み、成功は保存先の事実として、失敗は observer が見た失敗として観測記録に残す
+const confirmedOrFailure = async (
+  { store }: ConfirmationDependencies,
+  attack: Attack,
+): Promise<ConfirmedAttack | RunFailure> => {
+  try {
+    return await confirmAttack(store, attack);
+  } catch (error) {
+    return failureOf(`実行 ${attack.runId} の攻撃 ${attack.attackId} の確定`, error);
+  }
+};
+
+// 確定を試み、成功は保存先の事実として、失敗は observer が見た失敗として観測記録に残す。
+// 確定状態が変わったら、通知で表示を作る実行では、通知配送が各端末へ届ける
 export const confirmAndRecord = async (
-  { store, observations }: ConfirmationDependencies,
+  dependencies: ConfirmationDependencies,
   attack: Attack,
   observer: ObservationSource,
 ): Promise<AttackConfirmedResponse | RunFailure> => {
-  try {
-    const confirmed = await confirmAttack(store, attack);
-    observations.record(attack.runId, confirmedObservation(attack, confirmed));
-    return { status: "confirmed", ...confirmed };
-  } catch (error) {
-    const failure = failureOf(`実行 ${attack.runId} の攻撃 ${attack.attackId} の確定`, error);
-    observations.record(attack.runId, failedConfirmationObservation(attack, observer, failure));
-    return failure;
+  const { observations } = dependencies;
+  const confirmed = await confirmedOrFailure(dependencies, attack);
+  if ("status" in confirmed) {
+    observations.record(attack.runId, failedConfirmationObservation(attack, observer, confirmed));
+    return confirmed;
   }
+  // 確定の観測と通知の配送のあいだで待たない。確定の観測を待っていた手順が、配送より先に進まないようにする
+  observations.record(attack.runId, confirmedObservation(attack, confirmed));
+  notifyConfirmedState(dependencies, attack.runId, confirmed);
+  return { status: "confirmed", ...confirmed };
 };
 
 type EnqueuedOutcome = Extract<UnnumberedObservation, { point: "enqueued" }>["outcome"];

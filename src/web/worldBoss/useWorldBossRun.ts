@@ -20,6 +20,13 @@ import {
 } from "../../domain/worldBoss/experimentControl.ts";
 import { setupStepsOf } from "../../domain/worldBoss/experimentGuide.ts";
 import type { MenuExperiment } from "../../domain/worldBoss/experimentMenu.ts";
+import {
+  holdNotificationsResponseSchema,
+  notificationHoldsPathOf,
+  notificationReleasesPathOf,
+  releaseNotificationsResponseSchema,
+  type NotificationTargetRequest,
+} from "../../domain/worldBoss/notificationControl.ts";
 import type { PlayerId } from "../../domain/worldBoss/player.ts";
 import {
   WORLD_BOSS_RUNS_PATH,
@@ -66,6 +73,8 @@ export type WorldBossRunState = {
   press: (playerId: PlayerId) => Promise<void>;
   armHold: (playerId: PlayerId) => Promise<void>;
   release: (attackIds: AttackId[]) => Promise<void>;
+  holdNotifications: (playerId: PlayerId) => Promise<void>;
+  releaseNotifications: (playerId: PlayerId) => Promise<void>;
   refreshTerminal: (playerId: PlayerId) => Promise<void>;
   readConfirmedState: () => Promise<void>;
   reloadRecord: () => Promise<void>;
@@ -157,6 +166,27 @@ const requestRelease = (run: WorldBossRun, attackIds: AttackId[]): Promise<Outco
     return failure === undefined ? DONE : { ok: false, trouble: troubleOfFailure(failure) };
   });
 
+const requestNotificationHold = (run: WorldBossRun, playerId: PlayerId): Promise<Outcome<null>> =>
+  requested("通知の保留", async () => {
+    const body: NotificationTargetRequest = { playerId };
+    await requestRunner(notificationHoldsPathOf(run.runId), holdNotificationsResponseSchema, body);
+    return DONE;
+  });
+
+const requestNotificationRelease = (
+  run: WorldBossRun,
+  playerId: PlayerId,
+): Promise<Outcome<null>> =>
+  requested("通知の解放", async () => {
+    const body: NotificationTargetRequest = { playerId };
+    await requestRunner(
+      notificationReleasesPathOf(run.runId),
+      releaseNotificationsResponseSchema,
+      body,
+    );
+    return DONE;
+  });
+
 const requestRefresh = (run: WorldBossRun, playerId: PlayerId): Promise<Outcome<null>> =>
   requested("端末の表示の更新", async () => {
     const body: RefreshTerminalsRequest = { playerIds: [playerId] };
@@ -246,6 +276,9 @@ export const useWorldBossRun = (): WorldBossRunState => {
         requestHold(run, nextAttackIdOf(executedSteps, playerId)),
       ),
     release: (attackIds) => operate(({ run }) => requestRelease(run, attackIds)),
+    holdNotifications: (playerId) => operate(({ run }) => requestNotificationHold(run, playerId)),
+    releaseNotifications: (playerId) =>
+      operate(({ run }) => requestNotificationRelease(run, playerId)),
     refreshTerminal: (playerId) => operate(({ run }) => requestRefresh(run, playerId)),
     readConfirmedState: () => operate(({ run }) => requestConfirmedRead(run)),
     reloadRecord,

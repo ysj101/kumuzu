@@ -1,7 +1,10 @@
 import { attackLabelsOf, isHoldArmedForNextAttack } from "../../domain/worldBoss/attackNaming.ts";
 import { attackProgressesOf } from "../../domain/worldBoss/attackProgress.ts";
 import { latestConfirmedObservationOf } from "../../domain/worldBoss/confirmedObservation.ts";
-import { playerIdSchema } from "../../domain/worldBoss/player.ts";
+import { DISPLAY_METHOD_SUMMARY } from "../../domain/worldBoss/displayResolution.ts";
+import { terminalNotificationStatusesOf } from "../../domain/worldBoss/notificationLog.ts";
+import { playerIdSchema, type PlayerId } from "../../domain/worldBoss/player.ts";
+import { executionOfRun } from "../../domain/worldBoss/stepApplicability.ts";
 import { terminalReadingOf } from "../../domain/worldBoss/terminalDisplayLog.ts";
 import { ExperimentGuide } from "./ExperimentGuide.tsx";
 import { AttackOrders, ObservationHistory } from "./ObservationHistory.tsx";
@@ -42,17 +45,29 @@ const ReadMatch = ({ active, match, record }: ReadMatchProps) => {
   const armedPlayerIds = playerIds.filter((playerId) =>
     isHoldArmedForNextAttack(executedSteps, playerId),
   );
+  const execution = executionOfRun(active.run.configuration);
+  const display = execution?.display ?? { method: "reread", declared: false };
+  // 通知で表示を作る実行でだけ、端末ごとの通知の保留を扱う。読直しの実行では null
+  const notifications =
+    display.method === "notification"
+      ? terminalNotificationStatusesOf(executedSteps, observations)
+      : null;
+  const notificationOf = (playerId: PlayerId) =>
+    notifications?.find((status) => status.playerId === playerId) ?? null;
   return (
     <>
       <div className="match-board" data-guided={active.experiment !== null}>
         {active.experiment !== null && (
-          <ExperimentGuide experiment={active.experiment} record={record} />
+          <ExperimentGuide experiment={active.experiment} record={record} execution={execution} />
         )}
         <div className="match-column">
           <section className="run-section" aria-labelledby="terminals-heading">
             <h2 id="terminals-heading">二人の端末</h2>
-            <p className="hint">
-              端末の表示は、その端末が受け取った応答と「表示を更新」だけで進みます。相手の攻撃の確定は、それまで現れません。
+            <p className="hint" data-run-display-method={display.method}>
+              この実行では、{DISPLAY_METHOD_SUMMARY[display.method]}。
+              {display.method === "reread"
+                ? "相手の攻撃の確定は、「表示を更新」を押すまで現れません。"
+                : "表示HP は届いた通知だけで進み、攻撃の状態は自分の攻撃への応答で進みます。"}
             </p>
             <div className="terminals">
               {terminals.map((reading) => (
@@ -62,6 +77,8 @@ const ReadMatch = ({ active, match, record }: ReadMatchProps) => {
                   progresses={progresses}
                   labels={labels}
                   holdArmed={armedPlayerIds.includes(reading.display.playerId)}
+                  display={display}
+                  notification={notificationOf(reading.display.playerId)}
                   busy={match.busy}
                   onPress={() => void match.press(reading.display.playerId)}
                   onRefresh={() => void match.refreshTerminal(reading.display.playerId)}
@@ -76,12 +93,16 @@ const ReadMatch = ({ active, match, record }: ReadMatchProps) => {
             busy={match.busy}
             onArmHold={(playerId) => void match.armHold(playerId)}
             onRelease={(attackIds) => void match.release(attackIds)}
+            notifications={notifications}
+            onHoldNotifications={(playerId) => void match.holdNotifications(playerId)}
+            onReleaseNotifications={(playerId) => void match.releaseNotifications(playerId)}
           />
         </div>
         <div className="match-column">
           <ObservationPanel
             observation={latestConfirmedObservationOf(observations)}
             terminals={terminals}
+            notifications={notifications ?? []}
             labels={labels}
             busy={match.busy}
             onRead={() => void match.readConfirmedState()}

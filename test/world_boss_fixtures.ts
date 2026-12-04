@@ -1,5 +1,9 @@
 import type { AttackId, RunId } from "../src/domain/worldBoss/attack.ts";
-import type { AttackResult, ConfirmedSnapshot } from "../src/domain/worldBoss/bossState.ts";
+import type {
+  AttackResult,
+  BossState,
+  ConfirmedSnapshot,
+} from "../src/domain/worldBoss/bossState.ts";
 import { ATTACK_DAMAGE } from "../src/domain/worldBoss/challenge.ts";
 import type {
   ExpectedOutcome,
@@ -14,6 +18,8 @@ import {
   AOI_FIRST_ATTACK_ID,
   E1_NORMAL_EXPERIMENT,
   E2_LAST_HIT_EXPERIMENT,
+  E3_WORKER_STOP_EXPERIMENT,
+  E4_DELAYED_DISPLAY_EXPERIMENT,
   REN_FIRST_ATTACK_ID,
 } from "../src/domain/worldBoss/experimentMenu.ts";
 import type { PlayerId } from "../src/domain/worldBoss/player.ts";
@@ -89,6 +95,41 @@ export const workerSwitched = (point: "workerStopped" | "workerResumed"): Unnumb
   outcome: { status: "observed", response: null },
 });
 
+export const notificationHoldArmed = (playerId: PlayerId): UnnumberedEvent => ({
+  point: "notificationHoldArmed",
+  source: "experimentRig",
+  attackId: null,
+  terminalPlayerId: playerId,
+  outcome: { status: "observed", response: null },
+});
+
+export const notificationHeld = (playerId: PlayerId, update: BossState): UnnumberedEvent => ({
+  point: "notificationHeld",
+  source: "experimentRig",
+  attackId: null,
+  terminalPlayerId: playerId,
+  outcome: { status: "observed", response: update },
+});
+
+export const notificationReleased = (
+  playerId: PlayerId,
+  releasedVersions: number[],
+): UnnumberedEvent => ({
+  point: "notificationReleased",
+  source: "experimentRig",
+  attackId: null,
+  terminalPlayerId: playerId,
+  outcome: { status: "observed", response: { releasedVersions } },
+});
+
+export const notificationDelivered = (playerId: PlayerId, update: BossState): UnnumberedEvent => ({
+  point: "notificationDelivered",
+  source: "notifier",
+  attackId: null,
+  terminalPlayerId: playerId,
+  outcome: { status: "observed", response: update },
+});
+
 export const confirmed = (result: AttackResult): UnnumberedEvent => ({
   point: "confirmed",
   source: "database",
@@ -129,7 +170,7 @@ const E1_AOI_HIT: AttackResult = {
   decisive: false,
 };
 
-const E1_CONFIRMED: ConfirmedSnapshot = {
+export const E1_CONFIRMED: ConfirmedSnapshot = {
   boss: { confirmedHp: 2, stateVersion: 1, lastHit: null },
   attackResults: [E1_AOI_HIT],
 };
@@ -371,19 +412,9 @@ const E3_OUTCOME: ExpectedOutcome = {
 };
 
 export const E3_WORKER_STOPPED: ExperimentScenario = {
-  id: "E3",
-  title: "集計停止",
-  procedure: {
-    initialHp: 3,
-    steps: [
-      { action: "stopWorker" },
-      { action: "press", attackId: AOI_ATTACK_ID, playerId: "aoi", damage: ATTACK_DAMAGE },
-      { action: "observe" },
-      { action: "resumeWorker" },
-      { action: "awaitObservation", attackId: AOI_ATTACK_ID, point: "confirmed" },
-      { action: "observe" },
-    ],
-  },
+  id: E3_WORKER_STOP_EXPERIMENT.id,
+  title: E3_WORKER_STOP_EXPERIMENT.title,
+  procedure: E3_WORKER_STOP_EXPERIMENT.procedure,
   expectations: [
     { kind: "fixedOutcome", configuration: "referenceAsync", outcome: E3_OUTCOME },
     { kind: "fixedOutcome", configuration: "referenceSync", outcome: E3_OUTCOME },
@@ -427,4 +458,112 @@ export const E3_REFERENCE_SYNC_LOG: ObservationLog = observationLogOf("run-e3-sy
   terminalReflected(E1_AOI_DISPLAY, AOI_ATTACK_ID),
   confirmedStateRead(E1_CONFIRMED),
   confirmedStateRead(E1_CONFIRMED),
+]);
+
+// レンの決定打が運ぶ確定状態の更新。通知配送が各端末へ届ける内容
+export const E4_STATE_UPDATE: BossState = E2_CONFIRMED.boss;
+
+export const E4_CONFIRMED: ConfirmedSnapshot = {
+  boss: E4_STATE_UPDATE,
+  attackResults: [E2_REN_DECISIVE_HIT],
+};
+
+// 通知が保留されているあいだ、アオイの端末は何も受け取っていない
+export const E4_AOI_DISPLAY_WHILE_HELD: TerminalDisplay = {
+  playerId: "aoi",
+  displayedHp: 1,
+  lastReceivedVersion: 0,
+  attacks: [],
+};
+
+export const E4_AOI_DISPLAY_AFTER_RELEASE: TerminalDisplay = {
+  playerId: "aoi",
+  displayedHp: 0,
+  lastReceivedVersion: 1,
+  attacks: [],
+};
+
+// 通知の構成では、表示HP は通知で進み、攻撃の状態は応答で進む。通知が応答より先に届く
+const E4_REN_DISPLAY_AFTER_NOTIFICATION: TerminalDisplay = {
+  playerId: "ren",
+  displayedHp: 0,
+  lastReceivedVersion: 1,
+  attacks: [],
+};
+
+export const E4_REN_DISPLAY: TerminalDisplay = E2_REN_DISPLAY;
+
+const E4_ATTACK_ORDERS = {
+  pressed: [REN_ATTACK_ID],
+  accepted: [REN_ATTACK_ID],
+  confirmed: [REN_ATTACK_ID],
+};
+
+// 読直しの構成では通知の保留が適用不能で、アオイの端末は「表示を更新」するまで HP1 のまま
+export const E4_DELAYED_DISPLAY: ExperimentScenario = {
+  id: E4_DELAYED_DISPLAY_EXPERIMENT.id,
+  title: E4_DELAYED_DISPLAY_EXPERIMENT.title,
+  procedure: E4_DELAYED_DISPLAY_EXPERIMENT.procedure,
+  expectations: [
+    {
+      kind: "fixedOutcome",
+      configuration: "referenceNotified",
+      outcome: {
+        confirmed: E4_CONFIRMED,
+        terminalDisplays: [E4_AOI_DISPLAY_AFTER_RELEASE, E4_REN_DISPLAY],
+        attackOrders: E4_ATTACK_ORDERS,
+      },
+    },
+    {
+      kind: "fixedOutcome",
+      configuration: "referenceSync",
+      outcome: {
+        confirmed: E4_CONFIRMED,
+        terminalDisplays: [E4_AOI_DISPLAY_WHILE_HELD, E4_REN_DISPLAY],
+        attackOrders: E4_ATTACK_ORDERS,
+      },
+    },
+  ],
+};
+
+export const E4_REFERENCE_NOTIFIED_STEP_STATUSES = [
+  "notificationHoldArmed",
+  "confirmed",
+  "observationRecorded",
+  "confirmedStateRead",
+  "notificationsReleased",
+  "confirmedStateRead",
+];
+export const E4_REFERENCE_SYNC_STEP_STATUSES = [
+  "notApplicable",
+  "confirmed",
+  "observationRecorded",
+  "confirmedStateRead",
+  "notApplicable",
+  "confirmedStateRead",
+];
+
+export const E4_REFERENCE_NOTIFIED_LOG: ObservationLog = observationLogOf("run-e4", [
+  notificationHoldArmed("aoi"),
+  pressed(REN_ATTACK_ID, "ren"),
+  accepted(REN_ATTACK_ID, "ren"),
+  confirmed(E2_REN_DECISIVE_HIT),
+  notificationHeld("aoi", E4_STATE_UPDATE),
+  notificationDelivered("ren", E4_STATE_UPDATE),
+  terminalReflected(E4_REN_DISPLAY_AFTER_NOTIFICATION, null),
+  terminalReflected(E4_REN_DISPLAY, REN_ATTACK_ID),
+  confirmedStateRead(E4_CONFIRMED),
+  notificationReleased("aoi", [E4_STATE_UPDATE.stateVersion]),
+  notificationDelivered("aoi", E4_STATE_UPDATE),
+  terminalReflected(E4_AOI_DISPLAY_AFTER_RELEASE, null),
+  confirmedStateRead(E4_CONFIRMED),
+]);
+
+export const E4_REFERENCE_SYNC_LOG: ObservationLog = observationLogOf("run-e4-sync", [
+  pressed(REN_ATTACK_ID, "ren"),
+  accepted(REN_ATTACK_ID, "ren"),
+  confirmed(E2_REN_DECISIVE_HIT),
+  terminalReflected(E4_REN_DISPLAY, REN_ATTACK_ID),
+  confirmedStateRead(E4_CONFIRMED),
+  confirmedStateRead(E4_CONFIRMED),
 ]);

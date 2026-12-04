@@ -7,7 +7,11 @@ import { terminalDisplaySchema } from "./terminalDisplay.ts";
 const MIN_ALTERNATIVE_OUTCOME_COUNT = 2;
 
 // 期待は参照構成ごとに持つ。参加者が作った構成の結果を、この期待で採点しない
-export const referenceConfigurationSchema = z.enum(["referenceSync", "referenceAsync"]);
+export const referenceConfigurationSchema = z.enum([
+  "referenceSync",
+  "referenceAsync",
+  "referenceNotified",
+]);
 export type ReferenceConfiguration = z.infer<typeof referenceConfigurationSchema>;
 
 // 書かなかった順序と端末は、その実験では固定しない

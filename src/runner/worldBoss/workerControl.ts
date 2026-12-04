@@ -5,11 +5,9 @@ import type {
 } from "../../domain/worldBoss/experimentControl.ts";
 import type { ExperimentStep } from "../../domain/worldBoss/experimentProcedure.ts";
 import type { UnnumberedObservation } from "../../domain/worldBoss/observationEvent.ts";
+import { WORKER_NOT_APPLICABLE_REASON } from "../../domain/worldBoss/stepApplicability.ts";
 import { refusalOf, type RunRefusal } from "./holdGate.ts";
 import type { WorldBossDependencies } from "./runManager.ts";
-
-export const WORKER_NOT_APPLICABLE_REASON =
-  "この実行は、受付が確定結果を待って応答する同期の構成です。集計ワーカーを通らないので、停止と再開は適用できません";
 
 const STOP_STEP: ExperimentStep = { action: "stopWorker" };
 const RESUME_STEP: ExperimentStep = { action: "resumeWorker" };

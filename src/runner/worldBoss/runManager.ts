@@ -66,7 +66,7 @@ const initializeAndRead = async (
 type RunSettings = { initialHp: number; configuration: WorldBossConfigurationSnapshot };
 
 const startIssuedRun = async (
-  { store, registry, observations, asyncPath, now }: WorldBossDependencies,
+  { store, registry, observations, experimentRig, asyncPath, now }: WorldBossDependencies,
   runId: RunId,
   settings: RunSettings,
 ): Promise<StartRunResponse> => {
@@ -75,7 +75,7 @@ const startIssuedRun = async (
   }
   const confirmed = await initializeAndRead(store, runId, settings.initialHp);
   const run: WorldBossRun = { runId, ...settings, startedAt: now().toISOString(), endedAt: null };
-  await asyncPath.open(run, { store, observations });
+  await asyncPath.open(run, { store, observations, registry, experimentRig });
   registry.add(run);
   return { status: "started", run, confirmed };
 };

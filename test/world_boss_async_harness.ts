@@ -1,4 +1,6 @@
 import type { RunId } from "../src/domain/worldBoss/attack.ts";
+import type { WorldBossConfiguration } from "../src/domain/worldBoss/configuration.ts";
+import { REFERENCE_ASYNC_CONFIGURATION } from "../src/domain/worldBoss/referenceConfigurations.ts";
 import { attackQueueNameOf } from "../src/domain/worldBoss/storageBinding.ts";
 import type { MessagingGateway } from "../src/runner/messagingGateway.ts";
 import { createAsyncPath } from "../src/runner/worldBoss/asyncPath.ts";
@@ -19,6 +21,8 @@ type AsyncExperimentOptions = {
   // true のときだけ、空のキューの受信がメッセージの到着か中断まで待つ
   receiveWaits?: boolean;
   overrides?: Partial<WorldBossDependencies>;
+  // キューと集計ワーカーを通す構成。省くと参照の非同期構成
+  configuration?: WorldBossConfiguration;
 };
 
 const NO_WAIT_SECONDS = 0;
@@ -30,13 +34,14 @@ const withoutWaiting = (gateway: MessagingGateway): MessagingGateway => ({
     gateway.receive(queueUrl, { ...options, waitSeconds: NO_WAIT_SECONDS }),
 });
 
-// 参照の非同期構成の実行。集計ワーカーは繰り返さず、asyncPath.runNextCycle で一巡ずつ進める
+// 非同期の構成の実行。集計ワーカーは繰り返さず、asyncPath.runNextCycle で一巡ずつ進める
 export const startedAsyncExperiment = async (
   initialHp: number,
   {
     gatewayOver = (gateway) => gateway,
     receiveWaits = false,
     overrides = {},
+    configuration = REFERENCE_ASYNC_CONFIGURATION,
   }: AsyncExperimentOptions = {},
 ): Promise<AsyncExperiment> => {
   const gateway = createMemoryGateway();
@@ -47,7 +52,7 @@ export const startedAsyncExperiment = async (
   const { dependencies, runId } = await startedExperiment(
     initialHp,
     { asyncPath, ...overrides },
-    "referenceAsync",
+    configuration,
   );
   const { queueUrl } = await gateway.ensureQueue(attackQueueNameOf(runId));
   return { dependencies, runId, gateway, queueUrl };

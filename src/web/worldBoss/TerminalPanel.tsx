@@ -1,6 +1,14 @@
 import type { AttackId } from "../../domain/worldBoss/attack.ts";
 import type { AttackProgress } from "../../domain/worldBoss/attackProgress.ts";
 import { DEFEATED_HP } from "../../domain/worldBoss/bossState.ts";
+import {
+  DISPLAY_METHOD_LABEL,
+  UNDECLARED_REREAD_NOTE,
+  type TerminalDisplaySetup,
+} from "../../domain/worldBoss/displayResolution.ts";
+import type { TerminalNotificationStatus } from "../../domain/worldBoss/notificationControl.ts";
+import { pendingVersionsTextOf } from "../../domain/worldBoss/notificationLog.ts";
+import { OBSERVATION_SOURCE_LABEL } from "../../domain/worldBoss/observationPoint.ts";
 import { HOLD_POINT_LABEL } from "../../domain/worldBoss/experimentProcedure.ts";
 import { PLAYER_LABEL } from "../../domain/worldBoss/player.ts";
 import {
@@ -31,7 +39,33 @@ const ReceivedNote = ({ reading }: { reading: TerminalReading }) => (
   </p>
 );
 
+const DISPLAY_METHOD_NOTE: Record<TerminalDisplaySetup["method"], string> = {
+  reread: "「表示を更新」で、この端末が確定状態を読み直す",
+  notification: "通知配送から届いた最新バージョンを表示する",
+};
+
+// この実行で、この端末の表示がどう作られるか
+const DisplayMethodNote = ({ display }: { display: TerminalDisplaySetup }) => (
+  <p className="display-method" data-display-method={display.method}>
+    表示の作り方：<strong>{DISPLAY_METHOD_LABEL[display.method]}</strong>（
+    {DISPLAY_METHOD_NOTE[display.method]}）
+    {display.method === "reread" && !display.declared && (
+      <span className="hint">{UNDECLARED_REREAD_NOTE}</span>
+    )}
+  </p>
+);
+
+const HeldNotificationNote = ({ notification }: { notification: TerminalNotificationStatus }) => (
+  <p className="rig-tag" data-notification-held={notification.pendingUpdates.length}>
+    {OBSERVATION_SOURCE_LABEL.experimentRig}で保留：この端末への通知を止めています（
+    {pendingVersionsTextOf(notification)}）
+  </p>
+);
+
+// notification は、通知で表示を作る実行での、この端末への通知の保留の状態。読直しの実行では null
 type TerminalPanelProps = {
+  display: TerminalDisplaySetup;
+  notification: TerminalNotificationStatus | null;
   reading: TerminalReading;
   progresses: AttackProgress[];
   labels: ReadonlyMap<AttackId, string>;
@@ -52,6 +86,7 @@ export const TerminalPanel = (props: TerminalPanelProps) => {
       data-player-id={display.playerId}
     >
       <h3>{name}の端末</h3>
+      <DisplayMethodNote display={props.display} />
       <dl className="terminal-facts">
         <div>
           <dt>表示HP</dt>
@@ -67,14 +102,27 @@ export const TerminalPanel = (props: TerminalPanelProps) => {
           </dd>
         </div>
       </dl>
+      {props.notification?.holding === true && (
+        <HeldNotificationNote notification={props.notification} />
+      )}
       <div className="terminal-actions">
         <button type="button" className="primary" disabled={props.busy} onClick={props.onPress}>
           攻撃する
         </button>
-        <button type="button" className="quiet" disabled={props.busy} onClick={props.onRefresh}>
+        <button
+          type="button"
+          className="quiet"
+          disabled={props.busy || props.display.method === "notification"}
+          onClick={props.onRefresh}
+        >
           表示を更新
         </button>
       </div>
+      {props.display.method === "notification" && (
+        <p className="hint" data-refresh="notApplicable">
+          「表示を更新」は適用不能（通知の構成では、端末は確定状態を読み直しません）
+        </p>
+      )}
       {props.holdArmed && (
         <p className="rig-tag">
           実験装置が、次の攻撃を{HOLD_POINT_LABEL.beforeAcceptance}で止めます

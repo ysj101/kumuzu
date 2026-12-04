@@ -36,6 +36,7 @@ import {
   E1_REFERENCE_SYNC_LOG,
   E2_REFERENCE_SYNC_LOG,
   E3_REFERENCE_ASYNC_LOG,
+  E4_REFERENCE_NOTIFIED_LOG,
   pressed,
   REN_ATTACK_ID,
 } from "./world_boss_fixtures.ts";
@@ -205,7 +206,12 @@ test("端末の表示は、未知の状態、負の HP、同じ攻撃の重複�
 });
 
 test("観測点ごとに表示名があり、参照構成の記録はどの観測点も契約に適合する", () => {
-  const logs = [...E1_REFERENCE_SYNC_LOG, ...E2_REFERENCE_SYNC_LOG, ...E3_REFERENCE_ASYNC_LOG];
+  const logs = [
+    ...E1_REFERENCE_SYNC_LOG,
+    ...E2_REFERENCE_SYNC_LOG,
+    ...E3_REFERENCE_ASYNC_LOG,
+    ...E4_REFERENCE_NOTIFIED_LOG,
+  ];
 
   observationPointSchema.options.forEach((point) => {
     assert.notEqual(OBSERVATION_POINT_LABEL[point], "");

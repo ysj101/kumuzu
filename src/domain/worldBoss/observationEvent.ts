@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { attackIdSchema, damageSchema, runIdSchema } from "./attack.ts";
-import { attackResultSchema, confirmedSnapshotSchema } from "./bossState.ts";
+import {
+  attackResultSchema,
+  bossStateSchema,
+  confirmedSnapshotSchema,
+  stateVersionSchema,
+} from "./bossState.ts";
 import { holdPointSchema } from "./experimentProcedure.ts";
 import { observationSourceSchema } from "./observationPoint.ts";
 import { playerIdSchema } from "./player.ts";
@@ -49,6 +54,24 @@ const workerEventOf = <Point extends string>(point: Point) =>
     outcome: outcomeOf(z.null()),
   });
 
+// 通知の配送・保留・解放は端末ごとの出来事で、攻撃には結び付かない。
+// 配送と保留の応答は、その通知が運ぶ確定状態の更新（HP、バージョン、勝者）
+const terminalEventOf = <Point extends string, Response extends z.ZodType>(
+  point: Point,
+  response: Response,
+) =>
+  eventBaseSchema.extend({
+    point: z.literal(point),
+    attackId: z.null(),
+    terminalPlayerId: playerIdSchema,
+    outcome: outcomeOf(response),
+  });
+
+// releasedVersions は、溜まっていた通知のバージョン。溜まった順で、この順に届ける
+const notificationReleasedResponseSchema = z.object({
+  releasedVersions: z.array(stateVersionSchema),
+});
+
 const terminalReflectedEventSchema = eventBaseSchema.extend({
   point: z.literal("terminalReflected"),
   attackId: attackIdSchema.nullable(),
@@ -74,6 +97,10 @@ export const observationEventSchema = z.discriminatedUnion("point", [
   confirmedStateReadEventSchema,
   workerEventOf("workerStopped"),
   workerEventOf("workerResumed"),
+  terminalEventOf("notificationHoldArmed", z.null()),
+  terminalEventOf("notificationHeld", bossStateSchema),
+  terminalEventOf("notificationReleased", notificationReleasedResponseSchema),
+  terminalEventOf("notificationDelivered", bossStateSchema),
 ]);
 export type ObservationEvent = z.infer<typeof observationEventSchema>;
 

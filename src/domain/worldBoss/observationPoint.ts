@@ -11,6 +11,10 @@ export const observationPointSchema = z.enum([
   "confirmedStateRead",
   "workerStopped",
   "workerResumed",
+  "notificationHoldArmed",
+  "notificationHeld",
+  "notificationReleased",
+  "notificationDelivered",
 ]);
 export type ObservationPoint = z.infer<typeof observationPointSchema>;
 
@@ -25,6 +29,10 @@ export const OBSERVATION_POINT_LABEL: Record<ObservationPoint, string> = {
   confirmedStateRead: "確定状態の読出し",
   workerStopped: "集計ワーカーの停止",
   workerResumed: "集計ワーカーの再開",
+  notificationHoldArmed: "通知の保留の開始",
+  notificationHeld: "通知の保留",
+  notificationReleased: "通知の解放",
+  notificationDelivered: "通知の配送",
 };
 
 // 観測した事実の出所。実験装置の操作と、AWS の API が返した結果を混ぜて見せないために分ける

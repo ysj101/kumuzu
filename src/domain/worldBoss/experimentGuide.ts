@@ -1,10 +1,18 @@
 import type { AttackId } from "./attack.ts";
+import type { ResolvedExecution } from "./configurationResolution.ts";
 import { EXPERIMENT_ACTION_LABEL, type ExperimentStep } from "./experimentProcedure.ts";
 import type { ObservationEvent } from "./observationEvent.ts";
 import { PLAYER_LABEL, playerIdSchema, type PlayerId } from "./player.ts";
+import { inapplicableReasonOf } from "./stepApplicability.ts";
 
-// 人が自分の手で進める手順の 1 行。automatic は、実験を選んだときに画面が済ませる準備
-export type GuideStep = { instruction: string; automatic: boolean; done: boolean };
+// 人が自分の手で進める手順の 1 行。automatic は、実験を選んだときに画面が済ませる準備。
+// inapplicableReason は、この実行の構成では適用できない手順の理由。行わずに次へ進む
+export type GuideStep = {
+  instruction: string;
+  automatic: boolean;
+  done: boolean;
+  inapplicableReason: string | null;
+};
 
 // nextStepIndex は次に行う手順。すべて済んでいれば null
 export type ExperimentGuide = { steps: GuideStep[]; nextStepIndex: number | null };
@@ -35,6 +43,12 @@ const playerLabelOf = (steps: ExperimentStep[], attackId: AttackId): string => {
 const refreshedPlayersOf = (step: Extract<ExperimentStep, { action: "refreshTerminals" }>) =>
   step.playerIds ?? [...playerIdSchema.options];
 
+export const notificationHoldActionOf = (playerId: PlayerId): string =>
+  `${PLAYER_LABEL[playerId]}への通知を保留`;
+
+export const notificationReleaseActionOf = (playerId: PlayerId): string =>
+  `${PLAYER_LABEL[playerId]}への通知を解放`;
+
 const READ_DATABASE = "観察パネルの「DB を読み出す」を押し、";
 
 const instructionOf = (steps: ExperimentStep[], step: ExperimentStep): string => {
@@ -63,6 +77,10 @@ const instructionOf = (steps: ExperimentStep[], step: ExperimentStep): string =>
       return "集計ワーカーの区画で「集計ワーカーを停止」を押す";
     case "resumeWorker":
       return "集計ワーカーの区画で「集計ワーカーを再開」を押す";
+    case "holdNotifications":
+      return `実験装置の「${notificationHoldActionOf(step.playerId)}」を押す`;
+    case "releaseNotifications":
+      return `実験装置の「${notificationReleaseActionOf(step.playerId)}」を押す`;
   }
 };
 
@@ -91,8 +109,34 @@ const refreshOf =
     event.terminalPlayerId === playerId &&
     observed(event);
 
+const terminalEventAt =
+  (point: ObservationEvent["point"], playerId: PlayerId): Matcher =>
+  (event) =>
+    event.point === point && event.terminalPlayerId === playerId && observed(event);
+
+// awaitedAttackIds は、直前の「確定を待つ」手順をこの観察で兼ねる攻撃。読出しに、その結果が現れている必要がある
+type GuideEntry = { step: ExperimentStep; awaitedAttackIds: AttackId[] };
+
+const NO_AWAITED_ATTACKS: AttackId[] = [];
+
+const entriesOf = (steps: ExperimentStep[]): GuideEntry[] =>
+  steps.reduce<{ entries: GuideEntry[]; awaited: AttackId[] }>(
+    ({ entries, awaited }, step, index) => {
+      if (isCoveredByNextObserve(steps, index)) {
+        const confirmedAwait = step.action === "awaitObservation" && step.point === "confirmed";
+        return { entries, awaited: confirmedAwait ? [...awaited, step.attackId] : awaited };
+      }
+      const awaitedAttackIds = step.action === "observe" ? awaited : NO_AWAITED_ATTACKS;
+      return { entries: [...entries, { step, awaitedAttackIds }], awaited: NO_AWAITED_ATTACKS };
+    },
+    { entries: [], awaited: NO_AWAITED_ATTACKS },
+  ).entries;
+
 // その手順が済んだと言える観測。すべてが、前の手順より後に記録されていれば済み
-const matchersOf = (step: Exclude<ExperimentStep, HoldStep>): Matcher[] => {
+const matchersOf = (
+  step: Exclude<ExperimentStep, HoldStep>,
+  awaitedAttackIds: AttackId[],
+): Matcher[] => {
   switch (step.action) {
     case "press":
       return [attackEventAt("pressed", step.attackId)];
@@ -111,11 +155,17 @@ const matchersOf = (step: Exclude<ExperimentStep, HoldStep>): Matcher[] => {
     case "refreshTerminals":
       return refreshedPlayersOf(step).map(refreshOf);
     case "observe":
-      return [stateReadShowing(null)];
+      return awaitedAttackIds.length === 0
+        ? [stateReadShowing(null)]
+        : awaitedAttackIds.map(stateReadShowing);
     case "stopWorker":
       return [(event) => event.point === "workerStopped" && observed(event)];
     case "resumeWorker":
       return [(event) => event.point === "workerResumed" && observed(event)];
+    case "holdNotifications":
+      return [terminalEventAt("notificationHoldArmed", step.playerId)];
+    case "releaseNotifications":
+      return [terminalEventAt("notificationReleased", step.playerId)];
   }
 };
 
@@ -128,7 +178,7 @@ const firstSequenceAfter = (
 
 // 済んでいれば、済んだ時点の観測番号。済んでいなければ undefined
 const doneSequenceOf = (
-  step: ExperimentStep,
+  { step, awaitedAttackIds }: GuideEntry,
   { executedSteps, observations }: GuideRecord,
   afterSequence: number,
 ): number | undefined => {
@@ -136,7 +186,7 @@ const doneSequenceOf = (
     const armed = executedSteps.some((done) => isHold(done) && done.attackId === step.attackId);
     return armed ? afterSequence : undefined;
   }
-  const sequences = matchersOf(step).map((matches) =>
+  const sequences = matchersOf(step, awaitedAttackIds).map((matches) =>
     firstSequenceAfter(observations, afterSequence, matches),
   );
   return sequences.reduce<number | undefined>(
@@ -157,27 +207,42 @@ const sortedRecordOf = ({ executedSteps, observations }: GuideRecord): GuideReco
   observations: observations.toSorted((earlier, later) => earlier.sequence - later.sequence),
 });
 
-// 手順を、人が画面で進める案内にする。前の手順が済むまで、後ろの手順は済みにならない
+// 適用できない手順は、前の手順が済んだら、行わずに済みとして次へ進む
+const walkEntry = (
+  { steps, afterSequence }: Walk,
+  entry: GuideEntry,
+  guideStep: Pick<GuideStep, "instruction" | "automatic" | "inapplicableReason">,
+  record: GuideRecord,
+): Walk => {
+  if (guideStep.inapplicableReason !== null) {
+    return {
+      steps: [...steps, { ...guideStep, done: afterSequence !== undefined }],
+      afterSequence,
+    };
+  }
+  const doneAt =
+    afterSequence === undefined ? undefined : doneSequenceOf(entry, record, afterSequence);
+  return { steps: [...steps, { ...guideStep, done: doneAt !== undefined }], afterSequence: doneAt };
+};
+
+// 手順を、人が画面で進める案内にする。前の手順が済むまで、後ろの手順は済みにならない。
+// execution は、その実行の形。渡すと、その形では適用できない手順を、理由を添えて飛ばす
 export const experimentGuideOf = (
   procedureSteps: ExperimentStep[],
   record: GuideRecord,
+  execution?: ResolvedExecution,
 ): ExperimentGuide => {
   const setupStepCount = setupStepsOf(procedureSteps).length;
   const sortedRecord = sortedRecordOf(record);
-  const walkStep = ({ steps, afterSequence }: Walk, step: ExperimentStep, index: number): Walk => {
-    const doneAt =
-      afterSequence === undefined ? undefined : doneSequenceOf(step, sortedRecord, afterSequence);
-    const instruction = instructionOf(procedureSteps, step);
+  const { steps } = entriesOf(procedureSteps).reduce((walk, entry, index) => {
     const guideStep = {
-      instruction,
+      instruction: instructionOf(procedureSteps, entry.step),
       automatic: index < setupStepCount,
-      done: doneAt !== undefined,
+      inapplicableReason:
+        execution === undefined ? null : inapplicableReasonOf(entry.step, execution),
     };
-    return { steps: [...steps, guideStep], afterSequence: doneAt };
-  };
-  const { steps } = procedureSteps
-    .filter((_step, index) => !isCoveredByNextObserve(procedureSteps, index))
-    .reduce(walkStep, START_OF_WALK);
+    return walkEntry(walk, entry, guideStep, sortedRecord);
+  }, START_OF_WALK);
   const nextStepIndex = steps.findIndex((step) => !step.done);
   return { steps, nextStepIndex: nextStepIndex < 0 ? null : nextStepIndex };
 };

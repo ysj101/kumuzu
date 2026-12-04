@@ -3,6 +3,8 @@ import type { WorldBossConfiguration } from "../../domain/worldBoss/configuratio
 import { INITIAL_CONFIGURATION } from "../../domain/worldBoss/configurationEditing.ts";
 import { resolveConfiguration } from "../../domain/worldBoss/configurationResolution.ts";
 import { snapshotConfiguration } from "../../domain/worldBoss/configurationSnapshot.ts";
+import { referenceToLoadFor, type MenuExperiment } from "../../domain/worldBoss/experimentMenu.ts";
+import { REFERENCE_CONFIGURATIONS } from "../../domain/worldBoss/referenceConfigurations.ts";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 import { ConfigurationCanvas } from "./ConfigurationCanvas.tsx";
@@ -25,6 +27,16 @@ export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
   const snapshot = snapshotConfiguration(configuration);
   const resolution = resolveConfiguration(snapshot);
   const problems = resolution.status === "unresolved" ? resolution.problems : [];
+  const execution = resolution.status === "resolved" ? resolution.execution : null;
+  const { reloadRecord } = worldBossRun;
+
+  // 図の構成では観察したい場面が現れない実験は、参照構成を図に読み込んでから始める
+  const start = (initialHp: number, experiment: MenuExperiment | null) => {
+    const reference = experiment === null ? null : referenceToLoadFor(experiment, execution);
+    const chosen = reference === null ? configuration : REFERENCE_CONFIGURATIONS[reference];
+    setConfiguration(chosen);
+    void worldBossRun.start(initialHp, chosen, experiment);
+  };
 
   return (
     <div className="workbench">
@@ -47,17 +59,15 @@ export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
         <section className="run-area" aria-label="実行と観察">
           <RunStarter
             problems={problems}
-            mode={resolution.status === "resolved" ? resolution.execution.mode : null}
+            execution={execution}
             busy={worldBossRun.busy}
-            onStart={(initialHp, experiment) =>
-              void worldBossRun.start(initialHp, configuration, experiment)
-            }
+            onStart={start}
           />
           {worldBossRun.trouble !== null && <TroubleNotice trouble={worldBossRun.trouble} />}
           {worldBossRun.active !== null && (
             <>
               <RunSummary run={worldBossRun.active.run} current={snapshot} />
-              <TallyWorkerSection run={worldBossRun.active.run} />
+              <TallyWorkerSection run={worldBossRun.active.run} onOperated={reloadRecord} />
               <MatchBoard active={worldBossRun.active} match={worldBossRun} />
             </>
           )}

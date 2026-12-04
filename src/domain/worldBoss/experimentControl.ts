@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { attackIdSchema, type RunId } from "./attack.ts";
 import { submitAttackResponseSchema } from "./attackSubmission.ts";
-import { confirmedSnapshotSchema } from "./bossState.ts";
+import { bossStateSchema, confirmedSnapshotSchema } from "./bossState.ts";
 import { experimentStepSchema, holdPointSchema } from "./experimentProcedure.ts";
 import { observationLogSchema } from "./observationEvent.ts";
 import { playerIdSchema } from "./player.ts";
@@ -91,7 +91,7 @@ const awaitTimedOutSchema = z.object({
   reason: z.string().min(1),
 });
 
-const notApplicableSchema = z.object({
+export const notApplicableSchema = z.object({
   status: z.literal("notApplicable"),
   reason: z.string().min(1),
 });
@@ -141,6 +141,19 @@ export const terminalsRefreshedSchema = z.object({
   displays: z.array(terminalDisplaySchema).min(1),
 });
 
+export const notificationHoldArmedSchema = z.object({
+  status: z.literal("notificationHoldArmed"),
+  playerId: playerIdSchema,
+});
+
+// deliveredUpdates は、溜まっていた通知。溜まった順に届けた。display は、届けたあとのその端末の表示
+export const notificationsReleasedSchema = z.object({
+  status: z.literal("notificationsReleased"),
+  playerId: playerIdSchema,
+  deliveredUpdates: z.array(bossStateSchema),
+  display: terminalDisplaySchema,
+});
+
 export const stepResultSchema = z.discriminatedUnion("status", [
   holdArmedSchema,
   heldSchema,
@@ -153,6 +166,8 @@ export const stepResultSchema = z.discriminatedUnion("status", [
   workerStoppedSchema,
   workerResumedSchema,
   terminalsRefreshedSchema,
+  notificationHoldArmedSchema,
+  notificationsReleasedSchema,
   refusedSchema,
 ]);
 export type StepResult = z.infer<typeof stepResultSchema>;

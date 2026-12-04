@@ -110,24 +110,28 @@ test("線が欠けた構成の開始は、欠けた端点を返し、実行も�
   }
 });
 
-test("まだ実行できない線を含む構成の開始は、理由を返して開始しない", async () => {
+test("通知の線が揃っていない構成の開始は、欠けた端点を示して開始しない", async () => {
+  const dependencies = worldBossDependencies();
   const withNotification = connected(REFERENCE_SYNC_CONFIGURATION, "line0001", {
     sourceNodeId: NOTIFIER,
     targetNodeId: AOI,
     operation: "notifyConfirmedState",
   });
 
-  const refused = await startWith(appWith(worldBossDependencies()), {
+  const refused = await startWith(appWith(dependencies), {
     initialHp: 3,
     configuration: withNotification,
   });
 
   assert.equal(refused.status, "configurationUnresolved");
   assert.deepEqual(
-    refused.problems.map((problem) => problem.kind),
-    ["notExecutableYet"],
+    refused.problems.map((problem) => [problem.kind, problem.nodeId]),
+    [
+      ["missingConnection", RECEPTION],
+      ["missingConnection", NOTIFIER],
+    ],
   );
-  assert.match(refused.problems[0]?.message ?? "", /この版ではまだ実行できません/);
+  assert.deepEqual(dependencies.registry.list(), []);
 });
 
 test("同期の線と非同期の線が混ざった構成の開始は、受付を示して開始しない", async () => {

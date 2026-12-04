@@ -1,5 +1,7 @@
 import type { AttackId } from "../../domain/worldBoss/attack.ts";
+import { DEFEATED_HP } from "../../domain/worldBoss/bossState.ts";
 import type { ConfirmedObservation } from "../../domain/worldBoss/confirmedObservation.ts";
+import type { TerminalNotificationStatus } from "../../domain/worldBoss/notificationControl.ts";
 import { OBSERVATION_SOURCE_LABEL } from "../../domain/worldBoss/observationPoint.ts";
 import { PLAYER_LABEL } from "../../domain/worldBoss/player.ts";
 import { ATTACK_DISPLAY_STATUS_LABEL } from "../../domain/worldBoss/terminalDisplay.ts";
@@ -61,8 +63,9 @@ const TerminalHpCell = ({ reading, observation }: HpCellProps) => {
   const differs =
     observation.status === "observed" && observation.confirmed.boss.confirmedHp !== displayedHp;
   return (
-    <td data-differs={differs}>
+    <td data-differs={differs} data-terminal-hp={displayedHp}>
       表示HP {displayedHp}
+      {displayedHp === DEFEATED_HP && <span className="defeated-tag">討伐済み</span>}
       {differs && <span className="differs-tag">{DATABASE} の読出しと違う</span>}
     </td>
   );
@@ -83,13 +86,15 @@ const TerminalAttacksCell = ({ reading, labels }: { reading: TerminalReading; la
   </td>
 );
 
+// notifications は、通知で表示を作る実行での、端末ごとの通知の保留の状態。読直しの実行では空
 type ComparisonProps = {
   observation: ConfirmedObservation;
   terminals: TerminalReading[];
+  notifications: TerminalNotificationStatus[];
   labels: Labels;
 };
 
-const Comparison = ({ observation, terminals, labels }: ComparisonProps) => (
+const Comparison = ({ observation, terminals, notifications, labels }: ComparisonProps) => (
   <table className="comparison">
     <thead>
       <tr>
@@ -100,6 +105,13 @@ const Comparison = ({ observation, terminals, labels }: ComparisonProps) => (
         {terminals.map(({ display }) => (
           <th key={display.playerId} scope="col">
             {PLAYER_LABEL[display.playerId]}の端末の表示
+            {notifications.some(
+              (status) => status.playerId === display.playerId && status.holding,
+            ) && (
+              <span className="rig-tag" data-held-column={display.playerId}>
+                {OBSERVATION_SOURCE_LABEL.experimentRig}で通知を保留中
+              </span>
+            )}
           </th>
         ))}
       </tr>
@@ -110,6 +122,9 @@ const Comparison = ({ observation, terminals, labels }: ComparisonProps) => (
         {observation.status === "observed" ? (
           <td data-confirmed-hp={observation.confirmed.boss.confirmedHp}>
             確定HP {observation.confirmed.boss.confirmedHp}
+            {observation.confirmed.boss.confirmedHp === DEFEATED_HP && (
+              <span className="defeated-tag">討伐済み</span>
+            )}
           </td>
         ) : (
           <UnobservedCell observation={observation} />

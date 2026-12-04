@@ -26,7 +26,7 @@ import { createRunHistory } from "../src/runner/runs/runHistory.ts";
 import { createExperimentRig } from "../src/runner/worldBoss/experimentRig.ts";
 import { awaitObservation, runProcedure } from "../src/runner/worldBoss/procedureRunner.ts";
 import type { WorldBossDependencies } from "../src/runner/worldBoss/runManager.ts";
-import { WORKER_NOT_APPLICABLE_REASON } from "../src/runner/worldBoss/workerControl.ts";
+import { WORKER_NOT_APPLICABLE_REASON } from "../src/domain/worldBoss/stepApplicability.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
 import {
   endRunOf,

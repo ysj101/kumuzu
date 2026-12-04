@@ -3,6 +3,7 @@ import type { RunId } from "./attack.ts";
 import {
   confirmedStateReadSchema,
   experimentPathOf,
+  notApplicableSchema,
   terminalsRefreshedSchema,
 } from "./experimentControl.ts";
 import { playerIdSchema } from "./player.ts";
@@ -19,8 +20,10 @@ export const refreshTerminalsRequestSchema = z.object({
 });
 export type RefreshTerminalsRequest = z.infer<typeof refreshTerminalsRequestSchema>;
 
+// notApplicable は、通知で表示を作る構成の実行。端末は読み直さず、表示も観測も変わらない
 export const refreshTerminalsResponseSchema = z.discriminatedUnion("status", [
   terminalsRefreshedSchema,
+  notApplicableSchema,
   runFailureSchema,
 ]);
 export type RefreshTerminalsResponse = z.infer<typeof refreshTerminalsResponseSchema>;

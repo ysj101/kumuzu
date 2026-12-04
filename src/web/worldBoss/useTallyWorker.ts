@@ -40,7 +40,8 @@ const readView = async (runId: RunId, operationFailure: string | null): Promise<
   }
 };
 
-export const useTallyWorker = (runId: RunId): TallyWorkerControl => {
+// onOperated は、停止や再開のあとで呼ぶ。観測記録が増えるので、呼び出し側が読み直す
+export const useTallyWorker = (runId: RunId, onOperated: () => void): TallyWorkerControl => {
   const [view, setView] = useState<WorkerView>({ runId, status: null, failure: null });
   const [busy, setBusy] = useState(false);
 
@@ -54,8 +55,9 @@ export const useTallyWorker = (runId: RunId): TallyWorkerControl => {
       const failure = await failureOf(() => requestRunner(path, workerControlResponseSchema, {}));
       setView(await readView(runId, failure));
       setBusy(false);
+      onOperated();
     },
-    [runId],
+    [runId, onOperated],
   );
 
   // 前の実行について読んだ状態を、今の実行の状態として見せない
