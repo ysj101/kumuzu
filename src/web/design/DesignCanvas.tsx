@@ -58,7 +58,7 @@ export const DesignCanvas = ({ design, application, onChange }: DesignCanvasProp
             onClick={() => onChange(addNode(design, newElementId(), kind))}
           >
             <ServiceGlyph kind={kind} />
-            {SERVICE_KIND_LABEL[kind]}を置く
+            {SERVICE_KIND_LABEL[kind]}
           </button>
         ))}
         {connectingFrom !== null && (
