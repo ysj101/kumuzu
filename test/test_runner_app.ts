@@ -1,22 +1,28 @@
 import assert from "node:assert/strict";
+import type { Hono } from "hono";
 import { test } from "node:test";
 import { emulatorStatusSchema } from "../src/domain/emulatorStatus.ts";
 import { runnerHealthSchema } from "../src/domain/runnerHealth.ts";
 import type { EmulatorHealth } from "../src/emulator/health.ts";
 import { applyResultSchema } from "../src/domain/applyResult.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
-import { FAN_OUT_DESIGN } from "./design_fixtures.ts";
+import { runHistorySchema, runRecordSchema } from "../src/domain/runRecord.ts";
+import { createRunHistory } from "../src/runner/runs/runHistory.ts";
+import { FAN_OUT_DESIGN, ORDERS_TOPIC, SHIPPING_QUEUE } from "./design_fixtures.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
 
 const appWithEmulator = (health: EmulatorHealth) =>
-  createRunnerApp({ checkEmulatorHealth: async () => health, gateway: createMemoryGateway() });
+  createRunnerApp({
+    checkEmulatorHealth: async () => health,
+    gateway: createMemoryGateway(),
+    history: createRunHistory(() => new Date("2026-12-04T00:00:00.000Z")),
+  });
+
+const postTo = (app: Hono, path: string, body: string) =>
+  app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body });
 
 const postJson = (path: string, body: string) =>
-  appWithEmulator({ reachable: true }).request(path, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body,
-  });
+  postTo(appWithEmulator({ reachable: true }), path, body);
 
 test("GET /api/health は疎通確認の応答を返す", async () => {
   const response = await appWithEmulator({ reachable: true }).request("/api/health");
@@ -72,4 +78,40 @@ test("POST /api/design/apply は構成として読めない入力を 400 で拒�
     const response = await postJson("/api/design/apply", body);
     assert.equal(response.status, 400, body);
   }
+});
+
+test("入力と受信の API は記録を返し、GET /api/runs は実行順に並べて返す", async () => {
+  const app = appWithEmulator({ reachable: true });
+  const input = { design: FAN_OUT_DESIGN, nodeId: ORDERS_TOPIC.id, payload: '{"orderId":"A"}' };
+  const receive = { design: FAN_OUT_DESIGN, nodeId: SHIPPING_QUEUE.id };
+
+  const inputResponse = await postTo(app, "/api/runs/input", JSON.stringify(input));
+  const receiveResponse = await postTo(app, "/api/runs/receive", JSON.stringify(receive));
+  const history = runHistorySchema.parse(await (await app.request("/api/runs")).json());
+
+  const inputRecord = runRecordSchema.parse(await inputResponse.json());
+  const receiveRecord = runRecordSchema.parse(await receiveResponse.json());
+  assert.equal(inputRecord.outcome.status, "accepted");
+  assert.equal(receiveRecord.outcome.status, "received");
+  assert.deepEqual(history, [inputRecord, receiveRecord]);
+  assert.equal(inputRecord.at, "2026-12-04T00:00:00.000Z");
+});
+
+test("実行の API は、対象にできない依頼を 400 で拒否し、記録を作らない", async () => {
+  const app = appWithEmulator({ reachable: true });
+  const rejected: [string, unknown][] = [
+    ["/api/runs/input", { design: FAN_OUT_DESIGN, nodeId: "gone0001", payload: "x" }],
+    ["/api/runs/input", { design: FAN_OUT_DESIGN, nodeId: ORDERS_TOPIC.id, payload: "" }],
+    ["/api/runs/input", { design: FAN_OUT_DESIGN, nodeId: ORDERS_TOPIC.id }],
+    ["/api/runs/input", { nodeId: ORDERS_TOPIC.id, payload: "x" }],
+    ["/api/runs/receive", { design: FAN_OUT_DESIGN, nodeId: "gone0001" }],
+    ["/api/runs/receive", { design: FAN_OUT_DESIGN, nodeId: ORDERS_TOPIC.id }],
+    ["/api/runs/receive", null],
+  ];
+
+  for (const [path, body] of rejected) {
+    const response = await postTo(app, path, JSON.stringify(body));
+    assert.equal(response.status, 400, `${path} ${JSON.stringify(body)}`);
+  }
+  assert.deepEqual(await (await app.request("/api/runs")).json(), []);
 });
