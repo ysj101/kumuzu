@@ -75,7 +75,7 @@ pnpm emulator:stop     # 停止。エミュレーター上のリソースは消�
 pnpm emulator:start && pnpm test:integration
 ```
 
-対象バージョンで確認した連携は [docs/emulator-verification.md](docs/emulator-verification.md) にあります。
+対象バージョンで確認した連携は [docs/emulator-verification.md](docs/emulator-verification.md) にあります。世界ボス戦のお題で使う DynamoDB と SQS の確認（`pnpm emulator:verify-world-boss`）は [docs/world-boss-emulator-verification.md](docs/world-boss-emulator-verification.md) にあります。
 
 ## 参考
 

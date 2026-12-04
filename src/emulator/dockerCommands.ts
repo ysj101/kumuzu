@@ -33,34 +33,47 @@ export type ContainerUser = { uid: number; gid: number };
 const userArgs = (hostUser: ContainerUser | undefined): string[] =>
   hostUser === undefined ? [] : ["--user", `${hostUser.uid}:${hostUser.gid}`];
 
+export type ContainerTarget = { container: string; port: number; emulatorOptions: string[] };
+
+const SHARED_TARGET: ContainerTarget = {
+  container: EMULATOR_CONTAINER,
+  port: EMULATOR_PORT,
+  emulatorOptions: [],
+};
+
 export const runContainerArgs = (
   stateDirectory: string,
   hostUser: ContainerUser | undefined,
+  target: ContainerTarget = SHARED_TARGET,
 ): string[] => [
   "run",
   "--detach",
   "--rm",
   "--name",
-  EMULATOR_CONTAINER,
+  target.container,
   ...userArgs(hostUser),
   "--env",
   "EMULATOR_TELEMETRY=off",
   `--memory=${MEMORY_LIMIT}`,
   `--memory-swap=${MEMORY_LIMIT}`,
   "--publish",
-  `${EMULATOR_HOST}:${EMULATOR_PORT}:${EMULATOR_PORT}`,
+  `${EMULATOR_HOST}:${target.port}:${target.port}`,
   "--volume",
   `${stateDirectory}:${STATE_DIRECTORY_IN_CONTAINER}`,
   EMULATOR_IMAGE,
   "--port",
-  String(EMULATOR_PORT),
+  String(target.port),
+  ...target.emulatorOptions,
 ];
 
-export const stopContainerArgs = (): string[] => ["stop", EMULATOR_CONTAINER];
+export const stopContainerArgs = (container: string = EMULATOR_CONTAINER): string[] => [
+  "stop",
+  container,
+];
 
-export const listRunningContainerArgs = (): string[] => [
+export const listRunningContainerArgs = (container: string = EMULATOR_CONTAINER): string[] => [
   "ps",
   "--quiet",
   "--filter",
-  `name=^${EMULATOR_CONTAINER}$`,
+  `name=^${container}$`,
 ];
