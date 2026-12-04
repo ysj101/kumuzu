@@ -3,6 +3,7 @@ import { submitAttackRequestSchema } from "../../domain/worldBoss/attackSubmissi
 import { startRunRequestSchema } from "../../domain/worldBoss/run.ts";
 import { parseRequestBody } from "../requestBody.ts";
 import { readObservations, receiveAttack } from "./attackReception.ts";
+import { createExperimentRoutes } from "./experimentRoutes.ts";
 import {
   endRun,
   readRunState,
@@ -27,6 +28,7 @@ const refusedRunResponse = (context: Context, refusal: UnknownRun | RunAlreadyEn
 // 取り付け先からの相対の経路。画面は src/domain/worldBoss/ の経路を使う
 export const createWorldBossRoutes = (dependencies: WorldBossDependencies): Hono => {
   const routes = new Hono();
+  routes.route("/", createExperimentRoutes(dependencies, refusedRunResponse));
   routes.post("/runs", async (context) => {
     const parsed = await parseRequestBody(context, startRunRequestSchema);
     return parsed.ok

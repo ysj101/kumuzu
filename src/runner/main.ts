@@ -8,6 +8,7 @@ import { createRunnerApp } from "./app.ts";
 import { createEmulatorGateway } from "./emulatorGateway.ts";
 import { createRunHistory } from "./runs/runHistory.ts";
 import { createEmulatorWorldBossStore } from "./worldBoss/emulatorWorldBossStore.ts";
+import { createExperimentRig } from "./worldBoss/experimentRig.ts";
 import { createObservationRecorder } from "./worldBoss/observationRecorder.ts";
 import { createWorldBossRunRegistry } from "./worldBoss/runRegistry.ts";
 
@@ -25,6 +26,7 @@ const app = createRunnerApp({
     store: createEmulatorWorldBossStore({ files, checkHealth }),
     registry: createWorldBossRunRegistry(),
     observations: createObservationRecorder(),
+    experimentRig: createExperimentRig(),
     issueRunId: randomUUID,
     now: () => new Date(),
   },

@@ -18,6 +18,7 @@ import type { EmulatorHealth } from "../../emulator/health.ts";
 import { EMULATOR_START_COMMAND } from "../../emulator/location.ts";
 import { describeError } from "../describeError.ts";
 import { EmulatorUnreachableError } from "../emulatorUnreachableError.ts";
+import type { ExperimentRig } from "./experimentRig.ts";
 import type { ObservationRecorder } from "./observationRecorder.ts";
 import type { WorldBossRunRegistry } from "./runRegistry.ts";
 import type { WorldBossStore } from "./worldBossStore.ts";
@@ -27,6 +28,7 @@ export type WorldBossDependencies = {
   store: WorldBossStore;
   registry: WorldBossRunRegistry;
   observations: ObservationRecorder;
+  experimentRig: ExperimentRig;
   issueRunId: () => RunId;
   now: () => Date;
 };
