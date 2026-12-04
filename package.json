@@ -23,6 +23,7 @@
     "test:integration": "node --test \"test/integration/test_*.ts\""
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1184.0",
     "@aws-sdk/client-sns": "^3.1183.0",
     "@aws-sdk/client-sqs": "^3.1183.0",
     "@hono/node-server": "^2.1.8",

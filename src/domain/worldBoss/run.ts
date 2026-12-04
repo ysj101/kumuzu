@@ -1,0 +1,63 @@
+import { z } from "zod";
+import { runIdSchema, type RunId } from "./attack.ts";
+import { confirmedSnapshotSchema } from "./bossState.ts";
+import { initialHpSchema } from "./challenge.ts";
+
+export const WORLD_BOSS_API_BASE = "/api/world-boss";
+export const WORLD_BOSS_RUNS_PATH = `${WORLD_BOSS_API_BASE}/runs`;
+
+const runPathOf = (runId: RunId): string => `${WORLD_BOSS_RUNS_PATH}/${encodeURIComponent(runId)}`;
+
+export const confirmedStatePathOf = (runId: RunId): string => `${runPathOf(runId)}/confirmed`;
+
+export const endRunPathOf = (runId: RunId): string => `${runPathOf(runId)}/end`;
+
+// 実行部が覚えている一つの実行。終了すると保存先の状態は消え、endedAt だけが残る
+export const worldBossRunSchema = z.object({
+  runId: runIdSchema,
+  initialHp: initialHpSchema,
+  startedAt: z.iso.datetime(),
+  endedAt: z.iso.datetime().nullable(),
+});
+export type WorldBossRun = z.infer<typeof worldBossRunSchema>;
+
+export const startRunRequestSchema = z.object({ initialHp: initialHpSchema });
+export type StartRunRequest = z.infer<typeof startRunRequestSchema>;
+
+const emulatorUnreachableSchema = z.object({
+  status: z.literal("emulatorUnreachable"),
+  reason: z.string(),
+  retryCommand: z.string(),
+});
+
+const failedSchema = z.object({ status: z.literal("failed"), reason: z.string() });
+
+export const runFailureSchema = z.discriminatedUnion("status", [
+  emulatorUnreachableSchema,
+  failedSchema,
+]);
+export type RunFailure = z.infer<typeof runFailureSchema>;
+
+// confirmed は保存先から読み出した確定状態。開始の応答でも、初期化のあとに読み直したものを返す
+const observedRunSchema = z.object({ run: worldBossRunSchema, confirmed: confirmedSnapshotSchema });
+
+export const startRunResponseSchema = z.discriminatedUnion("status", [
+  observedRunSchema.extend({ status: z.literal("started") }),
+  emulatorUnreachableSchema,
+  failedSchema,
+]);
+export type StartRunResponse = z.infer<typeof startRunResponseSchema>;
+
+export const confirmedStateResponseSchema = z.discriminatedUnion("status", [
+  observedRunSchema.extend({ status: z.literal("read") }),
+  emulatorUnreachableSchema,
+  failedSchema,
+]);
+export type ConfirmedStateResponse = z.infer<typeof confirmedStateResponseSchema>;
+
+export const endRunResponseSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("ended"), run: worldBossRunSchema }),
+  emulatorUnreachableSchema,
+  failedSchema,
+]);
+export type EndRunResponse = z.infer<typeof endRunResponseSchema>;

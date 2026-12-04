@@ -1,0 +1,29 @@
+import type { RunId } from "../src/domain/worldBoss/attack.ts";
+import type { WorldBossDependencies } from "../src/runner/worldBoss/runManager.ts";
+import { createWorldBossRunRegistry } from "../src/runner/worldBoss/runRegistry.ts";
+import { createMemoryWorldBossStore } from "./memory_world_boss_store.ts";
+
+export const FIXED_NOW = "2026-12-05T00:00:00.000Z";
+
+const FIRST_RUN_NUMBER = 1;
+
+export const sequentialRunIds = (): (() => RunId) => {
+  const counter = { next: FIRST_RUN_NUMBER };
+  return () => {
+    const runId = `run-${counter.next}`;
+    counter.next += 1;
+    return runId;
+  };
+};
+
+// エミュレーター無しで動く依存一式。上書きした項目だけ差し替える
+export const worldBossDependencies = (
+  overrides: Partial<WorldBossDependencies> = {},
+): WorldBossDependencies => ({
+  checkEmulatorHealth: async () => ({ reachable: true }),
+  store: createMemoryWorldBossStore(),
+  registry: createWorldBossRunRegistry(),
+  issueRunId: sequentialRunIds(),
+  now: () => new Date(FIXED_NOW),
+  ...overrides,
+});

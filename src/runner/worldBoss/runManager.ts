@@ -1,0 +1,131 @@
+import type { RunId } from "../../domain/worldBoss/attack.ts";
+import type { ConfirmedSnapshot } from "../../domain/worldBoss/bossState.ts";
+import type {
+  ConfirmedStateResponse,
+  EndRunResponse,
+  RunFailure,
+  StartRunRequest,
+  StartRunResponse,
+  WorldBossRun,
+} from "../../domain/worldBoss/run.ts";
+import type { EmulatorHealth } from "../../emulator/health.ts";
+import { EMULATOR_START_COMMAND } from "../../emulator/location.ts";
+import { describeError } from "../describeError.ts";
+import { EmulatorUnreachableError } from "../emulatorUnreachableError.ts";
+import type { WorldBossRunRegistry } from "./runRegistry.ts";
+import type { WorldBossStore } from "./worldBossStore.ts";
+
+export type WorldBossDependencies = {
+  checkEmulatorHealth: () => Promise<EmulatorHealth>;
+  store: WorldBossStore;
+  registry: WorldBossRunRegistry;
+  issueRunId: () => RunId;
+  now: () => Date;
+};
+
+export type UnknownRun = { status: "unknownRun"; runId: RunId };
+export type RunAlreadyEnded = { status: "runEnded"; run: WorldBossRun };
+
+const unreachable = (reason: string): RunFailure => ({
+  status: "emulatorUnreachable",
+  reason,
+  retryCommand: EMULATOR_START_COMMAND,
+});
+
+const failureOf = (operation: string, error: unknown): RunFailure =>
+  error instanceof EmulatorUnreachableError
+    ? unreachable(error.reason)
+    : { status: "failed", reason: `${operation}に失敗しました: ${describeError(error)}` };
+
+const initializeAndRead = async (
+  store: WorldBossStore,
+  runId: RunId,
+  initialHp: number,
+): Promise<ConfirmedSnapshot> => {
+  await store.ensureTable();
+  await store.initializeBoss(runId, initialHp);
+  const confirmed = await store.readConfirmed(runId);
+  if (confirmed === undefined) {
+    throw new Error("初期化したボス状態を保存先から読み出せません");
+  }
+  return confirmed;
+};
+
+const startIssuedRun = async (
+  { store, registry, now }: WorldBossDependencies,
+  runId: RunId,
+  initialHp: number,
+): Promise<StartRunResponse> => {
+  if (registry.find(runId) !== undefined) {
+    throw new Error("発行した実行ID は既に使われています");
+  }
+  const confirmed = await initializeAndRead(store, runId, initialHp);
+  const run: WorldBossRun = { runId, initialHp, startedAt: now().toISOString(), endedAt: null };
+  registry.add(run);
+  return { status: "started", run, confirmed };
+};
+
+export const startRun = async (
+  dependencies: WorldBossDependencies,
+  { initialHp }: StartRunRequest,
+): Promise<StartRunResponse> => {
+  const health = await dependencies.checkEmulatorHealth();
+  if (!health.reachable) {
+    return unreachable(health.reason);
+  }
+  const runId = dependencies.issueRunId();
+  try {
+    return await startIssuedRun(dependencies, runId, initialHp);
+  } catch (error) {
+    return failureOf(`実行 ${runId} の開始`, error);
+  }
+};
+
+const readStoredState = async (
+  store: WorldBossStore,
+  run: WorldBossRun,
+): Promise<ConfirmedStateResponse> => {
+  const confirmed = await store.readConfirmed(run.runId);
+  if (confirmed === undefined) {
+    throw new Error("保存先にボス状態がありません");
+  }
+  return { status: "read", run, confirmed };
+};
+
+export const readRunState = async (
+  { store, registry }: WorldBossDependencies,
+  runId: RunId,
+): Promise<ConfirmedStateResponse | UnknownRun | RunAlreadyEnded> => {
+  const run = registry.find(runId);
+  if (run === undefined) {
+    return { status: "unknownRun", runId };
+  }
+  if (run.endedAt !== null) {
+    return { status: "runEnded", run };
+  }
+  try {
+    return await readStoredState(store, run);
+  } catch (error) {
+    return failureOf(`実行 ${runId} の確定状態の読出し`, error);
+  }
+};
+
+// 終了済みの実行に対しては、保存先に触れずに同じ結果を返す
+export const endRun = async (
+  { store, registry, now }: WorldBossDependencies,
+  runId: RunId,
+): Promise<EndRunResponse | UnknownRun> => {
+  const run = registry.find(runId);
+  if (run === undefined) {
+    return { status: "unknownRun", runId };
+  }
+  if (run.endedAt !== null) {
+    return { status: "ended", run };
+  }
+  try {
+    await store.deleteRun(runId);
+    return { status: "ended", run: registry.markEnded(runId, now().toISOString()) };
+  } catch (error) {
+    return failureOf(`実行 ${runId} の終了`, error);
+  }
+};
