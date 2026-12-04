@@ -1,0 +1,49 @@
+import { COMPONENT_KIND_LABEL } from "../../domain/worldBoss/component.ts";
+import { resolveConfiguration } from "../../domain/worldBoss/configurationResolution.ts";
+import {
+  isSameWorldBossConfiguration,
+  type WorldBossConfigurationSnapshot,
+} from "../../domain/worldBoss/configurationSnapshot.ts";
+import type { WorldBossRun } from "../../domain/worldBoss/run.ts";
+import { storageBindingOf } from "../../domain/worldBoss/storageBinding.ts";
+
+const StorageBindingNote = ({ run }: { run: WorldBossRun }) => {
+  const resolution = resolveConfiguration(run.configuration);
+  if (resolution.status === "unresolved") {
+    return null;
+  }
+  const binding = storageBindingOf(resolution.execution, run.runId);
+  const table = run.configuration.nodes.find((node) => node.id === binding.tableNodeId);
+  return (
+    <p className="fact" data-binding-node-id={binding.tableNodeId}>
+      図の「{table?.label}」（{COMPONENT_KIND_LABEL.dynamoDbTable}）の保存先：テーブル{" "}
+      <code>{binding.tableName}</code> のうち、実行ID <code>{binding.runId}</code> の項目
+    </p>
+  );
+};
+
+type RunSummaryProps = { run: WorldBossRun; current: WorldBossConfigurationSnapshot };
+
+export const RunSummary = ({ run, current }: RunSummaryProps) => {
+  const edited = !isSameWorldBossConfiguration(run.configuration, current);
+  return (
+    <section className="run-section" aria-labelledby="active-run-heading">
+      <h2 id="active-run-heading">実行中の実行</h2>
+      <p className="fact">
+        実行ID <code>{run.runId}</code>／初期HP {run.initialHp}
+      </p>
+      <details className="run-details" open={edited}>
+        <summary data-edited={edited}>
+          この実行の構成と保存先{edited && "（いまの図は、この実行の構成から変わっています）"}
+        </summary>
+        <p className="fixed-configuration" data-edited={edited}>
+          この実行の構成は、開始したときの図の版に固定されています。図の編集は次の実行に適用されます。
+          {edited
+            ? "いまの図は、この実行の構成から変わっています。"
+            : "いまの図は、この実行の構成と同じです。"}
+        </p>
+        <StorageBindingNote run={run} />
+      </details>
+    </section>
+  );
+};

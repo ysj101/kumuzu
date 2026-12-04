@@ -90,9 +90,7 @@ const withAsyncRun = async <Result>(
 const roundsOf = (count: number): number[] =>
   Array.from({ length: count }, (unused, round) => round);
 
-const E3_EXPECTED_FACTS = observedFactsOf(
-  E3_REFERENCE_ASYNC_LOG.filter((event) => event.point !== "terminalReflected"),
-);
+const E3_EXPECTED_FACTS = observedFactsOf(E3_REFERENCE_ASYNC_LOG);
 
 test("AWS Emulator: E3 の手順を繰り返し流すと、毎回、停止中は受付済み・HP3 で、再開後に同じ攻撃ID で HP2 になる", async () => {
   const dependencies = emulatorDependencies();

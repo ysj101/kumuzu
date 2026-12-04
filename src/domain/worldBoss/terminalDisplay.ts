@@ -8,6 +8,7 @@ export const attackDisplayStatusSchema = z.enum([
   "accepted",
   "hitConfirmed",
   "rejectedAfterDefeat",
+  "failed",
 ]);
 export type AttackDisplayStatus = z.infer<typeof attackDisplayStatusSchema>;
 
@@ -16,6 +17,7 @@ export const ATTACK_DISPLAY_STATUS_LABEL: Record<AttackDisplayStatus, string> = 
   accepted: "受付済み",
   hitConfirmed: "命中確定",
   rejectedAfterDefeat: "討伐後のため不成立",
+  failed: "失敗",
 };
 
 export const attackDisplaySchema = z.object({

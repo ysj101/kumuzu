@@ -130,3 +130,461 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* 一局の操作と観察。左にお題と宣言、右の上に構成、右の下に一局を置く。
+   端末 2 台と観察パネルを横に並べて一画面で読めるよう、一局には右の幅をすべて使う */
+
+.workbench-columns.world-boss-columns {
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+}
+
+.world-boss-columns > .requirement {
+  grid-row: 1 / span 2;
+}
+
+.world-boss-columns > .design-area {
+  min-height: 0;
+}
+
+.world-boss-columns .canvas-scroll {
+  max-height: 44vh;
+}
+
+.world-boss-columns > .run-area {
+  position: static;
+  max-height: none;
+  min-height: 0;
+  overflow-y: visible;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 960px) {
+  .workbench-columns.world-boss-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .world-boss-columns > .requirement {
+    grid-row: auto;
+  }
+}
+
+.match-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: start;
+  border-bottom: 1px solid var(--line);
+}
+
+.match-board[data-guided="true"] {
+  grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.2fr) minmax(0, 1.4fr);
+}
+
+.match-board > * + * {
+  border-left: 1px solid var(--line);
+}
+
+.match-board .run-section:last-child {
+  border-bottom: 0;
+}
+
+.match-board > .guide {
+  align-self: stretch;
+  align-content: start;
+  border-bottom: 0;
+}
+
+@media (max-width: 1280px) {
+  .match-board[data-guided="true"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+
+  .match-board > .guide {
+    grid-column: 1 / -1;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .match-board > .guide + * {
+    border-left: 0;
+  }
+}
+
+@media (max-width: 960px) {
+  .match-board,
+  .match-board[data-guided="true"] {
+    grid-template-columns: 1fr;
+  }
+
+  .match-board > * + * {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+.match-board ol,
+.history {
+  margin: 0;
+  padding: 0;
+}
+
+.declaration {
+  margin-top: var(--space-2);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.start-choices {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.experiment-list {
+  display: contents;
+}
+
+.experiment-list li {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+.experiment-list .hint,
+.match-board .hint {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.manual-start {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+.run-details {
+  width: 100%;
+  font-size: 12px;
+}
+
+.run-details summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.run-details summary[data-edited="true"] {
+  color: var(--unconfirmed);
+  font-weight: 600;
+}
+
+.run-details[open] {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.guide {
+  background: var(--paper);
+}
+
+.guide-question {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.guide-steps {
+  width: 100%;
+  display: grid;
+  gap: var(--space-1);
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.guide-steps li {
+  padding: var(--space-1) var(--space-2);
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.guide-steps li[data-state="done"] {
+  color: var(--muted);
+}
+
+.guide-steps li[data-state="next"] {
+  border-color: var(--focus);
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.guide-mark {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.guide-steps li[data-state="done"] .guide-mark {
+  color: var(--observed);
+}
+
+.guide-steps li[data-state="next"] .guide-mark {
+  color: var(--focus);
+}
+
+.terminals {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.terminal {
+  padding: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.terminal h3 {
+  font-size: 14px;
+}
+
+.terminal-facts {
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.terminal-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.terminal-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.terminal-facts dd {
+  margin: 0;
+  font-family: var(--font-data);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.defeated-tag {
+  margin-left: var(--space-2);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.terminal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.terminal-actions button {
+  padding: var(--space-1) var(--space-3);
+}
+
+.terminal-attacks {
+  display: grid;
+  gap: var(--space-1);
+  list-style: none;
+  font-size: 13px;
+}
+
+.terminal-attacks li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* 破線＝まだ確かめていない、実線＝確かめた、という約束を攻撃の状態にも使う */
+.attack-status {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.attack-status[data-status="sending"] {
+  border-style: dashed;
+  border-color: var(--unconfirmed);
+  color: var(--unconfirmed);
+}
+
+.attack-status[data-status="accepted"] {
+  border-color: var(--unconfirmed);
+  color: var(--unconfirmed);
+}
+
+.attack-status[data-status="hitConfirmed"] {
+  border-color: var(--observed);
+  background: var(--observed);
+  color: var(--surface);
+}
+
+.attack-status[data-status="rejectedAfterDefeat"] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.attack-status[data-status="failed"] {
+  border-color: var(--failed);
+  color: var(--failed);
+}
+
+.rig-tag {
+  padding: 0 var(--space-2);
+  border-left: 3px solid var(--integration);
+  color: var(--integration);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.rig-list {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.rig-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.observation-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.observation-actions button {
+  flex: none;
+}
+
+.comparison {
+  table-layout: fixed;
+}
+
+.comparison th:first-child {
+  width: 104px;
+}
+
+.read-time {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.comparison,
+.orders {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.comparison th,
+.comparison td,
+.orders th,
+.orders td {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.comparison thead th,
+.comparison tbody th,
+.orders th {
+  background: var(--paper);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.orders th {
+  white-space: nowrap;
+}
+
+.comparison td[data-differs="true"] {
+  background: var(--paper);
+}
+
+.differs-tag {
+  margin-left: var(--space-2);
+  color: var(--unconfirmed);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.match-board .order-entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  padding-left: var(--space-4);
+}
+
+.order-headline {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.history {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.history li {
+  padding: 2px var(--space-2);
+  display: grid;
+  grid-template-columns: 24px 104px 96px 1fr;
+  gap: var(--space-2);
+  border-left: 3px solid var(--line);
+  background: var(--paper);
+}
+
+.history li[data-source="experimentRig"] {
+  border-left-color: var(--integration);
+}
+
+.history li[data-source="database"] {
+  border-left-color: var(--observed);
+}
+
+.history li[data-status="failed"] {
+  border-left-color: var(--failed);
+  color: var(--failed);
+}
+
+.history-sequence {
+  font-family: var(--font-data);
+  color: var(--muted);
+  text-align: right;
+}
+
+.history-provenance {
+  font-weight: 700;
+}

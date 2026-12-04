@@ -19,7 +19,6 @@ import {
   type WorkerControlResponse,
   type WorkerStatusResponse,
 } from "../src/domain/worldBoss/experimentControl.ts";
-import type { ObservationLog } from "../src/domain/worldBoss/observationEvent.ts";
 import { REFERENCE_CONFIGURATIONS } from "../src/domain/worldBoss/referenceConfigurations.ts";
 import { WORLD_BOSS_RUNS_PATH, startRunResponseSchema } from "../src/domain/worldBoss/run.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
@@ -45,6 +44,7 @@ import {
 import {
   AOI_ATTACK_ID,
   E1_NORMAL,
+  E3_AOI_DISPLAY_WHILE_STOPPED,
   E3_CONFIRMED_WHILE_STOPPED,
   E3_REFERENCE_ASYNC_LOG,
   E3_REFERENCE_ASYNC_STEP_STATUSES,
@@ -102,10 +102,7 @@ const runE3Procedure = async (app: Hono, runId: RunId) =>
     ),
   );
 
-const withoutTerminalEvents = (log: ObservationLog): ObservationLog =>
-  log.filter((event) => event.point !== "terminalReflected");
-
-const E3_ASYNC_FACTS = observedFactsOf(withoutTerminalEvents(E3_REFERENCE_ASYNC_LOG));
+const E3_ASYNC_FACTS = observedFactsOf(E3_REFERENCE_ASYNC_LOG);
 const E3_SYNC_FACTS = observedFactsOf(E3_REFERENCE_SYNC_LOG);
 
 test("API: E3 — 停止中の攻撃は受付済みで DB は HP3 のまま、再開すると同じ攻撃ID で HP2 になる", async () => {
@@ -137,8 +134,13 @@ test("API: E3 — 停止中の攻撃は受付済みで DB は HP3 のまま、�
       ["pressed", "terminal"],
       ["accepted", "reception"],
       ["enqueued", "sqs"],
+      ["terminalReflected", "terminal"],
     ],
   );
+  assert.deepEqual(logWhileStopped.at(-1)?.outcome, {
+    status: "observed",
+    response: E3_AOI_DISPLAY_WHILE_STOPPED,
+  });
   assert.deepEqual(resumed, { status: "workerResumed" });
   assert.deepEqual([confirmation?.source, confirmation?.outcome.status], ["database", "observed"]);
   const confirmed = await readSnapshot(app, runId);
@@ -222,7 +224,7 @@ test("API: 同期構成の実行では、停止・再開・状態の読出しの
   assert.equal(pressed.status, "confirmed");
   assert.deepEqual(
     (await readObservationLog(app, runId)).map((event) => event.point),
-    ["pressed", "accepted", "confirmed"],
+    ["pressed", "accepted", "confirmed", "terminalReflected"],
   );
   assert.equal((await readSnapshot(app, runId)).boss.confirmedHp, 2);
 });
@@ -311,7 +313,7 @@ test("非同期の E1 は、押下の応答が受付済みで、確定は集計�
   assert.equal(response.status, "completed", JSON.stringify(response));
   assert.deepEqual(
     response.reports.map((report) => report.result.status),
-    ["accepted", "observationRecorded", "notApplicable", "confirmedStateRead"],
+    ["accepted", "observationRecorded", "terminalsRefreshed", "confirmedStateRead"],
   );
   const log = dependencies.observations.read(runId);
   assertMatchesExpectation(
@@ -320,14 +322,35 @@ test("非同期の E1 は、押下の応答が受付済みで、確定は集計�
     log,
     "referenceAsync",
   );
+  // 受付済みを端末が見せるのと、集計ワーカーの確定のどちらが先かは決まらないので、端末反映は別に確かめる
   assert.deepEqual(
-    log.map((event) => [event.point, event.source]),
+    log
+      .filter((event) => event.point !== "terminalReflected")
+      .map((event) => [event.point, event.source]),
     [
       ["pressed", "terminal"],
       ["accepted", "reception"],
       ["enqueued", "sqs"],
       ["confirmed", "database"],
       ["confirmedStateRead", "database"],
+    ],
+  );
+  assert.deepEqual(
+    log.flatMap((event) =>
+      event.point === "terminalReflected" && event.outcome.status === "observed"
+        ? [
+            [
+              event.outcome.response.playerId,
+              event.outcome.response.displayedHp,
+              event.outcome.response.attacks.map((attack) => attack.status),
+            ],
+          ]
+        : [],
+    ),
+    [
+      ["aoi", 3, ["accepted"]],
+      ["aoi", 2, ["hitConfirmed"]],
+      ["ren", 2, []],
     ],
   );
 });

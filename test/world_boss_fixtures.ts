@@ -10,6 +10,12 @@ import type {
   ObservationLog,
   UnnumberedObservation,
 } from "../src/domain/worldBoss/observationEvent.ts";
+import {
+  AOI_FIRST_ATTACK_ID,
+  E1_NORMAL_EXPERIMENT,
+  E2_LAST_HIT_EXPERIMENT,
+  REN_FIRST_ATTACK_ID,
+} from "../src/domain/worldBoss/experimentMenu.ts";
 import type { PlayerId } from "../src/domain/worldBoss/player.ts";
 import type { TerminalDisplay } from "../src/domain/worldBoss/terminalDisplay.ts";
 
@@ -110,8 +116,8 @@ export const confirmedStateRead = (snapshot: ConfirmedSnapshot): UnnumberedEvent
   outcome: { status: "observed", response: snapshot },
 });
 
-export const AOI_ATTACK_ID = "attack-aoi-1";
-export const REN_ATTACK_ID = "attack-ren-1";
+export const AOI_ATTACK_ID = AOI_FIRST_ATTACK_ID;
+export const REN_ATTACK_ID = REN_FIRST_ATTACK_ID;
 
 const E1_AOI_HIT: AttackResult = {
   attackId: AOI_ATTACK_ID,
@@ -153,17 +159,9 @@ const E1_OUTCOME: ExpectedOutcome = {
 };
 
 export const E1_NORMAL: ExperimentScenario = {
-  id: "E1",
-  title: "正常系",
-  procedure: {
-    initialHp: 3,
-    steps: [
-      { action: "press", attackId: AOI_ATTACK_ID, playerId: "aoi", damage: ATTACK_DAMAGE },
-      { action: "awaitObservation", attackId: AOI_ATTACK_ID, point: "confirmed" },
-      { action: "refreshTerminals" },
-      { action: "observe" },
-    ],
-  },
+  id: E1_NORMAL_EXPERIMENT.id,
+  title: E1_NORMAL_EXPERIMENT.title,
+  procedure: E1_NORMAL_EXPERIMENT.procedure,
   expectations: [
     { kind: "fixedOutcome", configuration: "referenceSync", outcome: E1_OUTCOME },
     { kind: "fixedOutcome", configuration: "referenceAsync", outcome: E1_OUTCOME },
@@ -216,6 +214,14 @@ const E2_AOI_DISPLAY: TerminalDisplay = {
   attacks: [{ attackId: AOI_ATTACK_ID, status: "rejectedAfterDefeat" }],
 };
 
+// 保留されているあいだ、アオイの端末は何も受け取っていない
+const E2_AOI_HELD_DISPLAY: TerminalDisplay = {
+  playerId: "aoi",
+  displayedHp: 1,
+  lastReceivedVersion: 0,
+  attacks: [{ attackId: AOI_ATTACK_ID, status: "sending" }],
+};
+
 const E2_REN_DISPLAY: TerminalDisplay = {
   playerId: "ren",
   displayedHp: 0,
@@ -224,20 +230,9 @@ const E2_REN_DISPLAY: TerminalDisplay = {
 };
 
 export const E2_LAST_HIT: ExperimentScenario = {
-  id: "E2",
-  title: "最後の一撃",
-  procedure: {
-    initialHp: 1,
-    steps: [
-      { action: "hold", attackId: AOI_ATTACK_ID, holdPoint: "beforeAcceptance" },
-      { action: "press", attackId: AOI_ATTACK_ID, playerId: "aoi", damage: ATTACK_DAMAGE },
-      { action: "press", attackId: REN_ATTACK_ID, playerId: "ren", damage: ATTACK_DAMAGE },
-      { action: "awaitObservation", attackId: REN_ATTACK_ID, point: "confirmed" },
-      { action: "release", attackId: AOI_ATTACK_ID },
-      { action: "awaitObservation", attackId: AOI_ATTACK_ID, point: "confirmed" },
-      { action: "observe" },
-    ],
-  },
+  id: E2_LAST_HIT_EXPERIMENT.id,
+  title: E2_LAST_HIT_EXPERIMENT.title,
+  procedure: E2_LAST_HIT_EXPERIMENT.procedure,
   expectations: [
     {
       kind: "fixedOutcome",
@@ -258,6 +253,7 @@ export const E2_LAST_HIT: ExperimentScenario = {
 export const E2_REFERENCE_SYNC_LOG: ObservationLog = observationLogOf("run-e2", [
   pressed(AOI_ATTACK_ID, "aoi"),
   held(AOI_ATTACK_ID, "aoi"),
+  terminalReflected(E2_AOI_HELD_DISPLAY, AOI_ATTACK_ID),
   pressed(REN_ATTACK_ID, "ren"),
   accepted(REN_ATTACK_ID, "ren"),
   confirmed(E2_REN_DECISIVE_HIT),
@@ -428,6 +424,7 @@ export const E3_REFERENCE_SYNC_LOG: ObservationLog = observationLogOf("run-e3-sy
   pressed(AOI_ATTACK_ID, "aoi"),
   accepted(AOI_ATTACK_ID, "aoi"),
   confirmed(E1_AOI_HIT),
+  terminalReflected(E1_AOI_DISPLAY, AOI_ATTACK_ID),
   confirmedStateRead(E1_CONFIRMED),
   confirmedStateRead(E1_CONFIRMED),
 ]);

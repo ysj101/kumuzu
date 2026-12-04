@@ -1,24 +1,40 @@
 import { useCallback, useState } from "react";
 import { runnerHealthSchema } from "../../domain/runnerHealth.ts";
-import {
-  attacksPathOf,
-  submitAttackResponseSchema,
-  type SubmitAttackRequest,
-  type SubmitAttackResponse,
-} from "../../domain/worldBoss/attackSubmission.ts";
-import type { ConfirmedSnapshot } from "../../domain/worldBoss/bossState.ts";
+import type { AttackId } from "../../domain/worldBoss/attack.ts";
+import { nextAttackIdOf } from "../../domain/worldBoss/attackNaming.ts";
+import type { SubmitAttackRequest } from "../../domain/worldBoss/attackSubmission.ts";
 import { ATTACK_DAMAGE } from "../../domain/worldBoss/challenge.ts";
 import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
+import {
+  experimentPathOf,
+  experimentRecordResponseSchema,
+  holdAttackResponseSchema,
+  holdsPathOf,
+  pressAttackResponseSchema,
+  pressesPathOf,
+  releaseAttacksResponseSchema,
+  releasesPathOf,
+  type ExperimentRecordResponse,
+  type HoldAttackRequest,
+  type ReleaseAttacksRequest,
+} from "../../domain/worldBoss/experimentControl.ts";
+import { setupStepsOf } from "../../domain/worldBoss/experimentGuide.ts";
+import type { MenuExperiment } from "../../domain/worldBoss/experimentMenu.ts";
 import type { PlayerId } from "../../domain/worldBoss/player.ts";
 import {
   WORLD_BOSS_RUNS_PATH,
-  confirmedStatePathOf,
-  confirmedStateResponseSchema,
   startRunResponseSchema,
   type RunFailure,
   type StartRunRequest,
   type WorldBossRun,
 } from "../../domain/worldBoss/run.ts";
+import {
+  confirmedStateReadsPathOf,
+  readConfirmedStateResponseSchema,
+  refreshTerminalsResponseSchema,
+  terminalRefreshesPathOf,
+  type RefreshTerminalsRequest,
+} from "../../domain/worldBoss/terminalControl.ts";
 import { requestRunner } from "../runnerClient.ts";
 import {
   troubleOfFailure,
@@ -27,25 +43,37 @@ import {
   type RunTrouble,
 } from "./runTrouble.ts";
 
-// 受付の応答。確定の result は保存先で確定した結果で、画面で組み立てたものではない
-export type AttackResponse = Exclude<SubmitAttackResponse, RunFailure>;
+// 実行部が覚えている、実行した手順と観測記録。端末の表示も確定状態の読出しも、ここから読む
+export type MatchRecord = Pick<ExperimentRecordResponse, "executedSteps" | "observations">;
 
-// confirmed は保存先を読み出した時点の確定状態。最後の読出しに失敗していれば null（未観察）
+// record は最後に読み出せた記録。最後の読出しに失敗していれば null（未観察）で、前に読んだ記録は残さない。
+// experiment は、実験メニューから始めた実行で案内する実験
 export type ActiveRun = {
   run: WorldBossRun;
-  confirmed: ConfirmedSnapshot | null;
-  lastAttackResponse: AttackResponse | null;
+  record: MatchRecord | null;
+  experiment: MenuExperiment | null;
 };
 
 export type WorldBossRunState = {
   busy: boolean;
   active: ActiveRun | null;
   trouble: RunTrouble | null;
-  start: (initialHp: number, configuration: WorldBossConfiguration) => Promise<void>;
-  attack: (playerId: PlayerId) => Promise<void>;
+  start: (
+    initialHp: number,
+    configuration: WorldBossConfiguration,
+    experiment: MenuExperiment | null,
+  ) => Promise<void>;
+  press: (playerId: PlayerId) => Promise<void>;
+  armHold: (playerId: PlayerId) => Promise<void>;
+  release: (attackIds: AttackId[]) => Promise<void>;
+  refreshTerminal: (playerId: PlayerId) => Promise<void>;
+  readConfirmedState: () => Promise<void>;
+  reloadRecord: () => Promise<void>;
 };
 
 type Outcome<Value> = { ok: true; value: Value } | { ok: false; trouble: RunTrouble };
+
+const DONE: Outcome<null> = { ok: true, value: null };
 
 const runnerResponds = async (): Promise<boolean> => {
   try {
@@ -67,80 +95,159 @@ const requested = async <Value>(
   }
 };
 
-const requestStart = (body: StartRunRequest): Promise<Outcome<ActiveRun>> =>
+const isRunFailure = (response: { status: string }): response is RunFailure =>
+  response.status === "emulatorUnreachable" || response.status === "failed";
+
+const doneUnlessFailed = (response: { status: string }): Outcome<null> =>
+  isRunFailure(response) ? { ok: false, trouble: troubleOfFailure(response) } : DONE;
+
+const requestStart = (body: StartRunRequest): Promise<Outcome<WorldBossRun>> =>
   requested("実行の開始", async () => {
     const response = await requestRunner(WORLD_BOSS_RUNS_PATH, startRunResponseSchema, body);
     if (response.status === "started") {
-      const { run, confirmed } = response;
-      return { ok: true, value: { run, confirmed, lastAttackResponse: null } };
+      return { ok: true, value: response.run };
     }
     return response.status === "configurationUnresolved"
       ? { ok: false, trouble: troubleOfUnresolved(response.problems) }
       : { ok: false, trouble: troubleOfFailure(response) };
   });
 
-const requestAttack = (run: WorldBossRun, playerId: PlayerId): Promise<Outcome<AttackResponse>> =>
-  requested("攻撃の送信", async () => {
-    const body: SubmitAttackRequest = {
-      attackId: crypto.randomUUID(),
-      playerId,
-      damage: ATTACK_DAMAGE,
-    };
-    const response = await requestRunner(
-      attacksPathOf(run.runId),
-      submitAttackResponseSchema,
-      body,
+const requestRecord = (run: WorldBossRun): Promise<Outcome<MatchRecord>> =>
+  requested("観測記録の読出し", async () => {
+    const { executedSteps, observations } = await requestRunner(
+      experimentPathOf(run.runId),
+      experimentRecordResponseSchema,
     );
-    return response.status === "confirmed" || response.status === "accepted"
-      ? { ok: true, value: response }
-      : { ok: false, trouble: troubleOfFailure(response) };
+    return { ok: true, value: { executedSteps, observations } };
   });
 
-const requestConfirmed = (run: WorldBossRun): Promise<Outcome<ConfirmedSnapshot>> =>
-  requested("確定状態の読出し", async () => {
-    const response = await requestRunner(
-      confirmedStatePathOf(run.runId),
-      confirmedStateResponseSchema,
-    );
-    return response.status === "read"
-      ? { ok: true, value: response.confirmed }
-      : { ok: false, trouble: troubleOfFailure(response) };
+const requestHold = (run: WorldBossRun, attackId: AttackId): Promise<Outcome<null>> =>
+  requested("保留の仕掛け", async () => {
+    const body: HoldAttackRequest = { attackId, holdPoint: "beforeAcceptance" };
+    await requestRunner(holdsPathOf(run.runId), holdAttackResponseSchema, body);
+    return DONE;
   });
+
+const requestHolds = async (run: WorldBossRun, attackIds: AttackId[]): Promise<Outcome<null>> => {
+  const [attackId, ...laterAttackIds] = attackIds;
+  if (attackId === undefined) {
+    return DONE;
+  }
+  const armed = await requestHold(run, attackId);
+  return armed.ok ? requestHolds(run, laterAttackIds) : armed;
+};
+
+const requestPress = (run: WorldBossRun, body: SubmitAttackRequest): Promise<Outcome<null>> =>
+  requested("攻撃の送信", async () =>
+    doneUnlessFailed(
+      await requestRunner(pressesPathOf(run.runId), pressAttackResponseSchema, body),
+    ),
+  );
+
+const requestRelease = (run: WorldBossRun, attackIds: AttackId[]): Promise<Outcome<null>> =>
+  requested("保留の解放", async () => {
+    const body: ReleaseAttacksRequest = { attackIds };
+    const response = await requestRunner(
+      releasesPathOf(run.runId),
+      releaseAttacksResponseSchema,
+      body,
+    );
+    const deliveries = response.status === "released" ? response.deliveries : [];
+    const failure = deliveries.map((delivery) => delivery.response).find(isRunFailure);
+    return failure === undefined ? DONE : { ok: false, trouble: troubleOfFailure(failure) };
+  });
+
+const requestRefresh = (run: WorldBossRun, playerId: PlayerId): Promise<Outcome<null>> =>
+  requested("端末の表示の更新", async () => {
+    const body: RefreshTerminalsRequest = { playerIds: [playerId] };
+    return doneUnlessFailed(
+      await requestRunner(terminalRefreshesPathOf(run.runId), refreshTerminalsResponseSchema, body),
+    );
+  });
+
+const requestConfirmedRead = (run: WorldBossRun): Promise<Outcome<null>> =>
+  requested("確定状態の読出し", async () =>
+    doneUnlessFailed(
+      await requestRunner(
+        confirmedStateReadsPathOf(run.runId),
+        readConfirmedStateResponseSchema,
+        {},
+      ),
+    ),
+  );
+
+type Operation = (active: ActiveRun, record: MatchRecord) => Promise<Outcome<null>>;
 
 export const useWorldBossRun = (): WorldBossRunState => {
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<ActiveRun | null>(null);
   const [trouble, setTrouble] = useState<RunTrouble | null>(null);
 
-  const start = useCallback(async (initialHp: number, configuration: WorldBossConfiguration) => {
-    setBusy(true);
-    const started = await requestStart({ initialHp, configuration });
-    setTrouble(started.ok ? null : started.trouble);
-    if (started.ok) {
-      setActive(started.value);
-    }
+  // 操作のたびに記録を読み直す。読めなければ、前に読んだ記録を今の状態として残さない
+  const settle = useCallback(async (settled: ActiveRun, operated: Outcome<null>) => {
+    const read = await requestRecord(settled.run);
+    setTrouble(operated.ok ? (read.ok ? null : read.trouble) : operated.trouble);
+    setActive({ ...settled, record: read.ok ? read.value : null });
     setBusy(false);
   }, []);
 
-  const attack = useCallback(
-    async (playerId: PlayerId) => {
-      if (active === null) {
+  const start = useCallback<WorldBossRunState["start"]>(
+    async (initialHp, configuration, experiment) => {
+      setBusy(true);
+      const started = await requestStart({ initialHp, configuration });
+      if (!started.ok) {
+        setTrouble(started.trouble);
+        setBusy(false);
+        return;
+      }
+      const setupSteps = experiment === null ? [] : setupStepsOf(experiment.procedure.steps);
+      const armed = await requestHolds(
+        started.value,
+        setupSteps.map((step) => step.attackId),
+      );
+      await settle({ run: started.value, record: null, experiment }, armed);
+    },
+    [settle],
+  );
+
+  const operate = useCallback(
+    async (operation: Operation) => {
+      if (active === null || active.record === null) {
         return;
       }
       setBusy(true);
-      const attacked = await requestAttack(active.run, playerId);
-      // 攻撃が失敗しても確定状態は読み直す。読めなければ、前に読んだ状態を今の状態として残さない
-      const read = await requestConfirmed(active.run);
-      setTrouble(attacked.ok ? (read.ok ? null : read.trouble) : attacked.trouble);
-      setActive({
-        run: active.run,
-        confirmed: read.ok ? read.value : null,
-        lastAttackResponse: attacked.ok ? attacked.value : null,
-      });
-      setBusy(false);
+      await settle(active, await operation(active, active.record));
     },
-    [active],
+    [active, settle],
   );
 
-  return { busy, active, trouble, start, attack };
+  const reloadRecord = useCallback(async () => {
+    if (active !== null) {
+      setBusy(true);
+      await settle(active, DONE);
+    }
+  }, [active, settle]);
+
+  return {
+    busy,
+    active,
+    trouble,
+    start,
+    press: (playerId) =>
+      operate(({ run }, { executedSteps }) =>
+        requestPress(run, {
+          attackId: nextAttackIdOf(executedSteps, playerId),
+          playerId,
+          damage: ATTACK_DAMAGE,
+        }),
+      ),
+    armHold: (playerId) =>
+      operate(({ run }, { executedSteps }) =>
+        requestHold(run, nextAttackIdOf(executedSteps, playerId)),
+      ),
+    release: (attackIds) => operate(({ run }) => requestRelease(run, attackIds)),
+    refreshTerminal: (playerId) => operate(({ run }) => requestRefresh(run, playerId)),
+    readConfirmedState: () => operate(({ run }) => requestConfirmedRead(run)),
+    reloadRecord,
+  };
 };

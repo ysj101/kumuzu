@@ -14,21 +14,17 @@ import { OBSERVATION_POINT_LABEL } from "../../domain/worldBoss/observationPoint
 import { haltReasonOf } from "../../domain/worldBoss/procedureHalt.ts";
 import type { WorldBossRun } from "../../domain/worldBoss/run.ts";
 import { runFailureReasonOf } from "../../domain/worldBoss/runFailureReason.ts";
-import {
-  armHold,
-  pressAttack,
-  refusalOf,
-  releaseAttacks,
-  resendDecisiveAttack,
-  type RunRefusal,
-} from "./holdGate.ts";
+import { armHold, refusalOf, type RunRefusal } from "./holdGate.ts";
 import { readRunState, type WorldBossDependencies } from "./runManager.ts";
+import {
+  pressFromTerminal,
+  refreshTerminals,
+  releaseToTerminals,
+  resendDecisiveFromTerminal,
+} from "./terminalReflection.ts";
 import { resumeTallyWorker, stopTallyWorker } from "./workerControl.ts";
 
 type AwaitObservationStep = Extract<ExperimentStep, { action: "awaitObservation" }>;
-
-const TERMINAL_REFRESH_NOT_APPLICABLE =
-  "端末表示の更新は、端末表示を扱う部分ができるまで何も行いません";
 
 const stateReadObservation = (
   outcome: Extract<UnnumberedObservation, { point: "confirmedStateRead" }>["outcome"],
@@ -97,19 +93,6 @@ export const awaitObservation = async (
     : { status: "failed", reason: `${awaited}は失敗でした: ${event.outcome.reason}` };
 };
 
-const skipTerminalRefresh = (
-  dependencies: WorldBossDependencies,
-  runId: RunId,
-): StepResult | RunRefusal => {
-  const step: ExperimentStep = { action: "refreshTerminals" };
-  const refusal = refusalOf(dependencies, runId, step);
-  if (refusal !== undefined) {
-    return refusal;
-  }
-  dependencies.experimentRig.remember(runId, step);
-  return { status: "notApplicable", reason: TERMINAL_REFRESH_NOT_APPLICABLE };
-};
-
 const executeStep = async (
   dependencies: WorldBossDependencies,
   runId: RunId,
@@ -119,17 +102,17 @@ const executeStep = async (
     case "hold":
       return armHold(dependencies, runId, step);
     case "press":
-      return pressAttack(dependencies, runId, step);
+      return pressFromTerminal(dependencies, runId, step);
     case "release":
-      return releaseAttacks(dependencies, runId, [step.attackId]);
+      return releaseToTerminals(dependencies, runId, [step.attackId]);
     case "releaseTogether":
-      return releaseAttacks(dependencies, runId, step.attackIds);
+      return releaseToTerminals(dependencies, runId, step.attackIds);
     case "awaitObservation":
       return awaitObservation(dependencies, runId, step);
     case "resendDecisive":
-      return resendDecisiveAttack(dependencies, runId);
+      return resendDecisiveFromTerminal(dependencies, runId);
     case "refreshTerminals":
-      return skipTerminalRefresh(dependencies, runId);
+      return refreshTerminals(dependencies, runId, step);
     case "observe":
       return observeConfirmedState(dependencies, runId);
     case "stopWorker":

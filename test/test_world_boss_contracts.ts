@@ -184,10 +184,10 @@ test("確定状態の読出しは、勝者と合わない決定打や重複し�
   });
 });
 
-test("端末は四つの表示状態を区別する", () => {
+test("端末は攻撃の表示状態を区別する", () => {
   assert.deepEqual(
     attackDisplayStatusSchema.options.map((status) => ATTACK_DISPLAY_STATUS_LABEL[status]),
-    ["送信中", "受付済み", "命中確定", "討伐後のため不成立"],
+    ["送信中", "受付済み", "命中確定", "討伐後のため不成立", "失敗"],
   );
   attackDisplayStatusSchema.options.forEach((status) => {
     accepts(terminalDisplaySchema, { ...DISPLAY, attacks: [{ attackId: AOI_ATTACK_ID, status }] });

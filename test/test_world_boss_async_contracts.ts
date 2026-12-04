@@ -8,11 +8,13 @@ import {
   workerStatusResponseSchema,
 } from "../src/domain/worldBoss/experimentControl.ts";
 import { experimentScenarioSchema } from "../src/domain/worldBoss/experimentExpectation.ts";
+import { experimentGuideOf } from "../src/domain/worldBoss/experimentGuide.ts";
 import { EXPERIMENT_ACTION_LABEL } from "../src/domain/worldBoss/experimentProcedure.ts";
 import {
   observationEventSchema,
   observationLogSchema,
 } from "../src/domain/worldBoss/observationEvent.ts";
+import { historyRowsOf, provenanceOf } from "../src/domain/worldBoss/observationHistory.ts";
 import { attackOrdersOf } from "../src/domain/worldBoss/observationOrder.ts";
 import { haltReasonOf } from "../src/domain/worldBoss/procedureHalt.ts";
 import {
@@ -214,4 +216,44 @@ test("受付済み・停止・再開・適用不能の結果では、手順は�
     }),
     null,
   );
+});
+
+test("履歴は、SQS への送信成功と、実験装置による集計ワーカーの停止・再開を、出所の文言で区別する", () => {
+  const rows = historyRowsOf(E3_REFERENCE_ASYNC_LOG);
+
+  assert.deepEqual(
+    rows.map((row) => row.provenance),
+    [
+      "実験装置で集計ワーカーを停止",
+      "端末で押下",
+      "受付に到達",
+      "SQS への送信成功",
+      "端末に表示",
+      "DB で確認",
+      "実験装置で集計ワーカーを再開",
+      "DB で確認",
+      "DB で確認",
+    ],
+  );
+  assert.equal(rows.find((row) => row.point === "enqueued")?.detail, "MessageId message-aoi-1");
+  assert.equal(provenanceOf("reception", "enqueued", "failed"), "受付で失敗");
+});
+
+test("案内は、集計ワーカーの停止と再開を区画の操作として示し、観測記録から済みを判定する", () => {
+  const { steps } = E3_WORKER_STOPPED.procedure;
+  const notStarted = experimentGuideOf(steps, { executedSteps: [], observations: [] });
+  const stoppedOnly = experimentGuideOf(steps, {
+    executedSteps: steps.slice(0, 1),
+    observations: E3_REFERENCE_ASYNC_LOG.slice(0, 1),
+  });
+  const finished = experimentGuideOf(steps, {
+    executedSteps: steps,
+    observations: E3_REFERENCE_ASYNC_LOG,
+  });
+
+  assert.match(notStarted.steps[0]?.instruction ?? "", /「集計ワーカーを停止」を押す/);
+  assert.ok(notStarted.steps.some((step) => /「集計ワーカーを再開」を押す/.test(step.instruction)));
+  assert.equal(notStarted.nextStepIndex, 0);
+  assert.equal(stoppedOnly.nextStepIndex, 1);
+  assert.equal(finished.nextStepIndex, null);
 });
