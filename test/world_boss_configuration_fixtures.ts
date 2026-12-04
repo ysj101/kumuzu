@@ -4,6 +4,7 @@ import type {
   ConfigurationConnection,
   WorldBossConfiguration,
 } from "../src/domain/worldBoss/configuration.ts";
+import { REFERENCE_ASYNC_CONFIGURATION } from "../src/domain/worldBoss/referenceConfigurations.ts";
 import {
   addResource,
   connectComponents,
@@ -56,3 +57,25 @@ export const withoutConnectionBetween = (
     configuration,
     connectionBetween(configuration, sourceNodeId, targetNodeId).id,
   );
+
+const NOTIFICATION_LINES: [string, NewConnection][] = [
+  ["line9001", { sourceNodeId: NOTIFIER, targetNodeId: AOI, operation: "notifyConfirmedState" }],
+  ["line9002", { sourceNodeId: NOTIFIER, targetNodeId: REN, operation: "notifyConfirmedState" }],
+];
+
+// 通知配送から二人の端末への線と、publisherNodeId から通知配送への線を足す
+export const withNotification = (
+  configuration: WorldBossConfiguration,
+  publisherNodeId: string,
+): WorldBossConfiguration =>
+  NOTIFICATION_LINES.reduce(
+    (drawn, [id, line]) => connected(drawn, id, line),
+    connected(configuration, "line9000", {
+      sourceNodeId: publisherNodeId,
+      targetNodeId: NOTIFIER,
+      operation: "handOverConfirmedState",
+    }),
+  );
+
+// 参照の非同期構成に、集計ワーカー → 通知配送 → 各端末の通知の線を足した構成
+export const ASYNC_NOTIFIED_CONFIGURATION = withNotification(REFERENCE_ASYNC_CONFIGURATION, WORKER);

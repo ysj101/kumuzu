@@ -332,6 +332,15 @@
   color: var(--focus);
 }
 
+.guide-steps li[data-state="skipped"] {
+  color: var(--muted);
+}
+
+.guide-skipped {
+  display: block;
+  font-size: 12px;
+}
+
 .terminals {
   width: 100%;
   display: grid;
@@ -385,6 +394,31 @@
   font-family: var(--font-body);
   font-size: 12px;
   font-weight: 600;
+}
+
+.display-method {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.display-method .hint {
+  display: block;
+}
+
+.notification-holds {
+  width: 100%;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.notification-holds h3 {
+  font-size: 13px;
+}
+
+.comparison th .rig-tag {
+  display: block;
+  margin-top: var(--space-1);
+  font-weight: 400;
 }
 
 .terminal-actions {
@@ -572,6 +606,10 @@
 
 .history li[data-source="database"] {
   border-left-color: var(--observed);
+}
+
+.history li[data-source="notifier"] {
+  border-left-color: var(--focus);
 }
 
 .history li[data-status="failed"] {

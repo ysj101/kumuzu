@@ -2,34 +2,49 @@ import { z } from "zod";
 import { elementIdSchema } from "../design.ts";
 import {
   COMPONENT_KIND_LABEL,
-  CONNECTION_OPERATION_LABEL,
   TERMINAL_KIND_OF_PLAYER,
   type AwsResourceKind,
-  type ConnectionOperation,
-  type LocalComponentKind,
 } from "./component.ts";
-import type { WorldBossConfigurationSnapshot } from "./configurationSnapshot.ts";
+import {
+  linesFrom,
+  localNodeOf,
+  nameOf,
+  nodeOf,
+  operationNameOf,
+  problemAt,
+  type Snapshot,
+  type SnapshotConnection,
+  type SnapshotNode,
+} from "./configurationLines.ts";
+import {
+  resolveDisplay,
+  type ConfirmingRoute,
+  type TerminalDisplaySetup,
+} from "./displayResolution.ts";
 import { playerIdSchema } from "./player.ts";
 
-// nodeId は、問題のある端点（線が出るはずの部品、または実行できない線の始点）
+// nodeId は、問題のある端点（線が出るはずの部品、または実行できない線の始点）。
+// misplacedConnection は、引けるが、この構成では実行できない線
 export const configurationProblemSchema = z.object({
-  kind: z.enum(["missingConnection", "ambiguousConnection", "notExecutableYet"]),
+  kind: z.enum(["missingConnection", "ambiguousConnection", "misplacedConnection"]),
   nodeId: elementIdSchema,
   message: z.string().min(1),
 });
 export type ConfigurationProblem = z.infer<typeof configurationProblemSchema>;
 
 // 受付に届いた攻撃を、確定結果を待って応答する構成
-type SyncExecution = { mode: "sync"; receptionNodeId: string; tableNodeId: string };
+type SyncRoute = { mode: "sync"; receptionNodeId: string; tableNodeId: string };
 // 受付はキューへの登録で応答し、集計ワーカーがキューを読んで確定する構成
-type AsyncExecution = {
+type AsyncRoute = {
   mode: "async";
   receptionNodeId: string;
   queueNodeId: string;
   workerNodeId: string;
   tableNodeId: string;
 };
-export type ResolvedExecution = SyncExecution | AsyncExecution;
+type ResolvedRoute = SyncRoute | AsyncRoute;
+// display は、端末の表示の作り方（読直しか通知か）
+export type ResolvedExecution = ResolvedRoute & { display: TerminalDisplaySetup };
 
 export const EXECUTION_MODE_SUMMARY: Record<ResolvedExecution["mode"], string> = {
   sync: "同期の構成として実行できます（受付が確定結果を待って応答します）",
@@ -40,49 +55,10 @@ export type ConfigurationResolution =
   | { status: "resolved"; execution: ResolvedExecution }
   | { status: "unresolved"; problems: ConfigurationProblem[] };
 
-type Snapshot = WorldBossConfigurationSnapshot;
-type SnapshotNode = Snapshot["nodes"][number];
-type SnapshotConnection = Snapshot["connections"][number];
-type RouteResolution = { execution: ResolvedExecution } | { problems: ConfigurationProblem[] };
+type RouteResolution = { route: ResolvedRoute } | { problems: ConfigurationProblem[] };
 
-const DISPLAY_CHOICE = "端末への通知と読直しの選択";
 const TABLE_KIND_NAME = `「${COMPONENT_KIND_LABEL.dynamoDbTable}」`;
 const QUEUE_KIND_NAME = `「${COMPONENT_KIND_LABEL.sqsQueue}」`;
-
-const nameOf = (node: SnapshotNode | undefined): string =>
-  node === undefined
-    ? "図に無い部品"
-    : `「${node.label.trim() === "" ? COMPONENT_KIND_LABEL[node.kind] : node.label}」`;
-
-const operationNameOf = (operation: ConnectionOperation): string =>
-  `「${CONNECTION_OPERATION_LABEL[operation]}」`;
-
-// 検証済みの構成には、ローカル処理部品が種別ごとに必ず 1 個ある
-const localNodeOf = (snapshot: Snapshot, kind: LocalComponentKind): SnapshotNode => {
-  const node = snapshot.nodes.find((candidate) => candidate.kind === kind);
-  if (node === undefined) {
-    throw new Error(`構成にローカル処理部品「${COMPONENT_KIND_LABEL[kind]}」がありません`);
-  }
-  return node;
-};
-
-const nodeOf = (snapshot: Snapshot, nodeId: string): SnapshotNode | undefined =>
-  snapshot.nodes.find((node) => node.id === nodeId);
-
-const linesFrom = (
-  snapshot: Snapshot,
-  sourceNodeId: string,
-  operation: ConnectionOperation,
-): SnapshotConnection[] =>
-  snapshot.connections.filter(
-    (connection) => connection.sourceNodeId === sourceNodeId && connection.operation === operation,
-  );
-
-const problemAt = (
-  kind: ConfigurationProblem["kind"],
-  nodeId: string,
-  message: string,
-): ConfigurationProblem => ({ kind, nodeId, message });
 
 const terminalProblemsOf = (snapshot: Snapshot, reception: SnapshotNode): ConfigurationProblem[] =>
   playerIdSchema.options.flatMap((playerId): ConfigurationProblem[] => {
@@ -91,16 +67,6 @@ const terminalProblemsOf = (snapshot: Snapshot, reception: SnapshotNode): Config
     return linesFrom(snapshot, terminal.id, "sendAttack").length > 0
       ? []
       : [problemAt("missingConnection", terminal.id, message)];
-  });
-
-const isDisplayLine = ({ operation }: SnapshotConnection): boolean =>
-  operation === "notifyConfirmedState" || operation === "readConfirmedState";
-
-const notExecutableYetProblemsOf = (snapshot: Snapshot): ConfigurationProblem[] =>
-  snapshot.connections.filter(isDisplayLine).map(({ operation, sourceNodeId, targetNodeId }) => {
-    const line = `${nameOf(nodeOf(snapshot, sourceNodeId))}から${nameOf(nodeOf(snapshot, targetNodeId))}への${operationNameOf(operation)}`;
-    const message = `${line}は、この版ではまだ実行できません（${DISPLAY_CHOICE}は未対応）`;
-    return problemAt("notExecutableYet", sourceNodeId, message);
   });
 
 const placementHintOf = (snapshot: Snapshot, kind: AwsResourceKind): string =>
@@ -128,9 +94,7 @@ const resolveSyncRoute = (snapshot: Snapshot, reception: SnapshotNode): RouteRes
   const [line] = linesFrom(snapshot, reception.id, "updateHpConditionally");
   return problems.length > 0 || line === undefined
     ? { problems }
-    : {
-        execution: { mode: "sync", receptionNodeId: reception.id, tableNodeId: line.targetNodeId },
-      };
+    : { route: { mode: "sync", receptionNodeId: reception.id, tableNodeId: line.targetNodeId } };
 };
 
 type AsyncLines = {
@@ -215,7 +179,7 @@ const resolveAsyncRoute = (
     return { problems };
   }
   return {
-    execution: {
+    route: {
       mode: "async",
       receptionNodeId: reception.id,
       queueNodeId: storeLine.targetNodeId,
@@ -246,16 +210,23 @@ const resolveRoute = (snapshot: Snapshot, reception: SnapshotNode): RouteResolut
     : resolveSyncRoute(snapshot, reception);
 };
 
+const confirmingRouteOf = (route: ResolvedRoute): ConfirmingRoute => ({
+  updaterNodeId: route.mode === "sync" ? route.receptionNodeId : route.workerNodeId,
+  tableNodeId: route.tableNodeId,
+});
+
 // 構成から実行先を解決する。実行できないときは、どの端点に問題があるかを返す
 export const resolveConfiguration = (snapshot: Snapshot): ConfigurationResolution => {
   const reception = localNodeOf(snapshot, "reception");
-  const route = resolveRoute(snapshot, reception);
+  const resolved = resolveRoute(snapshot, reception);
+  const route = "route" in resolved ? resolved.route : null;
+  const display = resolveDisplay(snapshot, route === null ? null : confirmingRouteOf(route));
   const problems = [
     ...terminalProblemsOf(snapshot, reception),
-    ...("problems" in route ? route.problems : []),
-    ...notExecutableYetProblemsOf(snapshot),
+    ...("problems" in resolved ? resolved.problems : []),
+    ...display.problems,
   ];
-  return "problems" in route || problems.length > 0
+  return route === null || display.setup === null || problems.length > 0
     ? { status: "unresolved", problems }
-    : { status: "resolved", execution: route.execution };
+    : { status: "resolved", execution: { ...route, display: display.setup } };
 };

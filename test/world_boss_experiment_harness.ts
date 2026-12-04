@@ -3,6 +3,7 @@ import type { AttackId, RunId } from "../src/domain/worldBoss/attack.ts";
 import type { SubmitAttackRequest } from "../src/domain/worldBoss/attackSubmission.ts";
 import type { ConfirmedSnapshot } from "../src/domain/worldBoss/bossState.ts";
 import { ATTACK_DAMAGE } from "../src/domain/worldBoss/challenge.ts";
+import type { WorldBossConfiguration } from "../src/domain/worldBoss/configuration.ts";
 import type {
   ExperimentScenario,
   ReferenceConfiguration,
@@ -39,13 +40,14 @@ export const PRESS_REN: ExperimentStep = { action: "press", ...REN_ATTACK };
 
 export type StartedExperiment = { dependencies: WorldBossDependencies; runId: RunId };
 
+// drawn は、参照構成の名前か、図の構成そのもの
 export const startedExperiment = async (
   initialHp: number,
   overrides: Partial<WorldBossDependencies> = {},
-  reference: ReferenceConfiguration = "referenceSync",
+  drawn: ReferenceConfiguration | WorldBossConfiguration = "referenceSync",
 ): Promise<StartedExperiment> => {
   const dependencies = worldBossDependencies(overrides);
-  const configuration = REFERENCE_CONFIGURATIONS[reference];
+  const configuration = typeof drawn === "string" ? REFERENCE_CONFIGURATIONS[drawn] : drawn;
   const started = await startRun(dependencies, { initialHp, configuration });
   assert.equal(started.status, "started");
   return { dependencies, runId: started.run.runId };

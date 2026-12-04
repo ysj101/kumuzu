@@ -1,14 +1,18 @@
 import type { AttackId } from "./attack.ts";
 import type { SubmitAttackResponse } from "./attackSubmission.ts";
-import { INITIAL_STATE_VERSION, type ConfirmedSnapshot } from "./bossState.ts";
+import { INITIAL_STATE_VERSION, type BossState, type ConfirmedSnapshot } from "./bossState.ts";
 import type { PlayerId } from "./player.ts";
 import type { AttackDisplayStatus, TerminalDisplay } from "./terminalDisplay.ts";
 
-// 端末が受け取ったもの。端末の表示は、その端末が受け取ったものだけから進む
+// 端末が受け取ったもの。端末の表示は、その端末が受け取ったものだけから進む。
+// attackStatusResponded は、応答から攻撃の状態だけを受け取る（通知で表示を作る端末の受け取り方）。
+// confirmedStateNotified は、通知配送が届けた確定状態の更新
 export type TerminalReception =
   | { kind: "attackPressed"; attackId: AttackId }
   | { kind: "attackResponded"; attackId: AttackId; response: SubmitAttackResponse }
-  | { kind: "confirmedStateRead"; confirmed: ConfirmedSnapshot };
+  | { kind: "attackStatusResponded"; attackId: AttackId; response: SubmitAttackResponse }
+  | { kind: "confirmedStateRead"; confirmed: ConfirmedSnapshot }
+  | { kind: "confirmedStateNotified"; state: BossState };
 
 type ReceivedState = { confirmedHp: number; stateVersion: number };
 
@@ -116,7 +120,15 @@ export const advanceTerminalDisplay = (
       return withAttackStatus(display, reception.attackId, "sending");
     case "attackResponded":
       return afterResponse(display, reception.attackId, reception.response);
+    case "attackStatusResponded":
+      return withAttackStatus(
+        display,
+        reception.attackId,
+        receivedAttackOf(reception.response).status,
+      );
     case "confirmedStateRead":
       return afterStateRead(display, reception.confirmed);
+    case "confirmedStateNotified":
+      return withReceivedState(display, reception.state);
   }
 };

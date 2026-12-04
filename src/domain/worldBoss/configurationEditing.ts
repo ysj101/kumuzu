@@ -18,6 +18,14 @@ const STORE_COLUMN_X = 788;
 const FIRST_ROW_Y = 32;
 const MIDDLE_ROW_Y = 142;
 const LOWER_ROW_Y = MIDDLE_ROW_Y + LAYOUT_ROW_STEP * 2;
+const NOTIFIER_ROW_BELOW_RECEPTION_Y = 442;
+
+// 受付の下。通知配送から二人の端末への線が、端末の部品や、攻撃を送る線の札と重ならない位置。
+// キューを受付の下に置く構成では、受付からキューへの線と重なるので使わない
+export const NOTIFIER_POSITION_BELOW_RECEPTION: Position = {
+  x: RECEPTION_COLUMN_X,
+  y: NOTIFIER_ROW_BELOW_RECEPTION_Y,
+};
 
 // 攻撃の流れが左から右へ読めるよう、端末を左、受付を中央、確定状態を持つ側を右に置く。
 // 下の段は、受付の下にキュー、テーブルの下に集計ワーカーが来る

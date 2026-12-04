@@ -15,6 +15,7 @@ import { haltReasonOf } from "../../domain/worldBoss/procedureHalt.ts";
 import type { WorldBossRun } from "../../domain/worldBoss/run.ts";
 import { runFailureReasonOf } from "../../domain/worldBoss/runFailureReason.ts";
 import { armHold, refusalOf, type RunRefusal } from "./holdGate.ts";
+import { holdNotifications, releaseNotifications } from "./notificationHold.ts";
 import { readRunState, type WorldBossDependencies } from "./runManager.ts";
 import {
   pressFromTerminal,
@@ -119,6 +120,10 @@ const executeStep = async (
       return stopTallyWorker(dependencies, runId);
     case "resumeWorker":
       return resumeTallyWorker(dependencies, runId);
+    case "holdNotifications":
+      return holdNotifications(dependencies, runId, step.playerId);
+    case "releaseNotifications":
+      return releaseNotifications(dependencies, runId, step.playerId);
   }
 };
 

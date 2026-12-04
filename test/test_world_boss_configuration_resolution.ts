@@ -27,7 +27,6 @@ import {
 import {
   AOI,
   connected,
-  NOTIFIER,
   RECEPTION,
   REN,
   withoutConnectionBetween,
@@ -55,7 +54,12 @@ const endpointsOf = (configuration: WorldBossConfiguration): [string, string][] 
 test("参照の同期構成は、受付が図上のテーブルを更新する同期の実行として解決される", () => {
   assert.deepEqual(resolveConfiguration(snapshotConfiguration(REFERENCE_SYNC_CONFIGURATION)), {
     status: "resolved",
-    execution: { mode: "sync", receptionNodeId: RECEPTION, tableNodeId: TABLE },
+    execution: {
+      mode: "sync",
+      receptionNodeId: RECEPTION,
+      tableNodeId: TABLE,
+      display: { method: "reread", declared: false },
+    },
   });
 });
 
@@ -127,6 +131,7 @@ test("参照の非同期構成は、キューと集計ワーカーを通す非�
       queueNodeId: ASYNC_QUEUE,
       workerNodeId: WORKER,
       tableNodeId: TABLE,
+      display: { method: "reread", declared: false },
     },
   });
 });
@@ -280,45 +285,6 @@ test("実行の形ごとに、図がどう実行されるかの説明がある",
   assert.match(
     EXECUTION_MODE_SUMMARY.async,
     /非同期の構成として実行できます（受付はキューへの登録で応答し、集計ワーカーが確定します）/,
-  );
-});
-
-test("同期構成に通知や読直しの線を足すと、その線の始点を示して解決しない", () => {
-  const withNotification = connected(REFERENCE_SYNC_CONFIGURATION, "line0001", {
-    sourceNodeId: NOTIFIER,
-    targetNodeId: AOI,
-    operation: "notifyConfirmedState",
-  });
-  const withReread = connected(REFERENCE_SYNC_CONFIGURATION, "line0001", {
-    sourceNodeId: REN,
-    targetNodeId: TABLE,
-    operation: "readConfirmedState",
-  });
-
-  assert.deepEqual(
-    [withNotification, withReread].map((configuration) =>
-      problemsOf(configuration).map((problem) => [problem.kind, problem.nodeId]),
-    ),
-    [[["notExecutableYet", NOTIFIER]], [["notExecutableYet", REN]]],
-  );
-  assert.match(
-    problemsOf(withNotification)[0]?.message ?? "",
-    /端末への通知と読直しの選択は未対応/,
-  );
-});
-
-test("欠けた線と、まだ実行できない線は、同じ一覧に並ぶ", () => {
-  const problems = problemsOf(
-    connected(withoutConnectionBetween(REFERENCE_ASYNC_CONFIGURATION, AOI, RECEPTION), "line0001", {
-      sourceNodeId: NOTIFIER,
-      targetNodeId: AOI,
-      operation: "notifyConfirmedState",
-    }),
-  );
-
-  assert.deepEqual(
-    problems.map((problem) => problem.kind),
-    ["missingConnection", "notExecutableYet"],
   );
 });
 

@@ -94,11 +94,13 @@ test("操作は、決まった端点の組にだけ引ける", () => {
     "notifier>aoiTerminal:notifyConfirmedState",
     "notifier>renTerminal:notifyConfirmedState",
     "reception>dynamoDbTable:updateHpConditionally",
+    "reception>notifier:handOverConfirmedState",
     "reception>sqsQueue:storeAcceptedAttack",
     "renTerminal>dynamoDbTable:readConfirmedState",
     "renTerminal>reception:sendAttack",
     "sqsQueue>tallyWorker:receiveStoredAttack",
     "tallyWorker>dynamoDbTable:updateHpConditionally",
+    "tallyWorker>notifier:handOverConfirmedState",
   ]);
 });
 

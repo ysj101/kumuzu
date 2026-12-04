@@ -49,6 +49,7 @@ export const connectionOperationSchema = z.enum([
   "storeAcceptedAttack",
   "receiveStoredAttack",
   "updateHpConditionally",
+  "handOverConfirmedState",
   "notifyConfirmedState",
   "readConfirmedState",
 ]);
@@ -59,6 +60,7 @@ export const CONNECTION_OPERATION_LABEL: Record<ConnectionOperation, string> = {
   storeAcceptedAttack: "受理した攻撃を格納",
   receiveStoredAttack: "格納された攻撃を受信",
   updateHpConditionally: "HP を条件付き更新",
+  handOverConfirmedState: "確定状態の更新を渡す",
   notifyConfirmedState: "確定状態を通知",
   readConfirmedState: "確定状態を読み直す",
 };

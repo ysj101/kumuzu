@@ -1,21 +1,18 @@
 import type { AttackId, RunId } from "../../domain/worldBoss/attack.ts";
-import type { SubmitAttackRequest } from "../../domain/worldBoss/attackSubmission.ts";
+import type {
+  SubmitAttackRequest,
+  SubmitAttackResponse,
+} from "../../domain/worldBoss/attackSubmission.ts";
 import type {
   PressAttackResponse,
   ReleaseAttacksResponse,
   StepResult,
 } from "../../domain/worldBoss/experimentControl.ts";
 import type { ExperimentStep } from "../../domain/worldBoss/experimentProcedure.ts";
-import type { UnnumberedObservation } from "../../domain/worldBoss/observationEvent.ts";
 import { playerIdSchema, type PlayerId } from "../../domain/worldBoss/player.ts";
 import type { RunFailure } from "../../domain/worldBoss/run.ts";
 import { runFailureReasonOf } from "../../domain/worldBoss/runFailureReason.ts";
-import type { TerminalDisplay } from "../../domain/worldBoss/terminalDisplay.ts";
-import { terminalReadingOf } from "../../domain/worldBoss/terminalDisplayLog.ts";
-import {
-  advanceTerminalDisplay,
-  type TerminalReception,
-} from "../../domain/worldBoss/terminalDisplayProgress.ts";
+import type { TerminalReception } from "../../domain/worldBoss/terminalDisplayProgress.ts";
 import {
   pressAttack,
   refusalOf,
@@ -23,49 +20,32 @@ import {
   resendDecisiveAttack,
   type RunRefusal,
 } from "./holdGate.ts";
+import { inapplicableReasonFor, usesNotification } from "./runExecution.ts";
 import { readRunState, type WorldBossDependencies } from "./runManager.ts";
+import {
+  reflectionObservation,
+  reflectOnTerminal,
+  type ReflectionOutcome,
+} from "./terminalShowing.ts";
 
 type RefreshTerminalsStep = Extract<ExperimentStep, { action: "refreshTerminals" }>;
-type ReflectionOutcome = Extract<UnnumberedObservation, { point: "terminalReflected" }>["outcome"];
 
-const reflectionObservation = (
-  playerId: PlayerId,
-  attackId: AttackId | null,
-  outcome: ReflectionOutcome,
-): UnnumberedObservation => ({
-  point: "terminalReflected",
-  source: "terminal",
-  attackId,
-  terminalPlayerId: playerId,
-  outcome,
-});
-
-const attackIdOfReception = (reception: TerminalReception): AttackId | null =>
-  reception.kind === "confirmedStateRead" ? null : reception.attackId;
-
-// 端末が受け取ったものでその端末の表示を進め、見せた内容を観測記録に残す。知らない実行なら undefined
-export const reflectOnTerminal = (
-  { registry, observations }: Pick<WorldBossDependencies, "registry" | "observations">,
+// 通知で表示を作る実行では、応答から攻撃の状態だけを受け取る。表示HP とバージョンは、届いた通知だけで進める
+const responseReceptionOf = (
+  dependencies: WorldBossDependencies,
   runId: RunId,
-  playerId: PlayerId,
-  reception: TerminalReception,
-): TerminalDisplay | undefined => {
-  const run = registry.find(runId);
-  if (run === undefined) {
-    return undefined;
-  }
-  const shown = terminalReadingOf(run.initialHp, observations.read(runId), playerId).display;
-  const display = advanceTerminalDisplay(shown, reception);
-  const outcome: ReflectionOutcome = { status: "observed", response: display };
-  observations.record(
-    runId,
-    reflectionObservation(playerId, attackIdOfReception(reception), outcome),
-  );
-  return display;
-};
+  attackId: AttackId,
+  response: SubmitAttackResponse,
+): TerminalReception => ({
+  kind: usesNotification(dependencies, runId) ? "attackStatusResponded" : "attackResponded",
+  attackId,
+  response,
+});
 
 // 保留された攻撃は応答が返らないので、端末は送信中のまま。届いた攻撃は応答を見せる
 const receptionAfterPress = (
+  dependencies: WorldBossDependencies,
+  runId: RunId,
   attackId: AttackId,
   response: PressAttackResponse | RunRefusal,
 ): TerminalReception | undefined => {
@@ -77,7 +57,7 @@ const receptionAfterPress = (
     case "held":
       return { kind: "attackPressed", attackId };
     default:
-      return { kind: "attackResponded", attackId, response };
+      return responseReceptionOf(dependencies, runId, attackId, response);
   }
 };
 
@@ -87,7 +67,7 @@ export const pressFromTerminal = async (
   submitted: SubmitAttackRequest,
 ): Promise<PressAttackResponse | RunRefusal> => {
   const response = await pressAttack(dependencies, runId, submitted);
-  const reception = receptionAfterPress(submitted.attackId, response);
+  const reception = receptionAfterPress(dependencies, runId, submitted.attackId, response);
   if (reception !== undefined) {
     reflectOnTerminal(dependencies, runId, submitted.playerId, reception);
   }
@@ -103,11 +83,8 @@ export const releaseToTerminals = async (
   const released = await releaseAttacks(dependencies, runId, attackIds);
   if (released.status === "released") {
     released.deliveries.forEach(({ attackId, playerId, response }) => {
-      reflectOnTerminal(dependencies, runId, playerId, {
-        kind: "attackResponded",
-        attackId,
-        response,
-      });
+      const reception = responseReceptionOf(dependencies, runId, attackId, response);
+      reflectOnTerminal(dependencies, runId, playerId, reception);
     });
   }
   return released;
@@ -121,11 +98,8 @@ export const resendDecisiveFromTerminal = async (
   const response = await resendDecisiveAttack(dependencies, runId);
   if (response.status === "confirmed") {
     const { attackId, playerId } = response.result;
-    reflectOnTerminal(dependencies, runId, playerId, {
-      kind: "attackResponded",
-      attackId,
-      response,
-    });
+    const reception = responseReceptionOf(dependencies, runId, attackId, response);
+    reflectOnTerminal(dependencies, runId, playerId, reception);
   }
   return response;
 };
@@ -145,7 +119,8 @@ const recordFailedRefresh = (
   });
 };
 
-// 端末が確定状態を読み直して表示を進める。読めなければ表示は変えず、読めなかったことを観測記録に残す
+// 端末が確定状態を読み直して表示を進める。読めなければ表示は変えず、読めなかったことを観測記録に残す。
+// 通知で表示を作る実行では、端末は読み直さない。手順としては覚え、表示も観測も変えずに適用不能と返す
 export const refreshTerminals = async (
   dependencies: WorldBossDependencies,
   runId: RunId,
@@ -156,6 +131,10 @@ export const refreshTerminals = async (
     return refusal;
   }
   dependencies.experimentRig.remember(runId, step);
+  const reason = inapplicableReasonFor(dependencies, runId, step);
+  if (reason !== null) {
+    return { status: "notApplicable", reason };
+  }
   const read = await readRunState(dependencies, runId);
   if (read.status === "unknownRun" || read.status === "runEnded") {
     return read;

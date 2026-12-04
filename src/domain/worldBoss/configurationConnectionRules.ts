@@ -23,6 +23,12 @@ const OPERATION_RULES: OperationRule[] = [
     sourceKinds: ["reception", "tallyWorker"],
     targetKinds: ["dynamoDbTable"],
   },
+  // 確定を知るのは HP を更新した部品。通知配送は、その部品から渡された更新を端末へ届ける
+  {
+    operation: "handOverConfirmedState",
+    sourceKinds: ["reception", "tallyWorker"],
+    targetKinds: ["notifier"],
+  },
   { operation: "notifyConfirmedState", sourceKinds: ["notifier"], targetKinds: TERMINAL_KINDS },
   { operation: "readConfirmedState", sourceKinds: TERMINAL_KINDS, targetKinds: ["dynamoDbTable"] },
 ];

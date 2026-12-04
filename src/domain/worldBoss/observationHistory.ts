@@ -39,6 +39,10 @@ const PROVENANCE_ACT: Record<ObservationPoint, string> = {
   confirmedStateRead: "で確認",
   workerStopped: "で集計ワーカーを停止",
   workerResumed: "で集計ワーカーを再開",
+  notificationHoldArmed: "で通知の保留を開始",
+  notificationHeld: "で保留",
+  notificationReleased: "で通知を解放",
+  notificationDelivered: "から端末へ配送",
 };
 
 const FAILED_ACT = "で失敗";
@@ -83,6 +87,20 @@ const snapshotDetailOf = ({ boss }: ConfirmedSnapshot): string =>
     "／",
   );
 
+const updateDetailOf = (update: BossState): string =>
+  [
+    `確定HP ${update.confirmedHp}`,
+    `状態バージョン ${update.stateVersion}`,
+    winnerTextOf(update),
+  ].join("／");
+
+const releasedDetailOf = (releasedVersions: number[]): string =>
+  releasedVersions.length === 0
+    ? "溜まっていた通知はありません"
+    : `溜まっていた通知を、溜まった順に届けます：${releasedVersions
+        .map((version) => `状態バージョン ${version}`)
+        .join("、")}`;
+
 const detailOf = (event: ObservationEvent): string => {
   if (event.outcome.status === "failed") {
     return event.outcome.reason;
@@ -97,6 +115,14 @@ const detailOf = (event: ObservationEvent): string => {
     case "workerStopped":
     case "workerResumed":
       return "";
+    case "notificationHoldArmed":
+      return "この端末への通知は、解放するまで配送されずに溜まります";
+    case "notificationHeld":
+      return `通知を配送せずに保留：${updateDetailOf(event.outcome.response)}`;
+    case "notificationReleased":
+      return releasedDetailOf(event.outcome.response.releasedVersions);
+    case "notificationDelivered":
+      return `通知：${updateDetailOf(event.outcome.response)}`;
     case "enqueued":
       return `MessageId ${event.outcome.response.messageId}`;
     case "confirmed":
@@ -119,7 +145,7 @@ const rowOf = (event: ObservationEvent): HistoryRow => ({
   detail: detailOf(event),
 });
 
-// 押下・保留・解放・受付・確定・端末反映・確定状態の読出しを、観測番号の順に並べる
+// 押下・保留・解放・受付・確定・通知・端末反映・確定状態の読出しを、観測番号の順に並べる
 export const historyRowsOf = (events: ObservationEvent[]): HistoryRow[] =>
   events.toSorted((earlier, later) => earlier.sequence - later.sequence).map(rowOf);
 

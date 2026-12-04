@@ -58,8 +58,10 @@ const stateOf = (status: WorkerStatusResponse | null): TallyWorkerState | null =
   status?.status === "read" ? status.state : null;
 
 // 集計ワーカーの停止と再開は、AWS の動作ではなく実験装置の操作
-export const TallyWorkerSection = ({ run }: { run: WorldBossRun }) => {
-  const worker = useTallyWorker(run.runId);
+type TallyWorkerSectionProps = { run: WorldBossRun; onOperated: () => void };
+
+export const TallyWorkerSection = ({ run, onOperated }: TallyWorkerSectionProps) => {
+  const worker = useTallyWorker(run.runId, onOperated);
   const state = stateOf(worker.status);
 
   return (

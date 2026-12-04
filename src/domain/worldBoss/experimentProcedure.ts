@@ -3,7 +3,7 @@ import { attackIdSchema, damageSchema } from "./attack.ts";
 import type { AttackId } from "./attack.ts";
 import { initialHpSchema } from "./challenge.ts";
 import { observationPointSchema } from "./observationPoint.ts";
-import { playerIdSchema } from "./player.ts";
+import { PLAYER_LABEL, playerIdSchema } from "./player.ts";
 import type { PlayerId } from "./player.ts";
 
 const MIN_SIMULTANEOUS_RELEASE_COUNT = 2;
@@ -60,6 +60,18 @@ const stopWorkerStepSchema = z.object({ action: z.literal("stopWorker") });
 
 const resumeWorkerStepSchema = z.object({ action: z.literal("resumeWorker") });
 
+// 保留を仕掛けた端末への通知は、解放するまで配送されずに溜まる。
+// 通知で表示を作らない構成では何も止めず、適用不能として結果に残る
+const holdNotificationsStepSchema = z.object({
+  action: z.literal("holdNotifications"),
+  playerId: playerIdSchema,
+});
+
+const releaseNotificationsStepSchema = z.object({
+  action: z.literal("releaseNotifications"),
+  playerId: playerIdSchema,
+});
+
 export const experimentStepSchema = z.discriminatedUnion("action", [
   pressStepSchema,
   holdStepSchema,
@@ -71,6 +83,8 @@ export const experimentStepSchema = z.discriminatedUnion("action", [
   observeStepSchema,
   stopWorkerStepSchema,
   resumeWorkerStepSchema,
+  holdNotificationsStepSchema,
+  releaseNotificationsStepSchema,
 ]);
 export type ExperimentStep = z.infer<typeof experimentStepSchema>;
 
@@ -85,13 +99,17 @@ export const EXPERIMENT_ACTION_LABEL: Record<ExperimentStep["action"], string> =
   observe: "確定状態の観察",
   stopWorker: "集計ワーカーの停止",
   resumeWorker: "集計ワーカーの再開",
+  holdNotifications: "通知の保留",
+  releaseNotifications: "通知の解放",
 };
 
-// heldAttackIds は、保留を仕掛けてあり、まだ解放していない攻撃
+// heldAttackIds は、保留を仕掛けてあり、まだ解放していない攻撃。
+// notificationHeldPlayerIds は、通知の保留を仕掛けてあり、まだ解放していない端末
 export type ProcedureProgress = {
   pressedBy: ReadonlyMap<AttackId, PlayerId>;
   heldAttackIds: ReadonlySet<AttackId>;
   workerStopped: boolean;
+  notificationHeldPlayerIds: ReadonlySet<PlayerId>;
   problems: readonly string[];
 };
 type Progress = ProcedureProgress;
@@ -154,6 +172,24 @@ const afterResumeWorker = (progress: Progress): Progress =>
     ? { ...progress, workerStopped: false }
     : withProblems(progress, ["停止していない集計ワーカーは再開できません"]);
 
+const afterHoldNotifications = (progress: Progress, playerId: PlayerId): Progress =>
+  progress.notificationHeldPlayerIds.has(playerId)
+    ? withProblems(progress, [`${PLAYER_LABEL[playerId]}への通知は、すでに保留しています`])
+    : {
+        ...progress,
+        notificationHeldPlayerIds: new Set([...progress.notificationHeldPlayerIds, playerId]),
+      };
+
+const afterReleaseNotifications = (progress: Progress, playerId: PlayerId): Progress => {
+  if (!progress.notificationHeldPlayerIds.has(playerId)) {
+    return withProblems(progress, [
+      `${PLAYER_LABEL[playerId]}への通知は保留していないので、解放できません`,
+    ]);
+  }
+  const stillHeld = [...progress.notificationHeldPlayerIds].filter((held) => held !== playerId);
+  return { ...progress, notificationHeldPlayerIds: new Set(stillHeld) };
+};
+
 const afterStep = (progress: Progress, step: ExperimentStep): Progress => {
   switch (step.action) {
     case "press":
@@ -172,6 +208,10 @@ const afterStep = (progress: Progress, step: ExperimentStep): Progress => {
       return afterStopWorker(progress);
     case "resumeWorker":
       return afterResumeWorker(progress);
+    case "holdNotifications":
+      return afterHoldNotifications(progress, step.playerId);
+    case "releaseNotifications":
+      return afterReleaseNotifications(progress, step.playerId);
     case "refreshTerminals":
     case "observe":
       return progress;
@@ -182,6 +222,7 @@ const NOT_STARTED: Progress = {
   pressedBy: new Map(),
   heldAttackIds: new Set(),
   workerStopped: false,
+  notificationHeldPlayerIds: new Set(),
   problems: [],
 };
 
