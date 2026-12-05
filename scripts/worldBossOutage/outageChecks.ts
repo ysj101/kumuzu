@@ -25,7 +25,7 @@ import { observeConfirmedState, runProcedure } from "../../src/runner/worldBoss/
 import { rerunFrom } from "../../src/runner/worldBoss/rerun.ts";
 import { startRun, type WorldBossDependencies } from "../../src/runner/worldBoss/runManager.ts";
 import { pressFromTerminal } from "../../src/runner/worldBoss/terminalReflection.ts";
-import { judged, recorded, type Observation } from "../worldBossSpike/observation.ts";
+import { judged, type Observation } from "../worldBossSpike/observation.ts";
 
 export const OUTAGE_INITIAL_HP = 3;
 const SECOND_ATTACK_ORDINAL = 2;
@@ -345,18 +345,15 @@ export const observationsOnNewRun = async (
     : flowSameInput(dependencies, scene, input);
 };
 
-// 停止の前から進行中だった実行を、画面の「流し直す」と同じ操作で流し直す。
-// mustSucceed が false のときは、流し直せなくても記録だけにする（成功と応答したなら、混ざっていないことは確かめる）
+// 停止の前から進行中だった実行を、画面の「流し直す」と同じ操作で流し直す
 export const observationsOnRerun = async (
   dependencies: WorldBossDependencies,
   { runId, configuration }: OutageScene,
   how: string,
-  mustSucceed: boolean,
 ): Promise<Observation[]> => {
   const rerun = await rerunFrom(dependencies, runId, { configuration });
   if (rerun.status !== "rerun") {
-    const observed = describe(rerun);
-    return [mustSucceed ? judged(how, observed, false) : recorded(how, observed)];
+    return [judged(how, describe(rerun), false)];
   }
   const halt = haltReasonOfRun(rerun.outcome);
   return [
@@ -368,13 +365,13 @@ export const observationsOnRerun = async (
 const RERUN_RIGHT_AFTER_RECOVERY = "復旧の直後に流し直す";
 const RERUN_AFTER_NEW_RUN = "新しい実行を始めたあとで流し直す";
 
-// 復旧のあとの一連。直後の流し直しは、保存先のテーブルがまだ無いと終了に失敗しうるので、記録だけにする
+// 復旧のあとの一連。直後の流し直しは、起動し直したエミュレーターに保存先のテーブルがまだ無い状態で行う
 export const observationsAfterRecovery = async (
   dependencies: WorldBossDependencies,
   scene: OutageScene,
 ): Promise<Observation[]> => [
   ...(await observationsOnStaleRun(dependencies, scene)),
-  ...(await observationsOnRerun(dependencies, scene, RERUN_RIGHT_AFTER_RECOVERY, false)),
+  ...(await observationsOnRerun(dependencies, scene, RERUN_RIGHT_AFTER_RECOVERY)),
   ...(await observationsOnNewRun(dependencies, scene)),
-  ...(await observationsOnRerun(dependencies, scene, RERUN_AFTER_NEW_RUN, true)),
+  ...(await observationsOnRerun(dependencies, scene, RERUN_AFTER_NEW_RUN)),
 ];

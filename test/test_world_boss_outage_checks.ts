@@ -28,6 +28,7 @@ import {
   dependenciesOnSwitchableEmulator,
   freshEmulator,
   STOPPED_EMULATOR,
+  type SimulatedEmulator,
   type SwitchableEmulator,
 } from "./world_boss_outage_harness.ts";
 import { PRESS_AOI } from "./world_boss_experiment_harness.ts";
@@ -46,6 +47,30 @@ const recordedOf = (observations: Observation[]): string[] =>
   observations.flatMap(({ question, observed, verdict }) =>
     verdict === "recorded" ? [`${question} → ${observed}`] : [],
   );
+
+const questionsOf = (observations: Observation[]): string[] =>
+  observations.map(({ question }) => question);
+
+// テーブルを用意するまで、項目の削除が失敗する保存先
+const withoutDeletingBeforeTable = (emulator: SimulatedEmulator): SimulatedEmulator => {
+  const table = { ready: false };
+  return {
+    ...emulator,
+    store: {
+      ...emulator.store,
+      ensureTable: async () => {
+        await emulator.store.ensureTable();
+        table.ready = true;
+      },
+      deleteRun: async (runId) => {
+        if (!table.ready) {
+          throw new Error("ResourceNotFoundException: テーブルがありません");
+        }
+        await emulator.store.deleteRun(runId);
+      },
+    },
+  };
+};
 
 type Staged = SwitchableEmulator & { scene: OutageScene };
 
@@ -89,9 +114,23 @@ for (const [label, configuration] of CONFIGURATIONS) {
     const observations = await observationsAfterRecovery(staged.dependencies, staged.scene);
 
     assert.deepEqual(unexpectedOf(observations), []);
-    assert.equal(recordedOf(observations).length, 1);
-    assert.match(recordedOf(observations).join(), /復旧の直後に流し直す → failed.*の終了に失敗/);
+    assert.deepEqual(recordedOf(observations), []);
+    assert.match(questionsOf(observations).join("\n"), /^復旧の直後に流し直す$/m);
     await endAllRuns(staged);
+  });
+
+  test(`${label}：テーブルが無いと終了できない保存先では、復旧の直後の流し直しを想定と違うと判定する`, async () => {
+    const staged = await stagedScene(label, configuration);
+    staged.switchTo(STOPPED_EMULATOR);
+    staged.switchTo(withoutDeletingBeforeTable(freshEmulator()));
+
+    const observations = await observationsAfterRecovery(staged.dependencies, staged.scene);
+
+    assert.equal(unexpectedOf(observations).length, 1);
+    assert.match(
+      unexpectedOf(observations).join(),
+      /復旧の直後に流し直す → failed.*の終了に失敗.*ResourceNotFoundException/,
+    );
   });
 
   test(`${label}：止まっていないエミュレーターに同じ確認を掛けると、想定と違うと判定する`, async () => {

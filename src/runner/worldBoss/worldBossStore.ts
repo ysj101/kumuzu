@@ -26,6 +26,6 @@ export type WorldBossStore = {
   readAttackResult: (runId: RunId, attackId: AttackId) => Promise<AttackResult | undefined>;
   // ボスが判定時の版のままで結果が未保存のときだけ、まとめて確定する。再送と競合が重なれば再送を返す
   commitVerdict: (runId: RunId, verdict: AttackVerdict) => Promise<VerdictCommit>;
-  // その実行の項目をすべて消す。状態が無い実行に対しても成功する
+  // その実行の項目をすべて消す。状態が無い実行に対しても、テーブルがまだ無くても成功する
   deleteRun: (runId: RunId) => Promise<void>;
 };

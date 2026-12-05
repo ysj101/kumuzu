@@ -298,10 +298,9 @@ export const useWorldBossRun = (): WorldBossRunState => {
     async (initialHp, configuration, declaration, experiment) => {
       setBusy(true);
       setRerunReport(null);
+      // 前の実行を終了できなくても、新しい実行は始める。終了できなかったことは、問題として残す
       const ended = await endRunning(null);
-      const started = ended.ok
-        ? await requestStart({ initialHp, configuration, declaration })
-        : ended;
+      const started = await requestStart({ initialHp, configuration, declaration });
       if (!started.ok) {
         await settle(active, started, ownRunIds);
         return;
@@ -312,7 +311,8 @@ export const useWorldBossRun = (): WorldBossRunState => {
         setupSteps.map((step) => step.attackId),
       );
       const runIds = [...ownRunIds, started.value.runId];
-      await settle({ run: started.value, record: null, experiment }, armed, runIds);
+      const operated = armed.ok ? ended : armed;
+      await settle({ run: started.value, record: null, experiment }, operated, runIds);
     },
     [active, endRunning, ownRunIds, settle],
   );
@@ -322,14 +322,14 @@ export const useWorldBossRun = (): WorldBossRunState => {
       setBusy(true);
       setRerunReport(null);
       const ended = await endRunning(sourceRunId);
-      const flowed = ended.ok ? await requestRerun(sourceRunId, request) : ended;
+      const flowed = await requestRerun(sourceRunId, request);
       if (!flowed.ok) {
         await settle(active, flowed, ownRunIds);
         return null;
       }
       const { run, report } = flowed.value;
       setRerunReport(report);
-      await settle({ run, record: null, experiment: null }, DONE, [...ownRunIds, run.runId]);
+      await settle({ run, record: null, experiment: null }, ended, [...ownRunIds, run.runId]);
       return report;
     },
     [active, endRunning, ownRunIds, settle],

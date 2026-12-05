@@ -183,7 +183,7 @@ SDK 経由では確認していないこと：トランザクションの外で�
 
 ## 確認していないこと
 
-- エミュレーターの版の固定。`src/emulator/Dockerfile` は配布元の最新の長期サポート版を取得するので、イメージを作り直すと版が変わりうる。この文書は確認した版を記録しているだけで、取得する版は固定していない
+- この文書の確認を行った時点では、エミュレーターの版を固定していなかった（`src/emulator/Dockerfile` が配布元の最新の長期サポート版を取得していた）。そのあと、同じ版に固定した。固定したイメージでこの確認のコマンドを通した結果は [docs/world-boss-acceptance.md](world-boss-acceptance.md) にある
 - 競合時の `TransactionConflict`（取り消し理由）と `TransactionConflictException`。この版では一度も観察できなかった。実装では、条件不一致と同じく「読み直して再判定」に含めておくのが安全
 - `ClientRequestToken` によるトランザクションの冪等性、`TransactGetItems`、二次索引、TTL
 - `ChangeMessageVisibility`、FIFO キュー、デッドレターキュー、複数のワーカーによる同時受信
