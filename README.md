@@ -108,6 +108,8 @@ pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 サービスの絵は [AWS アーキテクチャアイコン](https://aws.amazon.com/jp/architecture/icons/) の配布物 `Icon-package_01302026` に含まれるサービスアイコンです。`src/web/design/icons/` に、配布物のファイルを加工せず同じファイル名で置いています。DynamoDB のアイコンは未配置で、文字だけの仮の表示です。
 
+サービスのアイコンは Amazon Web Services, Inc. またはその関連会社の著作物・商標です。kumuzu は AWS の公式・提携の製品ではありません。
+
 ### エミュレーターとテスト
 
 AWS Emulator はコンテナで動かします。証明書と認証情報は `.kumuzu/emulator/` に書き出され、利用統計の送信は切って起動します。
