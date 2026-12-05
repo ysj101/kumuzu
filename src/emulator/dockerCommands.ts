@@ -77,3 +77,19 @@ export const listRunningContainerArgs = (container: string = EMULATOR_CONTAINER)
   "--filter",
   `name=^${container}$`,
 ];
+
+// 止めた直後は、片付けが済むまで同じ名前で起動できない。片付け中のコンテナも数える
+export const listExistingContainerArgs = (container: string = EMULATOR_CONTAINER): string[] => [
+  "ps",
+  "--all",
+  "--quiet",
+  "--filter",
+  `name=^${container}$`,
+];
+
+export const runningVersionArgs = (container: string = EMULATOR_CONTAINER): string[] => [
+  "exec",
+  container,
+  "aws-emulator",
+  "-v",
+];
