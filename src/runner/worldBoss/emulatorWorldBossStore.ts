@@ -35,6 +35,7 @@ import {
   type PlainItem,
 } from "./storedItems.ts";
 import { waitUntilTableActive } from "./tableReadiness.ts";
+import { noItemsIfTableMissing } from "./missingTable.ts";
 import { ITEM_IS_NEW, readCancellation, verdictTransaction } from "./verdictTransaction.ts";
 import type { VerdictCommit, WorldBossStore } from "./worldBossStore.ts";
 
@@ -217,7 +218,7 @@ const operations = (client: DynamoDBClient): WorldBossStore => ({
   readAttackResult: (runId, attackId) => readAttackResult(client, runId, attackId),
   commitVerdict: (runId, verdict) => commitVerdict(client, runId, verdict),
   deleteRun: async (runId) => {
-    const items = await queryRunItems(client, runId);
+    const items = await noItemsIfTableMissing(() => queryRunItems(client, runId));
     await Promise.all(
       items.map((item) =>
         client.send(new DeleteItemCommand({ TableName: WORLD_BOSS_TABLE_NAME, Key: keyOf(item) })),

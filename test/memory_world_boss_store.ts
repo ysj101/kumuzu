@@ -74,7 +74,6 @@ export const createMemoryWorldBossStore = (): WorldBossStore => {
     },
     commitVerdict: async (runId, verdict) => commitToItems(itemsOf(runId), runId, verdict),
     deleteRun: async (runId) => {
-      requireTable();
       itemsByRunId.delete(runId);
     },
   };
