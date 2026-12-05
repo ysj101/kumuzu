@@ -14,6 +14,7 @@
     "emulator:stop": "node scripts/emulator.ts stop",
     "emulator:status": "node scripts/emulator.ts status",
     "emulator:verify-world-boss": "node scripts/worldBossSpike.ts",
+    "emulator:verify-world-boss-outage": "node scripts/worldBossOutage.ts",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
