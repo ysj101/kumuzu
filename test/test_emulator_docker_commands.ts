@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildImageArgs,
+  listExistingContainerArgs,
+  listRunningContainerArgs,
   rpmArchitecture,
   runContainerArgs,
+  runningVersionArgs,
 } from "../src/emulator/dockerCommands.ts";
 
 test("rpmArchitecture は Node.js の arch を配布パッケージの名前に直す", () => {
@@ -47,4 +50,18 @@ test("エミュレーター自身への引数はイメージ名の後ろに置�
   const imageIndex = args.lastIndexOf("kumuzu-aws-emulator");
 
   assert.deepEqual(args.slice(imageIndex + 1), ["--port", "9297"]);
+});
+
+test("listExistingContainerArgs は、起動中だけを数える引数に、止めたあと片付け中のコンテナも含める指定を足す", () => {
+  assert.deepEqual(
+    listExistingContainerArgs().filter((arg) => arg !== "--all"),
+    listRunningContainerArgs(),
+  );
+  assert.ok(listExistingContainerArgs().includes("--all"));
+  assert.ok(listExistingContainerArgs("another").includes("name=^another$"));
+});
+
+test("runningVersionArgs は、起動中のコンテナの中で版を表示させる", () => {
+  assert.deepEqual(runningVersionArgs(), ["exec", "kumuzu-aws-emulator", "aws-emulator", "-v"]);
+  assert.deepEqual(runningVersionArgs("another").slice(0, 2), ["exec", "another"]);
 });
