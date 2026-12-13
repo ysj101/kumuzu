@@ -8,5 +8,6 @@
 | ブラウザ内の指定（`?mode=browser`） | browser-mode | browser-orders-preparing.png、browser-world-boss-preparing.png |
 | タブの中の実行部（/verify/browser-runner/） | browser-runner | browser-runner.png |
 | ローカルでエミュレーターに届かないときの起動案内 | docker-down | docker-down.png |
+| Worker の Moto（/verify/browser-aws/） | aws-worker | worker-starting.png、worker-probe.png、worker-reopened.png |
 
 実行手順は [SKILL.md](../SKILL.md) を参照。docker の一回で上の二行を確認する。

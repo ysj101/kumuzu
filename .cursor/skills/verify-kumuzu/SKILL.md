@@ -35,6 +35,7 @@ node .cursor/skills/verify-kumuzu/scripts/drive.ts moto
 node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-mode
 node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-runner   # pnpm dev:web だけを起動して実行
 node .cursor/skills/verify-kumuzu/scripts/drive.ts docker-down      # エミュレーターに届かない実行部で実行
+node .cursor/skills/verify-kumuzu/scripts/drive.ts aws-worker       # pnpm dev:web だけを起動して実行
 ```
 
 必要な行だけ実行する。前者は注文配送のお題選択から購読、発行、固有 ID の受信まで、後者はページを開いて実測結果まで進める。失敗時は非ゼロ終了。Moto の DIFF は Docker との既知差分として別に報告する。
