@@ -21,7 +21,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "node --test \"test/test_*.ts\"",
-    "test:integration": "node --test \"test/integration/test_*.ts\""
+    "test:integration": "node --test \"test/integration/test_*.ts\"",
+    "spike:browser-moto": "node spike/browser-moto/measure.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1184.0",
@@ -40,7 +41,9 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "eslint": "^9.39.5",
+    "playwright": "1.65.2",
     "prettier": "^3.9.10",
+    "pyodide": "0.29.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.71.1",
     "vite": "^8.3.8"
