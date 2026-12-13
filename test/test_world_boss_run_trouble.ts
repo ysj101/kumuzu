@@ -9,11 +9,14 @@ import {
 
 test("エミュレーターに届かない失敗は接続断で、起動コマンドを添える", () => {
   assert.deepEqual(
-    troubleOfFailure({
-      status: "emulatorUnreachable",
-      reason: "connect ECONNREFUSED",
-      retryCommand: "pnpm emulator:start",
-    }),
+    troubleOfFailure(
+      {
+        status: "emulatorUnreachable",
+        reason: "connect ECONNREFUSED",
+        retryCommand: "pnpm emulator:start",
+      },
+      "AWS Emulator",
+    ),
     {
       category: "disconnected",
       message: "AWS Emulator に接続できません（connect ECONNREFUSED）",
@@ -22,11 +25,28 @@ test("エミュレーターに届かない失敗は接続断で、起動コマ�
   );
 });
 
+test("ブラウザ内の実行環境では、届かない相手をブラウザ内の AWS と示す", () => {
+  assert.deepEqual(
+    troubleOfFailure(
+      { status: "emulatorUnreachable", reason: "止まっています", retryCommand: "画面の「再試行」" },
+      "ブラウザ内の AWS（Moto）",
+    ),
+    {
+      category: "disconnected",
+      message: "ブラウザ内の AWS（Moto） に接続できません（止まっています）",
+      command: "画面の「再試行」",
+    },
+  );
+});
+
 test("それ以外の失敗は実行失敗で、理由をそのまま示す", () => {
-  assert.deepEqual(troubleOfFailure({ status: "failed", reason: "確定に失敗しました" }), {
-    category: "failed",
-    message: "確定に失敗しました",
-  });
+  assert.deepEqual(
+    troubleOfFailure({ status: "failed", reason: "確定に失敗しました" }, "AWS Emulator"),
+    {
+      category: "failed",
+      message: "確定に失敗しました",
+    },
+  );
 });
 
 test("構成の問題は設定不足で、問題の一覧をそのまま持つ", () => {

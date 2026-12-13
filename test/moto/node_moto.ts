@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { SNSClient } from "@aws-sdk/client-sns";
 import { SQSClient } from "@aws-sdk/client-sqs";
 import { loadPyodide } from "pyodide";
@@ -9,7 +10,10 @@ import { distributionManifestSchema } from "../../src/browserAws/distribution/ma
 import { browserAwsClientConfig, type SendToAws } from "../../src/browserAws/sdkRequestHandler.ts";
 import { BROWSER_MOTO_BACKEND } from "../../src/runner/awsBackend.ts";
 import type { MessagingGateway } from "../../src/runner/messagingGateway.ts";
+import { pauseFor } from "../../src/runner/browserRunner.ts";
 import { createSdkGateway } from "../../src/runner/sdkGateway.ts";
+import { createSdkWorldBossStore } from "../../src/runner/worldBoss/sdkWorldBossStore.ts";
+import type { WorldBossStore } from "../../src/runner/worldBoss/worldBossStore.ts";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..", "..");
 const manifest = distributionManifestSchema.parse(manifestJson);
@@ -53,4 +57,13 @@ export const rawMotoGateway = (): MessagingGateway =>
       sqs: new SQSClient(browserAwsClientConfig("sqs", sendToMoto)),
       sns: new SNSClient(browserAwsClientConfig("sns", sendToMoto)),
     }),
+  });
+
+// ブラウザ版と同じ組み立ての、Moto の DynamoDB に置く世界ボス戦の記録部
+export const motoWorldBossStore = (): WorldBossStore =>
+  createSdkWorldBossStore({
+    backend: BROWSER_MOTO_BACKEND,
+    checkHealth: async () => ({ reachable: true }),
+    openClient: async () => new DynamoDBClient(browserAwsClientConfig("dynamodb", sendToMoto)),
+    pause: pauseFor,
   });

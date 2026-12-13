@@ -13,6 +13,12 @@ export const EXECUTION_MODE_LABEL: Record<ExecutionMode, string> = {
   browser: "ブラウザ内（Moto）",
 };
 
+// 実行環境ごとの、AWS を模倣するものの名前。届かないときの案内に使う
+export const AWS_LABEL: Record<ExecutionMode, string> = {
+  local: "AWS Emulator",
+  browser: "ブラウザ内の AWS（Moto）",
+};
+
 // 静的に配るサイトにはローカル実行部が無いので、ブラウザ内だけを選べる
 export const availableExecutionModes = (staticSite: boolean): ExecutionMode[] =>
   staticSite ? ["browser"] : ["local", "browser"];

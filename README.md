@@ -114,7 +114,7 @@ pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 | 指定 | 実行環境 |
 |---|---|
 | なし、または `?mode=local` | ローカル。従来どおり `pnpm emulator:start` と `pnpm dev` を使う |
-| `?mode=browser`（例：http://127.0.0.1:5173/?mode=browser） | ブラウザ内。実行部（`src/runner` の Hono アプリ）と Moto の Worker をタブの中で動かし、`/api` へもローカル実行部へも送らない。注文配送（貼り付けた要件文の設計を含む）は Docker なしで試せる。世界ボス戦は [docs/browser-wasm-plan.md](docs/browser-wasm-plan.md) の途中で、入口で「まだ実行できません」と出て開けない |
+| `?mode=browser`（例：http://127.0.0.1:5173/?mode=browser） | ブラウザ内。実行部（`src/runner` の Hono アプリ）と Moto の Worker をタブの中で動かし、`/api` へもローカル実行部へも送らない。注文配送（貼り付けた要件文の設計を含む）と、世界ボス戦の同期の構成（E1）は Docker なしで試せる。世界ボス戦の E2〜E6 をブラウザ内で通す作業は [docs/browser-wasm-plan.md](docs/browser-wasm-plan.md) の途中 |
 
 ビルドの既定は環境変数 `VITE_KUMUZU_MODE`（`local` / `browser`）で変えられ、URL の `?mode=` がそれより優先します。`VITE_KUMUZU_STATIC_SITE=true` でビルドすると静的に配るサイトになり、ローカル実行部が無い前提でブラウザ内だけを選べます（`?mode=local` は無視し、`/api` へは送りません）。
 
