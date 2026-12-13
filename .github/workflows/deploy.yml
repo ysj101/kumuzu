@@ -1,0 +1,70 @@
+name: Deploy
+
+# main に入ったものを、ブラウザ内だけで動く静的サイトとして GitHub Pages に配る。
+# 戻すときは、Actions の画面からこのワークフローを手で実行し、ref に戻したいコミットやタグを渡す
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 配るコミット・タグ・ブランチ（空なら main）
+        required: false
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  PNPM_VERSION: 10.30.2
+  NODE_VERSION: 24
+  BASE_PATH: /kumuzu/
+
+jobs:
+  build:
+    name: 静的サイトを作って確かめる
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.sha }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: public/browser-aws
+          key: browser-aws-${{ hashFiles('src/browserAws/distribution/manifest.json') }}
+      - run: pnpm build:static --base ${{ env.BASE_PATH }}
+      - run: pnpm exec playwright install --with-deps chromium
+      # 配る前に、同じサブパスで配って両お題を開ける・外へ送らない・再訪で取り直さないことを確かめる
+      - run: pnpm test:static
+        env:
+          KUMUZU_STATIC_BASE: ${{ env.BASE_PATH }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: GitHub Pages へ配る
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

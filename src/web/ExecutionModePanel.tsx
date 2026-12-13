@@ -80,6 +80,13 @@ export const ExecutionModePanel = () => {
         <strong>{EXECUTION_MODE_LABEL[mode]}</strong>
         <EnvironmentStatus environment={environment} />
       </p>
+      {mode === "browser" && (
+        <p className="hint" data-lifetime="tab">
+          このタブの中だけで動きます。描いた構成、ブラウザ内の AWS
+          のリソース、実行の記録は、再読み込み・タブを閉じる・実行環境の切り替えで消え、別のタブとは共有しません。サーバーには何も送りません（初回は
+          Python と Moto の取得に少し時間がかかり、2 回目からはブラウザに残したものを使います）。
+        </p>
+      )}
       {others.length > 0 && target === null && (
         <div className="mode-choices">
           {others.map((other) => (
