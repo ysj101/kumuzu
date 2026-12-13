@@ -147,6 +147,7 @@ pnpm emulator:start && pnpm test:integration
 | `pnpm test` | 判断を含む処理を、エミュレーター無しで検証する |
 | `pnpm test:integration` | 起動中のエミュレーターに対して、窓口の契約と、世界ボス戦の E1〜E5、E6 のうち止めずに確かめられる部分を通す。作った項目とキューは片付ける |
 | `pnpm test:moto` | `pnpm browser-aws:vendor` で揃えた配布物から Node の中に Moto を起こし、ブラウザ内の窓口と保存先に、エミュレーターと同じ契約と世界ボス戦のシナリオを通す |
+| `pnpm test:browser` | 開発サーバーと Chromium を起こし、ブラウザ内の実行環境で、注文配送の流れと世界ボス戦の E1〜E6 を製品の画面（E5・E6 の一部は確認ページ）から動かす。期待値は結合試験と同じフィクスチャ。ページの外（`/api`・ローカル実行部・ほかのホスト）への要求があれば失敗にし、失敗した場面の画面を `.verify-evidence/browser-tests-<時刻>/` に残す。先に `pnpm browser-aws:vendor` が要る |
 | `pnpm emulator:verify-world-boss` | 世界ボス戦で使う DynamoDB と SQS の API を、別の名前と口で起動した確認用のコンテナで確かめる。`pnpm emulator:start` のコンテナには触れない |
 | `pnpm emulator:verify-world-boss-outage --stop-shared-emulator` | 世界ボス戦の E6 を通しで確かめる。**`pnpm emulator:start` のコンテナを止めて、同じイメージから起動し直す**ので、エミュレーター上のリソースはすべて消える。`--stop-shared-emulator` を付けなければ、止めるものを表示するだけで何も止めない |
 

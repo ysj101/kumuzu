@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Locator, Page } from "playwright";
+import { inBrowser, openInBrowserMode, useBrowserSession } from "./browser_harness.ts";
+
+useBrowserSession();
+
+const APPLY_TIMEOUT_MS = 60_000;
+
+const ordersPage = (page: Page) => {
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: typeof name === "string" });
+  const result = page.getByRole("region", { name: "結果を調べる" });
+  const queueRow = (name: string) =>
+    result.locator("li.queue-row", { has: page.locator(".queue-row-name", { hasText: name }) });
+  const add = async (kind: string, name: string): Promise<Locator> => {
+    await button(kind).click();
+    const field = page
+      .getByRole("article", { name: new RegExp(`^${kind}`) })
+      .last()
+      .getByLabel("名前");
+    await field.fill(name);
+    await field.press("Enter");
+    const named = page.getByRole("article", { name: `${kind} ${name}` });
+    await named.getByText(/利用可能/).waitFor({ timeout: APPLY_TIMEOUT_MS });
+    return named;
+  };
+  const connect = async (from: Locator, to: Locator, connectedCount: number) => {
+    await from.getByRole("button", { name: "つなぐ" }).click();
+    await to.getByRole("button", { name: "ここへつなぐ" }).click();
+    await page
+      .getByText("購読中", { exact: true })
+      .nth(connectedCount - 1)
+      .waitFor({ timeout: APPLY_TIMEOUT_MS });
+  };
+  const publish = async (orderId: string) => {
+    await page.getByLabel("入力先").selectOption({ label: "orders（SNS トピック）" });
+    await page.getByLabel("流すデータ").fill(JSON.stringify({ orderId }));
+    await button("トピックへ発行").click();
+    await page
+      .getByText(/API が受け付けた/)
+      .first()
+      .waitFor();
+  };
+  const receive = async (queue: string): Promise<string> => {
+    await queueRow(queue).getByRole("button", { name: "受信して調べる" }).click();
+    await queueRow(queue)
+      .getByText(/に調べた結果/)
+      .waitFor();
+    return queueRow(queue).locator(".fact").innerText();
+  };
+  const observationOf = (queue: string) => queueRow(queue).getAttribute("data-observation");
+  return { button, add, connect, publish, receive, observationOf };
+};
+
+test("ブラウザ内で、注文を発行して受信し、監査キューを足すと両方に同じ注文が届き、線を外すと届かない", async () => {
+  await inBrowser("orders", async (scene) => {
+    const { page } = scene;
+    const orders = ordersPage(page);
+    await openInBrowserMode(scene);
+    await orders.button(/注文を配送担当に知らせる/).click();
+    const topic = await orders.add("SNS トピック", "orders");
+    const shipping = await orders.add("SQS キュー", "shipping");
+    await orders.connect(topic, shipping, 1);
+
+    const first = `browser-test-${Date.now()}-1`;
+    await orders.publish(first);
+    assert.equal(await orders.observationOf("shipping"), "unobserved");
+    assert.match(await orders.receive("shipping"), new RegExp(first));
+
+    await page.getByText("追加要件を開く").click();
+    const audit = await orders.add("SQS キュー", "audit");
+    await orders.connect(topic, audit, 2);
+    const second = `browser-test-${Date.now()}-2`;
+    await orders.publish(second);
+    assert.match(await orders.receive("shipping"), new RegExp(second));
+    assert.equal(await orders.observationOf("audit"), "unobserved");
+    assert.match(await orders.receive("audit"), new RegExp(second));
+
+    const older = page.locator("details.run-configuration[data-same-as-current=false]").last();
+    await older.locator("summary").click();
+    assert.deepEqual(await older.locator("li").allInnerTexts(), [
+      "orders（SNS トピック） → shipping（SQS キュー）",
+    ]);
+
+    await page
+      .locator(".connection-label", { hasText: "audit" })
+      .getByRole("button", { name: "接続を外す" })
+      .click();
+    const third = `browser-test-${Date.now()}-3`;
+    await orders.publish(third);
+    assert.match(await orders.receive("shipping"), new RegExp(third));
+    const auditAfterRemoving = await orders.receive("audit");
+    assert.doesNotMatch(auditAfterRemoving, new RegExp(third));
+    assert.match(auditAfterRemoving, /メッセージは無かった/);
+  });
+});

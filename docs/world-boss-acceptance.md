@@ -178,7 +178,7 @@ E6 は、確認の中身（`scripts/worldBossOutage/outageChecks.ts`）を一つ
 
 ## ブラウザ内の実行環境での確認
 
-ローカル実行部と Docker のエミュレーターを使わずに、ブラウザ内の実行環境（`?mode=browser`。実行部と Moto をタブの中で動かす）で確かめたもの。E2〜E6 は順に足していく（[docs/browser-wasm-plan.md](browser-wasm-plan.md)）。
+ローカル実行部と Docker のエミュレーターを使わずに、ブラウザ内の実行環境（`?mode=browser`。実行部と Moto をタブの中で動かす）で確かめたもの。下の画面の操作は、`pnpm test:browser`（`test/browser/test_browser_world_boss.ts`）で繰り返せる。そこでは、結合試験と同じフィクスチャ（`test/world_boss_fixtures.ts`）の期待（確定HP・状態バージョン・勝者・端末の表示）と、画面に出た値を突き合わせる。
 
 | 確認 | 操作 | 観察した結果 |
 |---|---|---|
