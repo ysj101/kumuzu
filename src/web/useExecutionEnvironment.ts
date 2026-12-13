@@ -1,24 +1,8 @@
 import { useEffect, useState } from "react";
-import { fetchEmulatorStatus } from "./runnerClient.ts";
+import { activeRuntime } from "./runtime/activeRuntime.ts";
+import type { ExecutionEnvironment } from "./runtime/executionEnvironment.ts";
 
 const POLL_INTERVAL_MS = 4000;
-
-export type ExecutionEnvironment =
-  | { state: "checking" }
-  | { state: "ready" }
-  | { state: "emulatorDown"; reason: string; retryCommand: string }
-  | { state: "runnerDown" };
-
-const readEnvironment = async (): Promise<ExecutionEnvironment> => {
-  try {
-    const status = await fetchEmulatorStatus();
-    return status.reachable
-      ? { state: "ready" }
-      : { state: "emulatorDown", reason: status.reason, retryCommand: status.retryCommand };
-  } catch {
-    return { state: "runnerDown" };
-  }
-};
 
 export const useExecutionEnvironment = (): ExecutionEnvironment => {
   const [environment, setEnvironment] = useState<ExecutionEnvironment>({ state: "checking" });
@@ -26,7 +10,7 @@ export const useExecutionEnvironment = (): ExecutionEnvironment => {
   useEffect(() => {
     const subscription = { active: true };
     const refresh = async () => {
-      const latest = await readEnvironment();
+      const latest = await activeRuntime().readEnvironment();
       if (subscription.active) {
         setEnvironment(latest);
       }

@@ -1,7 +1,6 @@
 import type { ConfigurationProblem } from "../../domain/worldBoss/configurationResolution.ts";
 import type { RunFailure } from "../../domain/worldBoss/run.ts";
-
-export const RUNNER_START_COMMAND = "pnpm dev";
+import { RUNNER_START_COMMAND } from "../runtime/executionEnvironment.ts";
 
 // 実行できなかった理由。接続断・設定不足・実行失敗を混ぜて見せないために分ける
 export type RunTrouble =

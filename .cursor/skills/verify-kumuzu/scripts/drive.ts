@@ -2,7 +2,8 @@ import { mkdir } from "node:fs/promises";
 import { chromium, type Page } from "playwright";
 
 const mode = process.argv[2];
-if (mode !== "docker" && mode !== "moto") throw Error("drive.ts docker | moto");
+const modes = ["docker", "moto", "browser-mode"];
+if (!mode || !modes.includes(mode)) throw Error("drive.ts " + modes.join(" | "));
 const dir = ".verify-evidence/" + mode + "-" + Date.now();
 await mkdir(dir, { recursive: true });
 console.log(dir);
@@ -55,11 +56,39 @@ async function moto(page: Page) {
   console.log(result);
 }
 
+// ?mode=browser では、/api にもローカル実行部にも送らずに準備中を示す
+async function browserMode(page: Page) {
+  const leaked: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/api") || url.port === "8787") leaked.push(request.url());
+  });
+  await page.goto("http://127.0.0.1:5173/?mode=browser");
+  await page.getByRole("button", { name: /注文を配送担当に知らせる/ }).click();
+  await page.getByRole("status").getByText("準備中です（未初期化）", { exact: false }).waitFor();
+  // 状態の読み直し（4 秒ごと）が一巡するまで待ってから送信を数える
+  await page.waitForTimeout(5000);
+  await capture(page, "browser-orders-preparing");
+  await page.getByRole("button", { name: "お題を選び直す" }).click();
+  await page.getByRole("button", { name: /世界ボス戦/ }).click();
+  await page.getByRole("status").getByText("準備中です（未初期化）", { exact: false }).waitFor();
+  await page.waitForTimeout(5000);
+  await capture(page, "browser-world-boss-preparing");
+  if (leaked.length > 0) throw Error("ブラウザ内の指定で送信があった: " + leaked.join(", "));
+  console.log("ブラウザ内の指定で /api・8787 への送信 0 件");
+}
+
+const scenarios: Record<string, (page: Page) => Promise<void>> = {
+  docker: order,
+  moto,
+  "browser-mode": browserMode,
+};
+
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
   try {
-    await (mode === "docker" ? order : moto)(page);
+    await scenarios[mode]?.(page);
   } catch (error) {
     await capture(page, "failure");
     throw error;
