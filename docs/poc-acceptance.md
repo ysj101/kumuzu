@@ -13,7 +13,7 @@ spec.md §5 の 6 場面を、`pnpm emulator:start` と `pnpm dev` で起動し�
 
 ## ブラウザ内の実行環境での確認
 
-同じ流れを、ローカル実行部と Docker のエミュレーターを使わずに、ブラウザ内の実行環境（`?mode=browser`。実行部と Moto をタブの中で動かす）で確かめた。操作は `node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-orders`（`pnpm browser-aws:vendor` と `pnpm dev:web` のあと）。
+同じ流れを、ローカル実行部と Docker のエミュレーターを使わずに、ブラウザ内の実行環境（`?mode=browser`。実行部と Moto をタブの中で動かす）で確かめた。操作は `node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-orders`（`pnpm browser-aws:vendor` と `pnpm dev:web` のあと）。同じ流れを `pnpm test:browser`（`test/browser/test_browser_orders.ts`）で繰り返せる。
 
 | 確認場面 | 観察した結果 |
 |---|---|
@@ -36,4 +36,4 @@ spec.md §5 の 6 場面を、`pnpm emulator:start` と `pnpm dev` で起動し�
 
 - `pnpm test`：判断を含む処理（接続ルール、リソース名、反映の計画、実行と履歴、未確認の判定など）を、エミュレーター無しで検証する
 - `pnpm emulator:start && pnpm test:integration`：テスト用のメモリ内実装と同じ検証を、本物のエミュレーターに通す
-- 画面の操作を自動で繰り返すテストは、リポジトリに入れていない。上の表は、この記録を書いたときに行った操作の結果
+- 画面の操作を自動で繰り返すテストは、ブラウザ内の実行環境の分だけ入れた（`pnpm test:browser`）。ローカル（Docker）の画面の表は、この記録を書いたときに行った操作の結果

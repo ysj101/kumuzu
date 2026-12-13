@@ -140,7 +140,9 @@ const Comparison = ({ observation, terminals, notifications, labels }: Compariso
       <tr>
         <th scope="row">バージョン</th>
         {observation.status === "observed" && (
-          <td>状態バージョン {observation.confirmed.boss.stateVersion}</td>
+          <td data-state-version={observation.confirmed.boss.stateVersion}>
+            状態バージョン {observation.confirmed.boss.stateVersion}
+          </td>
         )}
         {terminals.map(({ display }) => (
           <td key={display.playerId}>最終受信 {display.lastReceivedVersion}</td>
