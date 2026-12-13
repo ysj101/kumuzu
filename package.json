@@ -22,7 +22,10 @@
     "format:check": "prettier --check .",
     "test": "node --test \"test/test_*.ts\"",
     "test:integration": "node --test \"test/integration/test_*.ts\"",
-    "spike:browser-moto": "node spike/browser-moto/measure.ts"
+    "spike:browser-moto": "node spike/browser-moto/measure.ts",
+    "browser-aws:vendor": "node scripts/browserAws/vendor.ts",
+    "browser-aws:resolve": "node scripts/browserAws/resolveDistribution.ts",
+    "browser-aws:measure": "node scripts/browserAws/measure.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1184.0",

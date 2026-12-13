@@ -1,0 +1,294 @@
+{
+  "distributionVersion": "pyodide-0.29.3-moto-5.2.7-r1",
+  "pyodideVersion": "0.29.3",
+  "core": [
+    {
+      "fileName": "pyodide.asm.js",
+      "sha256": "1263f02b5b26099b96112378156f242dd98b39a8201ba7765e5fe3d455c5ce91"
+    },
+    {
+      "fileName": "pyodide.asm.wasm",
+      "sha256": "e2f4ee75b325e35eb31bfb8c613d4dd5098f5502c156a97847686875b5025480"
+    },
+    {
+      "fileName": "python_stdlib.zip",
+      "sha256": "4298b6ee445cb724c3973437da47789752b9e6ff4e26619026b283ec801fc46b"
+    }
+  ],
+  "lockFile": {
+    "fileName": "pyodide-lock.json",
+    "sha256": "fc0d48851ba04d6d0abfbc7b8a85f51d84f9f8b60c1fd3c01052c73aacc1e911"
+  },
+  "packages": [
+    {
+      "fileName": "blinker-1.9.0-py3-none-any.whl",
+      "sha256": "ba0efaa9080b619ff2f3459d1d500c57bddea4a6b424b60a91141db6fd2f08bc",
+      "name": "blinker",
+      "version": "1.9.0",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/10/cb/f2ad4230dc2eb1a74edf38f1a38b9b52277f75bef262d8908e60d957e13c/blinker-1.9.0-py3-none-any.whl",
+      "license": "MIT License"
+    },
+    {
+      "fileName": "boto3-1.44.23-py3-none-any.whl",
+      "sha256": "f26832f5e8cc798122c6933390256bf08c741e3b28ec58054dad1947b0d2364f",
+      "name": "boto3",
+      "version": "1.44.23",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/17/22/3ae62a38bd9a4399f3e52ad131548c0c5bf2f93ea1525aa2d5cce0529630/boto3-1.44.23-py3-none-any.whl",
+      "license": "Apache-2.0"
+    },
+    {
+      "fileName": "botocore-1.44.23-py3-none-any.whl",
+      "sha256": "881ae605df66fd9e45da8c8147ca20807a553bdf253da7432321db5c51b4bac8",
+      "name": "botocore",
+      "version": "1.44.23",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/60/8a/c4f06447ec238413a350937f96ad88bd00f2b820a70a0e5a98f7a6f9f7b5/botocore-1.44.23-py3-none-any.whl",
+      "license": "Apache-2.0"
+    },
+    {
+      "fileName": "certifi-2026.1.4-py3-none-any.whl",
+      "sha256": "f4a28d9afc3e7f15bed4437710794d5c439d7f3aab1310767eea26eae3be534d",
+      "name": "certifi",
+      "version": "2026.1.4",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/certifi-2026.1.4-py3-none-any.whl",
+      "license": "Mozilla Public License 2.0 (MPL 2.0)"
+    },
+    {
+      "fileName": "cffi-1.17.1-cp313-cp313-pyodide_2025_0_wasm32.whl",
+      "sha256": "a91747e5e4d982e7e7b2f158f2d06302c4205198ccec688e34b9c310e4417da7",
+      "name": "cffi",
+      "version": "1.17.1",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/cffi-1.17.1-cp313-cp313-pyodide_2025_0_wasm32.whl",
+      "license": "MIT License"
+    },
+    {
+      "fileName": "charset_normalizer-3.4.4-py3-none-any.whl",
+      "sha256": "3ad3f0d6ba052549bf375d0137b3a218bcf2914e8f08db7fa5436561404f3a36",
+      "name": "charset-normalizer",
+      "version": "3.4.4",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/charset_normalizer-3.4.4-py3-none-any.whl",
+      "license": "MIT"
+    },
+    {
+      "fileName": "click-8.3.1-py3-none-any.whl",
+      "sha256": "d3a6a60612e8940fc1396f5095d823520f14d65621adb5d8739b9b3f300276ae",
+      "name": "click",
+      "version": "8.3.1",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/click-8.3.1-py3-none-any.whl",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "fileName": "cryptography-46.0.3-cp313-abi3-pyodide_2025_0_wasm32.whl",
+      "sha256": "8dcec3549f85ea9df0941f75339fa5539d3b4a87ea0a47ab1957fd30c3878419",
+      "name": "cryptography",
+      "version": "46.0.3",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/cryptography-46.0.3-cp313-abi3-pyodide_2025_0_wasm32.whl",
+      "license": "Apache-2.0 OR BSD-3-Clause"
+    },
+    {
+      "fileName": "docker-7.2.0-py3-none-any.whl",
+      "sha256": "a3f45fdeb9165e2d25d9a1d02ddf3bc70fb572cf5ebbf9b58558c22caf29b71f",
+      "name": "docker",
+      "version": "7.2.0",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/75/23/529140fe1aab80fc6992f93a706deec709140a6397439139a054e1515c45/docker-7.2.0-py3-none-any.whl",
+      "license": "Apache-2.0"
+    },
+    {
+      "fileName": "flask-3.1.3-py3-none-any.whl",
+      "sha256": "f4bcbefc124291925f1a26446da31a5178f9483862233b23c0c96a20701f670c",
+      "name": "Flask",
+      "version": "3.1.3",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/7f/9c/34f6962f9b9e9c71f6e5ed806e0d0ff03c9d1b0b2340088a0cf4bce09b18/flask-3.1.3-py3-none-any.whl",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "fileName": "flask_cors-6.0.5-py3-none-any.whl",
+      "sha256": "68fcf75693e961f3af26683b23c4b9a8fb6b64de17d20d0c37b95e8de7ab2ed8",
+      "name": "flask-cors",
+      "version": "6.0.5",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/49/55/5bb1a2d918e9f02f131e47a59032bae70e48050e986e941511fd737a935c/flask_cors-6.0.5-py3-none-any.whl",
+      "license": "MIT"
+    },
+    {
+      "fileName": "idna-3.10-py3-none-any.whl",
+      "sha256": "72da788d7a6d3e363535aba1be2658fd21bda5038f2eb0976ce6cb5186942bd6",
+      "name": "idna",
+      "version": "3.10",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/idna-3.10-py3-none-any.whl",
+      "license": "BSD License"
+    },
+    {
+      "fileName": "itsdangerous-2.2.0-py3-none-any.whl",
+      "sha256": "c6242fc49e35958c8b15141343aa660db5fc54d4f13a1db01a3f5891b98700ef",
+      "name": "itsdangerous",
+      "version": "2.2.0",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl",
+      "license": "BSD License"
+    },
+    {
+      "fileName": "jinja2-3.1.6-py3-none-any.whl",
+      "sha256": "56b8a136e2140cb9ce2e2e7c8ed138a795ec1f6ea97fdd4319d46ed9193ab9d2",
+      "name": "Jinja2",
+      "version": "3.1.6",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/jinja2-3.1.6-py3-none-any.whl",
+      "license": "BSD License"
+    },
+    {
+      "fileName": "jmespath-1.1.0-py3-none-any.whl",
+      "sha256": "a5663118de4908c91729bea0acadca56526eb2698e83de10cd116ae0f4e97c64",
+      "name": "jmespath",
+      "version": "1.1.0",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/14/2f/967ba146e6d58cf6a652da73885f52fc68001525b4197effc174321d70b4/jmespath-1.1.0-py3-none-any.whl",
+      "license": "MIT License"
+    },
+    {
+      "fileName": "libopenssl-1.1.1w.zip",
+      "sha256": "eaec7126f466a33ea4121fd230211bb01e9ad1c5748f3cd0b4b1c8677b4ac90a",
+      "name": "libopenssl",
+      "version": "1.1.1w",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/libopenssl-1.1.1w.zip",
+      "license": "OpenSSL License / SSLeay License（OpenSSL 1.1.1）"
+    },
+    {
+      "fileName": "markupsafe-3.0.2-cp313-cp313-pyodide_2025_0_wasm32.whl",
+      "sha256": "2b480f742c99c45c9e0f7402ae6d0fa531284a3aa34da4b8982c37809c9b4d07",
+      "name": "MarkupSafe",
+      "version": "3.0.2",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/markupsafe-3.0.2-cp313-cp313-pyodide_2025_0_wasm32.whl",
+      "license": "BSD License"
+    },
+    {
+      "fileName": "moto-5.2.7-py3-none-any.whl",
+      "sha256": "188e1a02cbc28a3d9ac51a41e924f911316e69c2a651cb7fd30791268d289cb9",
+      "name": "moto",
+      "version": "5.2.7",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/d0/ea/9a2fcb0c605fdc916581c0fd6358de9342f0c004ed65076db162641a2024/moto-5.2.7-py3-none-any.whl",
+      "license": "Apache-2.0"
+    },
+    {
+      "fileName": "py_partiql_parser-0.6.3-py2.py3-none-any.whl",
+      "sha256": "deb0769c3346179d2f590dcbde556f708cdb929059fb654bad75f4cf6e07f582",
+      "name": "py-partiql-parser",
+      "version": "0.6.3",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/c9/33/a7cbfccc39056a5cf8126b7aab4c8bafbedd4f0ca68ae40ecb627a2d2cd3/py_partiql_parser-0.6.3-py2.py3-none-any.whl",
+      "license": "MIT"
+    },
+    {
+      "fileName": "pycparser-2.22-py3-none-any.whl",
+      "sha256": "778a41679914eee8499ce3d37a8d15d808d8972e70aa02eef13ac59649559aaa",
+      "name": "pycparser",
+      "version": "2.22",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/pycparser-2.22-py3-none-any.whl",
+      "license": "BSD License"
+    },
+    {
+      "fileName": "python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
+      "sha256": "ddca13fc1046572701872b9517622b57f847c77eea4bf9fdc995256e6c82beaf",
+      "name": "python-dateutil",
+      "version": "2.9.0.post0",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
+      "license": "BSD License, Apache Software License"
+    },
+    {
+      "fileName": "pyyaml-6.0.2-cp313-cp313-pyodide_2025_0_wasm32.whl",
+      "sha256": "d0b3d100f3ebe90c0ea62f04d9ac2d3c38ca0023be5d240ef92c77b94c9495f8",
+      "name": "pyyaml",
+      "version": "6.0.2",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/pyyaml-6.0.2-cp313-cp313-pyodide_2025_0_wasm32.whl",
+      "license": "MIT License"
+    },
+    {
+      "fileName": "requests-2.32.4-py3-none-any.whl",
+      "sha256": "1e5c14010785e00a8d8bbb1874fd9382b2de21d6b81cbe07588c49f7a39393ef",
+      "name": "requests",
+      "version": "2.32.4",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/requests-2.32.4-py3-none-any.whl",
+      "license": "Apache Software License"
+    },
+    {
+      "fileName": "responses-0.26.3-py3-none-any.whl",
+      "sha256": "74474f799334ac4f37d93b6437ecc3bb1bb5c77a8d31780a338643be2dce0af8",
+      "name": "responses",
+      "version": "0.26.3",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/6d/86/ca7958de70cb0752350575e98229368a3a2f746a2942034b3364e17312bb/responses-0.26.3-py3-none-any.whl",
+      "license": "Apache-2.0"
+    },
+    {
+      "fileName": "s3transfer-0.19.3-py3-none-any.whl",
+      "sha256": "24eb7535804306355e31c952a90022bf5b2f9d760f9a11062c7493a217c08553",
+      "name": "s3transfer",
+      "version": "0.19.3",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/e2/a4/88f9e10498759121060b8050a1554753dfc04df39bbbcc7aad9ecc8d9440/s3transfer-0.19.3-py3-none-any.whl",
+      "license": "Apache Software License"
+    },
+    {
+      "fileName": "six-1.17.0-py2.py3-none-any.whl",
+      "sha256": "1f715fc699e802b31e53290ead6c16a4d6a8da462a225d2e06097fce45ab70b9",
+      "name": "six",
+      "version": "1.17.0",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/six-1.17.0-py2.py3-none-any.whl",
+      "license": "MIT License"
+    },
+    {
+      "fileName": "ssl-1.0.0-cp313-cp313-pyodide_2025_0_wasm32.whl",
+      "sha256": "23a3fe862983d6798a51a0a63ac55356891751084927a7bde979dc4d6d52e0b5",
+      "name": "ssl",
+      "version": "1.0.0",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/ssl-1.0.0-cp313-cp313-pyodide_2025_0_wasm32.whl",
+      "license": "PSF-2.0（CPython 標準ライブラリ）"
+    },
+    {
+      "fileName": "urllib3-2.5.0-py3-none-any.whl",
+      "sha256": "ae930887b25087f9ba80e06d57b22c7c047c0d5db3fca3df6e932cdebbb77ad6",
+      "name": "urllib3",
+      "version": "2.5.0",
+      "source": "pyodide",
+      "sourceUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/urllib3-2.5.0-py3-none-any.whl",
+      "license": "MIT"
+    },
+    {
+      "fileName": "werkzeug-3.1.9-py3-none-any.whl",
+      "sha256": "6392e50c78460ba618e5b21f08a71f59c99ce99cdc6cf6e3dd7e6ccca8754fab",
+      "name": "Werkzeug",
+      "version": "3.1.9",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/a1/38/df03f564f43cec2684823f3cccae1a652ee7face1cbaa76fb223096e64d7/werkzeug-3.1.9-py3-none-any.whl",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "fileName": "xmltodict-1.1.1-py3-none-any.whl",
+      "sha256": "6bf5d7f787c3faa3d6925421162bc403bc8bc8294a915cbf710b23f3b7beed96",
+      "name": "xmltodict",
+      "version": "1.1.1",
+      "source": "pypi",
+      "sourceUrl": "https://files.pythonhosted.org/packages/47/9d/7ebe9cb05267a65a8217f724aea0e50071a084402e6e0f76f51434d94c2e/xmltodict-1.1.1-py3-none-any.whl",
+      "license": "MIT"
+    }
+  ]
+}

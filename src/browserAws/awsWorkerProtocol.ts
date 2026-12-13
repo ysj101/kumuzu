@@ -37,9 +37,18 @@ export const toWorkerMessageSchema = z.object({
 });
 export type ToWorkerMessage = z.infer<typeof toWorkerMessageSchema>;
 
+// 起動に使った配布物の版と、キャッシュから渡した・取得した・壊れていて取り直した件数
+export const distributionReportSchema = z.object({
+  distributionVersion: z.string(),
+  fromCache: z.number().int(),
+  fetched: z.number().int(),
+  refetched: z.number().int(),
+});
+export type DistributionReport = z.infer<typeof distributionReportSchema>;
+
 export const fromWorkerMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("stage"), stage: startupStageSchema }),
-  z.object({ type: z.literal("ready") }),
+  z.object({ type: z.literal("ready"), distribution: distributionReportSchema }),
   z.object({ type: z.literal("startFailed"), reason: z.string() }),
   z.object({
     type: z.literal("response"),

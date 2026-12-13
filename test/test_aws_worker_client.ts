@@ -18,6 +18,9 @@ const REQUEST: SerializedRequest = {
 
 const responseOf = (body: string) => ({ statusCode: 200, headers: {}, body });
 
+const DISTRIBUTION = { distributionVersion: "v1", fromCache: 30, fetched: 4, refetched: 0 };
+const READY = { type: "ready", distribution: DISTRIBUTION };
+
 const fakeWorker = () => {
   const sent: ToWorkerMessage[] = [];
   const terminated = { count: 0 };
@@ -47,15 +50,15 @@ test("起動段階と準備完了を順に知らせる", () => {
   events.receive({ type: "stage", stage: "loadingPython" });
   events.receive({ type: "stage", stage: "installingPackages" });
   events.receive({ type: "stage", stage: "startingMoto" });
-  events.receive({ type: "ready" });
+  events.receive(READY);
 
   assert.deepEqual(states, [
     { status: "starting", stage: "loadingPython" },
     { status: "starting", stage: "installingPackages" },
     { status: "starting", stage: "startingMoto" },
-    { status: "ready" },
+    { status: "ready", distribution: DISTRIBUTION },
   ]);
-  assert.deepEqual(client.state(), { status: "ready" });
+  assert.deepEqual(client.state(), { status: "ready", distribution: DISTRIBUTION });
 });
 
 test("起動中の依頼も送り、応答は要求 ID で元の依頼へ返す（順不同でも混ざらない）", async () => {
@@ -91,7 +94,7 @@ test("失敗した依頼だけを、その理由で失敗させる", async () =>
 
 test("破棄すると、応答待ちの依頼を失敗させ、以後の依頼は送らずに断る", async () => {
   const { client, sent, terminated, events } = fakeWorker();
-  events.receive({ type: "ready" });
+  events.receive(READY);
 
   const waiting = client.send("sns", REQUEST);
   client.terminate();
@@ -108,7 +111,7 @@ test("異常終了と起動失敗は、応答待ちの依頼をその理由で�
   const crashed = fakeWorker();
   const waiting = crashed.client.send("sqs", REQUEST);
   crashed.events.crash("out of memory");
-  crashed.events.receive({ type: "ready" });
+  crashed.events.receive(READY);
 
   await assert.rejects(waiting, { message: "異常終了しました: out of memory" });
   assert.deepEqual(crashed.client.state(), {
@@ -151,6 +154,7 @@ test("読めない知らせと、知らない要求 ID への応答は無視す�
   [
     null,
     "ready",
+    { type: "ready" },
     { type: "unknown" },
     { type: "stage", stage: "flying" },
     { type: "response", requestId: "1", response: responseOf("x") },

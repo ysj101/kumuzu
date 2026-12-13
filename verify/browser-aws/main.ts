@@ -11,9 +11,14 @@ import {
   type AwsWorkerClient,
   type AwsWorkerState,
 } from "../../src/browserAws/awsWorkerClient.ts";
+import manifestJson from "../../src/browserAws/distribution/manifest.json";
+import { distributionManifestSchema } from "../../src/browserAws/distribution/manifestSchema.ts";
+import { distributionCacheName } from "../../src/browserAws/distributionCache.ts";
 import { browserAwsClientConfig } from "../../src/browserAws/sdkRequestHandler.ts";
 
 const LEFTOVER_QUEUE = "kumuzu-leftover";
+const CORRUPTED_PACKAGE = "botocore";
+const manifest = distributionManifestSchema.parse(manifestJson);
 
 const element = (id: string): HTMLElement => {
   const found = document.getElementById(id);
@@ -56,6 +61,13 @@ const watch = (client: AwsWorkerClient): void => {
   const show = (state: AwsWorkerState) => {
     element("state").textContent = describeState(state);
     document.body.dataset.state = state.status;
+    if (state.status === "ready") {
+      document.body.dataset.readyAtMs ??= String(Math.round(performance.now()));
+      const { distributionVersion, fromCache, fetched, refetched } = state.distribution;
+      element("distribution").textContent =
+        `${distributionVersion}（キャッシュから ${fromCache} 件、取得 ${fetched} 件、壊れていて取り直し ${refetched} 件）`;
+      document.body.dataset.distribution = JSON.stringify(state.distribution);
+    }
     log(`状態: ${describeState(state)}`);
   };
   show(client.state());
@@ -118,11 +130,33 @@ const reopen = async (): Promise<void> => {
   document.body.dataset.reopen = JSON.stringify({ queues: queueUrls.length, lookup });
 };
 
+// 同じオリジンのページから、Worker が使う版のキャッシュにある wheel を書き換えてから開き直す
+const corruptAndReopen = async (): Promise<void> => {
+  const target = manifest.packages.find(({ name }) => name === CORRUPTED_PACKAGE);
+  if (target === undefined) {
+    throw new Error(`${CORRUPTED_PACKAGE} が配布物の一覧にありません`);
+  }
+  const cache = await caches.open(distributionCacheName(manifest.distributionVersion));
+  const url = new URL(
+    `${import.meta.env.BASE_URL}browser-aws/${manifest.distributionVersion}/${target.fileName}`,
+    window.location.href,
+  ).href;
+  await cache.put(url, new Response("壊れた中身"));
+  log(`キャッシュの ${target.fileName} を壊した`);
+  delete document.body.dataset.distribution;
+  current.client.terminate();
+  current.client = startAwsWorker();
+  watch(current.client);
+  await whenReady(current.client);
+};
+
 const button = (id: string): HTMLElement => element(id);
 
 void whenReady(current.client).then(() => {
   button("probe").removeAttribute("disabled");
   button("reopen").removeAttribute("disabled");
+  button("corrupt").removeAttribute("disabled");
 });
+button("corrupt").addEventListener("click", () => void corruptAndReopen());
 button("probe").addEventListener("click", () => void runProbe());
 button("reopen").addEventListener("click", () => void reopen());
