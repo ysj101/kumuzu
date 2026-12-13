@@ -1,34 +1,30 @@
-import type { ExecutionEnvironment } from "./useExecutionEnvironment.ts";
+import { activeRuntime } from "./runtime/activeRuntime.ts";
+import type { ExecutionEnvironment, Recovery } from "./runtime/executionEnvironment.ts";
 
-const RUNNER_START_COMMAND = "pnpm dev";
-
-type Notice = { message: string; command: string };
-
-const noticeOf = (environment: ExecutionEnvironment): Notice | undefined => {
-  if (environment.state === "emulatorDown") {
-    return {
-      message: `AWS Emulator に接続できません（${environment.reason}）。起動すると、失敗した要素を再試行できます。`,
-      command: environment.retryCommand,
-    };
-  }
-  if (environment.state === "runnerDown") {
-    return {
-      message: "ローカル実行部に接続できません。起動し直してください。",
-      command: RUNNER_START_COMMAND,
-    };
-  }
-  return undefined;
-};
+const RecoveryAction = ({ recovery }: { recovery: Recovery }) =>
+  recovery.kind === "command" ? (
+    <code>{recovery.command}</code>
+  ) : (
+    <button type="button" onClick={() => activeRuntime().retry()}>
+      再試行
+    </button>
+  );
 
 export const EnvironmentNotice = ({ environment }: { environment: ExecutionEnvironment }) => {
-  const notice = noticeOf(environment);
-  if (notice === undefined) {
-    return null;
+  if (environment.state === "preparing") {
+    return (
+      <div className="environment-notice" role="status">
+        <span>ブラウザ内の実行環境を準備中です（{environment.stage}）。</span>
+      </div>
+    );
   }
-  return (
-    <div className="environment-notice" role="alert">
-      <span>{notice.message}</span>
-      <code>{notice.command}</code>
-    </div>
-  );
+  if (environment.state === "unavailable") {
+    return (
+      <div className="environment-notice" role="alert">
+        <span>{environment.reason}</span>
+        <RecoveryAction recovery={environment.recovery} />
+      </div>
+    );
+  }
+  return null;
 };

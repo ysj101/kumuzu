@@ -107,6 +107,17 @@ pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 画面は `src/web`、ローカル実行部は `src/runner`、両方が使う純粋関数は `src/domain` にあります（世界ボス戦は、それぞれの下の `worldBoss/`）。ブラウザは実行部の API だけを呼び、エミュレーターの認証情報は実行部だけが読みます。実行部は http://127.0.0.1:8787 で待ち受けます（`src/runner/address.ts` の定数）。
 
+### 実行環境の切り替え（開発中）
+
+実行部の届け先は、実行環境ごとに選べます。既定はローカル（Vite の `/api` 中継 → ローカル実行部 → Docker の AWS Emulator）です。
+
+| 指定 | 実行環境 |
+|---|---|
+| なし、または `?mode=local` | ローカル。従来どおり `pnpm emulator:start` と `pnpm dev` を使う |
+| `?mode=browser`（例：http://127.0.0.1:5173/?mode=browser） | ブラウザ内。`/api` へもローカル実行部へも送らない。実行部をブラウザ内で動かす作業は [docs/browser-wasm-plan.md](docs/browser-wasm-plan.md) の途中で、今は「準備中（未初期化）」と表示するだけ |
+
+ビルドの既定は環境変数 `VITE_KUMUZU_MODE`（`local` / `browser`）で変えられ、URL の `?mode=` がそれより優先します。
+
 サービスの絵は [AWS アーキテクチャアイコン](https://aws.amazon.com/jp/architecture/icons/) の配布物 `Icon-package_01302026` に含まれるサービスアイコンです。`src/web/design/icons/` に、配布物のファイルを加工せず同じファイル名で置いています。DynamoDB のアイコンは未配置で、文字だけの仮の表示です。
 
 サービスのアイコンは Amazon Web Services, Inc. またはその関連会社の著作物・商標です。kumuzu は AWS の公式・提携の製品ではありません。

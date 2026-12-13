@@ -32,6 +32,7 @@ pnpm spike:browser-moto --serve
 ```sh
 node .cursor/skills/verify-kumuzu/scripts/drive.ts docker
 node .cursor/skills/verify-kumuzu/scripts/drive.ts moto
+node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-mode
 ```
 
 必要な行だけ実行する。前者は注文配送のお題選択から購読、発行、固有 ID の受信まで、後者はページを開いて実測結果まで進める。失敗時は非ゼロ終了。Moto の DIFF は Docker との既知差分として別に報告する。
