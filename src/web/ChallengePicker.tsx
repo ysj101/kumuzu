@@ -5,6 +5,9 @@ import {
   type Challenge,
 } from "../domain/challenge.ts";
 import { WORLD_BOSS_CHALLENGE } from "../domain/worldBoss/challenge.ts";
+import { ExecutionModePanel } from "./ExecutionModePanel.tsx";
+import { activeRuntime } from "./runtime/activeRuntime.ts";
+import { unsupportedReasonOf } from "./runtime/challengeSupport.ts";
 
 type ChallengePickerProps = {
   onOpen: (challenge: Challenge) => void;
@@ -14,6 +17,9 @@ type ChallengePickerProps = {
 export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProps) => {
   const [pastedText, setPastedText] = useState("");
   const pastedChallenge = challengeFromPastedText(pastedText);
+  const { mode } = activeRuntime();
+  const designUnsupported = unsupportedReasonOf(mode, "design");
+  const worldBossUnsupported = unsupportedReasonOf(mode, "worldBoss");
 
   return (
     <main className="picker">
@@ -22,29 +28,47 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
         <h1>お題を開く</h1>
         <p>
           お題を読み、AWS
-          のサービスを置いてつなぎ、データを流して確かめます。構成は手元のエミュレーターで動きます。
+          のサービスを置いてつなぎ、データを流して確かめます。構成は下の実行環境で動きます。
         </p>
       </header>
+
+      <ExecutionModePanel />
 
       <section aria-labelledby="builtin-heading">
         <h2 id="builtin-heading">収録お題</h2>
         <ul className="challenge-list">
           {BUILTIN_CHALLENGES.map((challenge) => (
             <li key={challenge.title}>
-              <button type="button" className="challenge-row" onClick={() => onOpen(challenge)}>
+              <button
+                type="button"
+                className="challenge-row"
+                disabled={designUnsupported !== null}
+                onClick={() => onOpen(challenge)}
+              >
                 <span className="challenge-row-title">{challenge.title}</span>
                 <span className="challenge-row-goal">{challenge.goal}</span>
                 {challenge.followUp !== null && (
                   <span className="challenge-row-tag">追加要件あり</span>
                 )}
+                {designUnsupported !== null && (
+                  <span className="challenge-row-unsupported">{designUnsupported}</span>
+                )}
               </button>
             </li>
           ))}
           <li>
-            <button type="button" className="challenge-row" onClick={onOpenWorldBoss}>
+            <button
+              type="button"
+              className="challenge-row"
+              disabled={worldBossUnsupported !== null}
+              onClick={onOpenWorldBoss}
+            >
               <span className="challenge-row-title">{WORLD_BOSS_CHALLENGE.title}</span>
               <span className="challenge-row-goal">{WORLD_BOSS_CHALLENGE.brief}</span>
               <span className="challenge-row-tag">追加の条件あり</span>
+              {worldBossUnsupported !== null && (
+                <span className="challenge-row-unsupported">{worldBossUnsupported}</span>
+              )}
             </button>
           </li>
         </ul>
@@ -63,11 +87,12 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
         <button
           type="button"
           className="primary"
-          disabled={pastedChallenge === undefined}
+          disabled={pastedChallenge === undefined || designUnsupported !== null}
           onClick={() => pastedChallenge !== undefined && onOpen(pastedChallenge)}
         >
           この要件で設計を始める
         </button>
+        {designUnsupported !== null && <p className="hint">{designUnsupported}</p>}
       </section>
     </main>
   );

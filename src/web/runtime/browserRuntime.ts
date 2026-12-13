@@ -1,16 +1,37 @@
-import { createBrowserRunnerApp } from "../../runner/browserRunner.ts";
-import type { ExecutionEnvironment } from "./executionEnvironment.ts";
+import { createBrowserAws } from "../../browserAws/browserAws.ts";
+import { startAwsWorker, type AwsWorkerClient } from "../../browserAws/awsWorkerClient.ts";
+import { createBrowserRunnerApp, pauseFor } from "../../runner/browserRunner.ts";
 import type { Runtime } from "./runtime.ts";
+import { environmentOfWorkerState } from "./workerEnvironment.ts";
 
-const NOT_INITIALIZED: ExecutionEnvironment = { state: "preparing", stage: "未初期化" };
-
-// 実行部をタブの中で動かし、依頼を直接渡す。ネットワークやローカル実行部には送らない
-export const createBrowserRuntime = (): Runtime => {
-  const app = createBrowserRunnerApp();
+// 実行部とブラウザ内の AWS（Moto の Worker）をタブの中で動かす。ネットワークやローカル実行部には送らない
+export const createBrowserRuntime = (
+  startWorker: () => AwsWorkerClient = startAwsWorker,
+): Runtime => {
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((listener) => listener());
+  const begin = (): AwsWorkerClient => {
+    const client = startWorker();
+    client.subscribe(notify);
+    return client;
+  };
+  const current = { client: begin() };
+  const app = createBrowserRunnerApp(createBrowserAws(() => current.client, pauseFor));
   return {
     mode: "browser",
     transport: async (request) => app.fetch(request),
-    readEnvironment: async () => NOT_INITIALIZED,
-    retry: () => undefined,
+    readEnvironment: async () => environmentOfWorkerState(current.client.state()),
+    // 止まった、または起動できなかった Worker を捨て、新しい Worker で起動し直す
+    retry: () => {
+      current.client.terminate();
+      current.client = begin();
+      notify();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   };
 };

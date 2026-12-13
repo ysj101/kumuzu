@@ -1,5 +1,5 @@
 import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
-import { unavailableWorldBossStore } from "../src/runner/unavailableAws.ts";
+import { unavailableWorldBossStore } from "./unavailable_aws.ts";
 
 export const UNREACHABLE_REASON = "起動していません";
 

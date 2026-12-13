@@ -10,6 +10,7 @@ const modes = [
   "docker-down",
   "aws-worker",
   "distribution-cache",
+  "mode-entry",
 ];
 if (!mode || !modes.includes(mode)) throw Error("drive.ts " + modes.join(" | "));
 const dir = ".verify-evidence/" + mode + "-" + Date.now();
@@ -170,7 +171,41 @@ async function distributionCache(page: Page) {
   console.log("キャッシュ: " + cacheNames.join(", "));
 }
 
+// お題の入口で、ブラウザ内の準備が進み、ローカルへ切り替えると Docker の状態が見える。
+// 切り替える前に送った依頼の遅れた応答は、切り替えた後の画面に出ない
+async function modeEntry(page: Page) {
+  const panel = page.getByRole("region", { name: "実行環境" });
+  await page.goto("http://127.0.0.1:5173/?mode=browser");
+  await panel.getByText(/準備中：/).waitFor();
+  await capture(page, "mode-browser-preparing");
+  await panel.getByText("実行できます").waitFor({ timeout: 180000 });
+  await capture(page, "mode-browser-ready");
+  await panel.getByRole("button", { name: /ローカル.*に切り替える/ }).click();
+  await panel.getByRole("group", { name: "実行環境の切り替え" }).waitFor();
+  await capture(page, "mode-switch-confirm");
+  await panel.getByRole("button", { name: "切り替える", exact: true }).click();
+  await page.waitForURL(/mode=local/);
+  await panel.getByText("実行できます").waitFor();
+  await capture(page, "mode-local-docker");
+  // ローカルで遅れて返る状態の応答を仕掛けてから、ブラウザ内へ切り替える
+  await page.route("**/api/emulator", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.fulfill({
+      json: { reachable: false, reason: "切替前の遅れた応答", retryCommand: "x" },
+    });
+  });
+  await page.reload();
+  await panel.getByRole("button", { name: /ブラウザ内.*に切り替える/ }).click();
+  await panel.getByRole("button", { name: "切り替える", exact: true }).click();
+  await page.waitForURL(/mode=browser/);
+  await page.waitForTimeout(5000);
+  await capture(page, "mode-after-switch");
+  if ((await page.getByText("切替前の遅れた応答").count()) > 0) throw Error("遅れた応答が混入した");
+  console.log("切替後の画面に、切替前の遅れた応答は出なかった");
+}
+
 const scenarios: Record<string, (page: Page) => Promise<void>> = {
+  "mode-entry": modeEntry,
   "distribution-cache": distributionCache,
   "aws-worker": awsWorker,
   docker: order,

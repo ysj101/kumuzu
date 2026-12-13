@@ -1,7 +1,7 @@
-import type { AwsBackend } from "./awsBackend.ts";
-import { EmulatorUnreachableError } from "./emulatorUnreachableError.ts";
-import type { MessagingGateway } from "./messagingGateway.ts";
-import type { WorldBossStore } from "./worldBoss/worldBossStore.ts";
+import type { AwsBackend } from "../src/runner/awsBackend.ts";
+import { EmulatorUnreachableError } from "../src/runner/emulatorUnreachableError.ts";
+import type { MessagingGateway } from "../src/runner/messagingGateway.ts";
+import type { WorldBossStore } from "../src/runner/worldBoss/worldBossStore.ts";
 
 const failing = (reason: string, backend: AwsBackend) => async (): Promise<never> => {
   throw new EmulatorUnreachableError(reason, backend);

@@ -22,4 +22,5 @@ export const createLocalRuntime = (pageOrigin: string): Runtime => ({
     }
   },
   retry: () => undefined,
+  subscribe: () => () => undefined,
 });

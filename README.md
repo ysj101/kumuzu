@@ -109,14 +109,14 @@ pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 ### 実行環境の切り替え（開発中）
 
-実行部の届け先は、実行環境ごとに選べます。既定はローカル（Vite の `/api` 中継 → ローカル実行部 → Docker の AWS Emulator）です。
+実行部の届け先は、実行環境ごとに選べます。既定はローカル（Vite の `/api` 中継 → ローカル実行部 → Docker の AWS Emulator）です。お題の入口の「実行環境」に、いまの実行環境と使えるかどうか（準備中の段階、使えない理由と復旧手段）が出ます。ほかの実行環境へは、そこで「…に切り替える」を押し、引き継がないもの（描いた構成、実行の記録、ブラウザ内の AWS のリソース）を確かめてから切り替えます。切り替えはページを読み込み直すので、切り替える前に送った依頼の応答は新しい画面に届きません。
 
 | 指定 | 実行環境 |
 |---|---|
 | なし、または `?mode=local` | ローカル。従来どおり `pnpm emulator:start` と `pnpm dev` を使う |
-| `?mode=browser`（例：http://127.0.0.1:5173/?mode=browser） | ブラウザ内。実行部（`src/runner` の Hono アプリ）をタブの中で動かし、`/api` へもローカル実行部へも送らない。ブラウザ内の AWS（Moto）をつなぐ作業は [docs/browser-wasm-plan.md](docs/browser-wasm-plan.md) の途中で、今は「準備中（未初期化）」と表示し、AWS を使う操作は届かない失敗になる |
+| `?mode=browser`（例：http://127.0.0.1:5173/?mode=browser） | ブラウザ内。実行部（`src/runner` の Hono アプリ）と Moto の Worker をタブの中で動かし、`/api` へもローカル実行部へも送らない。お題をブラウザ内で通す作業は [docs/browser-wasm-plan.md](docs/browser-wasm-plan.md) の途中で、まだ通していないお題は入口で「まだ実行できません」と出て開けない |
 
-ビルドの既定は環境変数 `VITE_KUMUZU_MODE`（`local` / `browser`）で変えられ、URL の `?mode=` がそれより優先します。
+ビルドの既定は環境変数 `VITE_KUMUZU_MODE`（`local` / `browser`）で変えられ、URL の `?mode=` がそれより優先します。`VITE_KUMUZU_STATIC_SITE=true` でビルドすると静的に配るサイトになり、ローカル実行部が無い前提でブラウザ内だけを選べます（`?mode=local` は無視し、`/api` へは送りません）。
 
 タブの中の実行部だけを確かめるページが http://127.0.0.1:5173/verify/browser-runner/ に、Moto（SQS・SNS・DynamoDB）を専用の Web Worker で起動して AWS SDK の送信を渡すページが http://127.0.0.1:5173/verify/browser-aws/ にあります（どちらも `pnpm dev:web` だけで開けます）。ブラウザ内の AWS を使うページを開く前に、一度 `pnpm browser-aws:vendor` で配布物を `public/browser-aws/` に揃えます（版・ハッシュ・ライセンスと仕組みは [docs/browser-aws-distribution.md](docs/browser-aws-distribution.md)）。実行部の組み立ては `src/runner/composeRunner.ts` で、ローカルは `src/runner/main.ts`、ブラウザ内は `src/runner/browserRunner.ts` が、AWS への届け方と時刻・ID・待機を渡します。
 

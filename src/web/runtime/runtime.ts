@@ -10,4 +10,6 @@ export type Runtime = {
   transport: RunnerTransport;
   readEnvironment: () => Promise<ExecutionEnvironment>;
   retry: () => void;
+  // 状態が変わったら知らせる。知らせない実行環境は、読み直しの間隔で追う
+  subscribe: (listener: () => void) => () => void;
 };

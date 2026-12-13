@@ -13,7 +13,7 @@ const RecoveryAction = ({ recovery }: { recovery: Recovery }) =>
 export const EnvironmentNotice = ({ environment }: { environment: ExecutionEnvironment }) => {
   if (environment.state === "preparing") {
     return (
-      <div className="environment-notice" role="status">
+      <div className="environment-notice preparing" role="status">
         <span>ブラウザ内の実行環境を準備中です（{environment.stage}）。</span>
       </div>
     );
