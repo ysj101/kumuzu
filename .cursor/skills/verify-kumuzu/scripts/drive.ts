@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { chromium, type Page } from "playwright";
 
 const mode = process.argv[2];
-const modes = ["docker", "moto", "browser-mode", "browser-runner", "docker-down"];
+const modes = ["docker", "moto", "browser-mode", "browser-runner", "docker-down", "aws-worker"];
 if (!mode || !modes.includes(mode)) throw Error("drive.ts " + modes.join(" | "));
 const dir = ".verify-evidence/" + mode + "-" + Date.now();
 await mkdir(dir, { recursive: true });
@@ -110,7 +110,43 @@ async function dockerDown(page: Page) {
   await capture(page, "docker-down");
 }
 
+// Moto を専用 Worker で起動し、起動中に画面を操作し、検査と破棄・開き直しを流す
+async function awsWorker(page: Page) {
+  const toAws: string[] = [];
+  const hosts = new Map<string, number>();
+  page.context().on("request", (request) => {
+    const host = new URL(request.url()).hostname;
+    hosts.set(host, (hosts.get(host) ?? 0) + 1);
+    if (host.endsWith("amazonaws.com")) toAws.push(request.url());
+  });
+  await page.goto("http://127.0.0.1:5173/verify/browser-aws/");
+  await page.waitForSelector("body[data-state=starting]");
+  for (let tap = 0; tap < 3; tap++) {
+    await page.getByRole("button", { name: /起動中に押せるか/ }).click({ timeout: 1000 });
+    await page.waitForTimeout(300);
+  }
+  await capture(page, "worker-starting");
+  await page.waitForSelector("body[data-state=ready],body[data-state=failed]", { timeout: 180000 });
+  await page.getByRole("button", { name: "検査を流す" }).click();
+  await page.waitForSelector("body[data-probe]", { timeout: 60000 });
+  await capture(page, "worker-probe");
+  const probe = JSON.parse((await page.locator("body").getAttribute("data-probe")) ?? "{}");
+  console.log(JSON.stringify(probe));
+  if (probe.passed !== probe.count || probe.count < 27) throw Error("検査が通らない");
+  await page.getByRole("button", { name: /破棄し、開き直す/ }).click();
+  await page.waitForSelector("body[data-reopen]", { timeout: 180000 });
+  await capture(page, "worker-reopened");
+  const reopened = await page.locator("body").getAttribute("data-reopen");
+  console.log(reopened);
+  if (JSON.parse(reopened ?? "{}").queues !== 0) throw Error("旧キューが残った");
+  if (toAws.length > 0) throw Error("AWS への通信があった: " + toAws.join(", "));
+  // Worker の取得も数えていることの対照として、取得先ごとの件数を出す
+  console.log("取得先ごとの要求数: " + JSON.stringify(Object.fromEntries(hosts)));
+  console.log("amazonaws.com への通信 0 件");
+}
+
 const scenarios: Record<string, (page: Page) => Promise<void>> = {
+  "aws-worker": awsWorker,
   docker: order,
   moto,
   "browser-mode": browserMode,

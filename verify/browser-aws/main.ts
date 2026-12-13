@@ -1,0 +1,128 @@
+import {
+  CreateQueueCommand,
+  GetQueueUrlCommand,
+  ListQueuesCommand,
+  SQSClient,
+} from "@aws-sdk/client-sqs";
+import { probe } from "../../spike/browser-moto/probe.ts";
+import { STARTUP_STAGE_LABEL, type AwsService } from "../../src/browserAws/awsWorkerProtocol.ts";
+import {
+  startAwsWorker,
+  type AwsWorkerClient,
+  type AwsWorkerState,
+} from "../../src/browserAws/awsWorkerClient.ts";
+import { browserAwsClientConfig } from "../../src/browserAws/sdkRequestHandler.ts";
+
+const LEFTOVER_QUEUE = "kumuzu-leftover";
+
+const element = (id: string): HTMLElement => {
+  const found = document.getElementById(id);
+  if (found === null) {
+    throw new Error(`#${id} がありません`);
+  }
+  return found;
+};
+
+const startedAt = performance.now();
+const log = (line: string): void => {
+  element("log").append(`${Math.round(performance.now() - startedAt)} ms  ${line}\n`);
+};
+
+const describeState = (state: AwsWorkerState): string => {
+  if (state.status === "starting") {
+    return state.stage === null ? "起動中" : STARTUP_STAGE_LABEL[state.stage];
+  }
+  return {
+    ready: "準備完了",
+    failed: `失敗（${"reason" in state ? state.reason : ""}）`,
+    terminated: "破棄済み",
+  }[state.status];
+};
+
+const whenReady = (client: AwsWorkerClient): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const check = (state: AwsWorkerState) => {
+      if (state.status === "ready") {
+        resolve();
+      } else if (state.status === "failed" || state.status === "terminated") {
+        reject(new Error(describeState(state)));
+      }
+    };
+    check(client.state());
+    client.subscribe(check);
+  });
+
+const watch = (client: AwsWorkerClient): void => {
+  const show = (state: AwsWorkerState) => {
+    element("state").textContent = describeState(state);
+    document.body.dataset.state = state.status;
+    log(`状態: ${describeState(state)}`);
+  };
+  show(client.state());
+  client.subscribe(show);
+};
+
+const configFor = (client: AwsWorkerClient) => (service: string) => {
+  const known: AwsService[] = ["sqs", "sns", "dynamodb"];
+  const matched = known.find((each) => each === service);
+  if (matched === undefined) {
+    throw new Error(`未対応のサービスです: ${service}`);
+  }
+  return browserAwsClientConfig(matched, client.send);
+};
+
+const current = { client: startAwsWorker() };
+watch(current.client);
+
+element("tap").addEventListener("click", () => {
+  const taps = element("taps");
+  taps.textContent = String(Number(taps.textContent) + 1);
+  log(`押した（状態: ${describeState(current.client.state())}）`);
+});
+
+const runProbe = async (): Promise<void> => {
+  const results: { name: string; ok: boolean }[] = [];
+  const notes: string[] = [];
+  await probe(
+    configFor(current.client),
+    (name, ok) => {
+      results.push({ name, ok });
+      log(`${ok ? "PASS" : "FAIL"}  ${name}`);
+    },
+    (note) => {
+      notes.push(note);
+      log(note);
+    },
+  );
+  const passed = results.filter(({ ok }) => ok).length;
+  log(`${passed}/${results.length} 件合格`);
+  document.body.dataset.probe = JSON.stringify({ passed, count: results.length, notes });
+};
+
+const reopen = async (): Promise<void> => {
+  const before = new SQSClient(configFor(current.client)("sqs"));
+  await before.send(new CreateQueueCommand({ QueueName: LEFTOVER_QUEUE }));
+  log(`キュー ${LEFTOVER_QUEUE} を作った`);
+  current.client.terminate();
+  current.client = startAwsWorker();
+  watch(current.client);
+  await whenReady(current.client);
+  const after = new SQSClient(configFor(current.client)("sqs"));
+  const listed = await after.send(new ListQueuesCommand({}));
+  const queueUrls = listed.QueueUrls ?? [];
+  const lookup = await after
+    .send(new GetQueueUrlCommand({ QueueName: LEFTOVER_QUEUE }))
+    .then(() => "見つかった")
+    .catch((error: unknown) => (error instanceof Error ? error.name : String(error)));
+  log(`開き直した後のキュー: ${queueUrls.length} 件、${LEFTOVER_QUEUE} の検索: ${lookup}`);
+  document.body.dataset.reopen = JSON.stringify({ queues: queueUrls.length, lookup });
+};
+
+const button = (id: string): HTMLElement => element(id);
+
+void whenReady(current.client).then(() => {
+  button("probe").removeAttribute("disabled");
+  button("reopen").removeAttribute("disabled");
+});
+button("probe").addEventListener("click", () => void runProbe());
+button("reopen").addEventListener("click", () => void reopen());
