@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { mkdir, readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { preview, type PreviewServer } from "vite";
+import manifestJson from "../../src/browserAws/distribution/manifest.json" with { type: "json" };
+import { distributionManifestSchema } from "../../src/browserAws/distribution/manifestSchema.ts";
+
+// pnpm build:static --base <BASE> で作った dist を、同じサブパスで静的に配って確かめる
+const BASE = process.env.KUMUZU_STATIC_BASE ?? "/kumuzu/";
+const READY_TIMEOUT_MS = 180_000;
+const LOCAL_RUNNER_PORT = "8787";
+
+const repositoryRoot = path.resolve(import.meta.dirname, "..", "..");
+const distDirectory = path.join(repositoryRoot, "dist");
+const evidenceDirectory = path.join(
+  repositoryRoot,
+  ".verify-evidence",
+  `static-site-${Date.now()}`,
+);
+const manifest = distributionManifestSchema.parse(manifestJson);
+const distribution = `${BASE}browser-aws/${manifest.distributionVersion}/`;
+
+const state: { server: PreviewServer | null; browser: Browser | null; origin: string } = {
+  server: null,
+  browser: null,
+  origin: "",
+};
+
+before(async () => {
+  const index = await readFile(path.join(distDirectory, "index.html"), "utf8").catch(() => {
+    throw new Error(`dist が無い。先に pnpm build:static --base ${BASE} を実行してください`);
+  });
+  assert.ok(index.includes(`${BASE}assets/`), `dist は ${BASE} 向けのビルドではない`);
+  const server = await preview({
+    root: repositoryRoot,
+    base: BASE,
+    logLevel: "error",
+    preview: { host: "127.0.0.1", port: 0 },
+  });
+  const url = server.resolvedUrls?.local[0];
+  assert.ok(url, "配信の URL が分かりません");
+  state.server = server;
+  state.origin = new URL(url).origin;
+  state.browser = await chromium.launch({ executablePath: process.env.CHROME });
+});
+
+after(async () => {
+  await state.browser?.close();
+  await state.server?.close();
+});
+
+const contentTypeOf = async (pathName: string): Promise<string> => {
+  const response = await fetch(`${state.origin}${pathName}`);
+  assert.equal(response.status, 200, pathName);
+  await response.arrayBuffer();
+  return response.headers.get("content-type") ?? "";
+};
+
+test("サブパスの下で、ページ・Worker・WASM・標準ライブラリ・lock・wheel が正しい種類で配られる", async () => {
+  const assets = await readdir(path.join(distDirectory, "assets"));
+  const worker = assets.find((name) => name.startsWith("awsWorker-") && name.endsWith(".js"));
+  assert.ok(worker, "Worker のファイルがビルドに無い");
+  const wheel = manifest.packages.find(({ fileName }) => fileName.endsWith(".whl"))?.fileName;
+  assert.ok(wheel);
+
+  const expected: [string, RegExp][] = [
+    [BASE, /^text\/html/],
+    [`${BASE}assets/${worker}`, /^(text|application)\/javascript/],
+    [`${distribution}pyodide.asm.js`, /^(text|application)\/javascript/],
+    [`${distribution}pyodide.asm.wasm`, /^application\/wasm/],
+    [`${distribution}python_stdlib.zip`, /^application\/(zip|octet-stream)/],
+    [`${distribution}pyodide-lock.json`, /^application\/json/],
+    // wheel は Worker がバイト列として読みハッシュで照らすので、種類は問わない。HTML に差し替わっていないことだけ見る
+    [`${distribution}${wheel}`, /^(?!text\/html)/],
+  ];
+  for (const [pathName, type] of expected) {
+    assert.match(await contentTypeOf(pathName), type, pathName);
+  }
+});
+
+type Visit = { outside: string[]; distributionTransfers: string[] };
+
+// 一つのブラウザ文脈で、入口から両お題を開く。ページの外への要求と、配布物を取りに行った要求を数える
+const visitBothChallenges = async (context: BrowserContext, label: string): Promise<Visit> => {
+  const outside: string[] = [];
+  const distributionTransfers: string[] = [];
+  const page: Page = await context.newPage();
+  page.context().on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.origin !== state.origin ||
+      url.pathname.includes("/api/") ||
+      url.port === LOCAL_RUNNER_PORT
+    ) {
+      outside.push(request.url());
+    }
+  });
+  page.context().on("requestfinished", (request) => {
+    void request.sizes().then(({ responseBodySize }) => {
+      if (request.url().includes(distribution) && responseBodySize > 0) {
+        distributionTransfers.push(request.url());
+      }
+    });
+  });
+  try {
+    await page.goto(`${state.origin}${BASE}`);
+    const panel = page.getByRole("region", { name: "実行環境" });
+    await panel.getByText("実行できます").waitFor({ timeout: READY_TIMEOUT_MS });
+    assert.equal(await panel.getByRole("button", { name: /に切り替える/ }).count(), 0);
+    await page.getByText("このサイトが配っているもの（ライセンス）").click();
+    await page.locator(".distribution-table").getByText("moto", { exact: true }).waitFor();
+    await page.getByRole("button", { name: /注文を配送担当に知らせる/ }).click();
+    await page.getByRole("region", { name: "結果を調べる" }).waitFor();
+    await page.getByRole("button", { name: "お題を選び直す" }).click();
+    await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    await page.getByRole("button", { name: "参照の同期構成を読み込む" }).waitFor();
+    await page.screenshot({ path: path.join(evidenceDirectory, `${label}.png`), fullPage: true });
+    return { outside, distributionTransfers };
+  } catch (error) {
+    await page.screenshot({
+      path: path.join(evidenceDirectory, `${label}-failure.png`),
+      fullPage: true,
+    });
+    throw error;
+  } finally {
+    await page.close();
+  }
+};
+
+test("クリーンなブラウザで両お題を開け、ローカル実行部にも第三者にも送らず、再訪では配布物を取り直さない", async () => {
+  await mkdir(evidenceDirectory, { recursive: true });
+  assert.ok(state.browser);
+  const context = await state.browser.newContext({ viewport: { width: 1400, height: 900 } });
+  try {
+    const first = await visitBothChallenges(context, "first-visit");
+    const revisit = await visitBothChallenges(context, "revisit");
+
+    assert.deepEqual(first.outside, []);
+    assert.deepEqual(revisit.outside, []);
+    assert.ok(first.distributionTransfers.length > 0, "初回に配布物を取得していない");
+    assert.deepEqual(revisit.distributionTransfers, []);
+  } finally {
+    await context.close();
+  }
+});

@@ -5,6 +5,7 @@ import {
   type Challenge,
 } from "../domain/challenge.ts";
 import { WORLD_BOSS_CHALLENGE } from "../domain/worldBoss/challenge.ts";
+import { DistributionNotice } from "./DistributionNotice.tsx";
 import { ExecutionModePanel } from "./ExecutionModePanel.tsx";
 import { activeRuntime } from "./runtime/activeRuntime.ts";
 import { unsupportedReasonOf } from "./runtime/challengeSupport.ts";
@@ -94,6 +95,8 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
         </button>
         {designUnsupported !== null && <p className="hint">{designUnsupported}</p>}
       </section>
+
+      <DistributionNotice />
     </main>
   );
 };
