@@ -10,6 +10,7 @@ import type { WorldBossStore } from "../runner/worldBoss/worldBossStore.ts";
 import { STARTUP_STAGE_LABEL } from "./awsWorkerProtocol.ts";
 import type { AwsWorkerClient, AwsWorkerState } from "./awsWorkerClient.ts";
 import { createPermissionAwareGateway } from "./permissionAwareGateway.ts";
+import { createPollingReceiveGateway } from "./pollingReceiveGateway.ts";
 import { browserAwsClientConfig, type SendToAws } from "./sdkRequestHandler.ts";
 
 export type BrowserAws = {
@@ -40,14 +41,16 @@ export const createBrowserAws = (
   const connection = { checkHealth, backend: BROWSER_MOTO_BACKEND };
   return {
     checkHealth,
-    gateway: createPermissionAwareGateway(
-      createSdkGateway({
-        ...connection,
-        openClients: async () => ({
-          sqs: new SQSClient(browserAwsClientConfig("sqs", send)),
-          sns: new SNSClient(browserAwsClientConfig("sns", send)),
+    gateway: createPollingReceiveGateway(
+      createPermissionAwareGateway(
+        createSdkGateway({
+          ...connection,
+          openClients: async () => ({
+            sqs: new SQSClient(browserAwsClientConfig("sqs", send)),
+            sns: new SNSClient(browserAwsClientConfig("sns", send)),
+          }),
         }),
-      }),
+      ),
     ),
     store: createSdkWorldBossStore({
       ...connection,

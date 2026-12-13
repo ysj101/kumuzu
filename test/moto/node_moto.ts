@@ -15,6 +15,7 @@ import { createSdkGateway } from "../../src/runner/sdkGateway.ts";
 import { createSdkWorldBossStore } from "../../src/runner/worldBoss/sdkWorldBossStore.ts";
 import type { WorldBossStore } from "../../src/runner/worldBoss/worldBossStore.ts";
 import { createPermissionAwareGateway } from "../../src/browserAws/permissionAwareGateway.ts";
+import { createPollingReceiveGateway } from "../../src/browserAws/pollingReceiveGateway.ts";
 import { createAsyncPath, repeatingCycles } from "../../src/runner/worldBoss/asyncPath.ts";
 import { createExperimentRig } from "../../src/runner/worldBoss/experimentRig.ts";
 import { createObservationRecorder } from "../../src/runner/worldBoss/observationRecorder.ts";
@@ -65,6 +66,10 @@ export const rawMotoGateway = (): MessagingGateway =>
     }),
   });
 
+// ブラウザ版（src/browserAws/browserAws.ts）と同じ組み立ての窓口
+export const browserMotoGateway = (): MessagingGateway =>
+  createPollingReceiveGateway(createPermissionAwareGateway(rawMotoGateway()));
+
 // ブラウザ版と同じ組み立ての、Moto の DynamoDB に置く世界ボス戦の記録部
 export const motoWorldBossStore = (): WorldBossStore =>
   createSdkWorldBossStore({
@@ -75,16 +80,19 @@ export const motoWorldBossStore = (): WorldBossStore =>
   });
 
 // ブラウザ版の実行部（src/runner/browserRunner.ts）と同じ組み立てで、保存先と窓口だけを Node の Moto にする
-export const motoWorldBossDependencies = (): WorldBossDependencies => ({
+export const motoWorldBossDependencies = (
+  overrides: Partial<WorldBossDependencies> = {},
+): WorldBossDependencies => ({
   backend: BROWSER_MOTO_BACKEND,
   checkEmulatorHealth: async () => ({ reachable: true }),
   store: motoWorldBossStore(),
   registry: createWorldBossRunRegistry(),
   observations: createObservationRecorder(),
   experimentRig: createExperimentRig(),
-  asyncPath: createAsyncPath(createPermissionAwareGateway(rawMotoGateway()), {
+  asyncPath: createAsyncPath(browserMotoGateway(), {
     repeat: repeatingCycles(pauseFor),
   }),
   issueRunId: () => `moto-${crypto.randomUUID()}`,
   now: () => new Date(),
+  ...overrides,
 });

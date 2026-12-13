@@ -42,6 +42,7 @@ node .cursor/skills/verify-kumuzu/scripts/drive.ts revoke
 node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-orders   # ローカル実行部を止めて実行
 node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-e1
 node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-rig
+node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-e3
 pnpm browser-aws:measure                                           # 初回と再訪を各 3 回
 ```
 
