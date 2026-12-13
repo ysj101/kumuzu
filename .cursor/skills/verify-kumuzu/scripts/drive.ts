@@ -14,6 +14,7 @@ const modes = [
   "revoke",
   "browser-orders",
   "browser-e1",
+  "browser-rig",
 ];
 if (!mode || !modes.includes(mode)) throw Error("drive.ts " + modes.join(" | "));
 const dir = ".verify-evidence/" + mode + "-" + Date.now();
@@ -388,7 +389,66 @@ async function browserE1(page: Page) {
   console.log(JSON.stringify(nextRun));
 }
 
+// ブラウザ内で、E2（保留で先に押したアオイが負ける）と、別 ID の同時解放を画面から、
+// 決定打の再送を含む E5 の手順を確認ページから流す
+async function browserRig(page: Page) {
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: typeof name === "string" });
+  const terminal = (name: string) =>
+    page.getByRole("article", { name: `${name}の端末の操作と表示` });
+  const observation = page.getByRole("region", { name: /観察パネル/ });
+  const history = async () =>
+    (await page.getByRole("region", { name: /履歴（観測番号の順）/ }).innerText()).replace(
+      /\t/g,
+      " ",
+    );
+  const readDb = async () => {
+    await button(/を読み出す/).click();
+    await page.waitForTimeout(800);
+    return observation.innerText();
+  };
+
+  await page.goto("http://127.0.0.1:5173/?mode=browser");
+  await page
+    .getByRole("region", { name: "実行環境" })
+    .getByText("実行できます")
+    .waitFor({ timeout: 180000 });
+  await button(/世界ボス戦/).click();
+  await button("参照の同期構成を読み込む").click();
+  await page.locator("button[data-experiment-id=E2]").click();
+  await page.locator("[data-hold-armed=aoi]").waitFor({ timeout: 60000 });
+  await terminal("アオイ").getByRole("button", { name: "攻撃する" }).click();
+  await page.locator("[data-held-attack-id]").waitFor();
+  await terminal("レン").getByRole("button", { name: "攻撃する" }).click();
+  await page.waitForTimeout(800);
+  await page.locator("[data-held-attack-id]").getByRole("button", { name: "解放" }).click();
+  await page.waitForTimeout(800);
+  const e2 = { observed: await readDb(), history: await history() };
+  await capture(page, "rig-e2");
+  console.log("E2: " + JSON.stringify(e2));
+
+  await button("この実行を終了する").click();
+  await page.getByLabel("ボスの初期HP（正の整数）").fill("1");
+  await button("案内なしで新しい実行を開始").click();
+  await page.getByText("実行中の実行").waitFor();
+  await button("アオイの次の攻撃に保留を仕掛ける").click();
+  await button("レンの次の攻撃に保留を仕掛ける").click();
+  await terminal("アオイ").getByRole("button", { name: "攻撃する" }).click();
+  await terminal("レン").getByRole("button", { name: "攻撃する" }).click();
+  await button("保留中の攻撃を同時に解放").click();
+  await page.waitForTimeout(1500);
+  const together = { observed: await readDb(), history: await history() };
+  await capture(page, "rig-release-together");
+  console.log("同時解放: " + JSON.stringify(together));
+
+  await page.goto("http://127.0.0.1:5173/verify/browser-world-boss/");
+  await page.waitForSelector("body[data-result],body[data-error]", { timeout: 180000 });
+  await capture(page, "rig-e5-procedure");
+  console.log("E5: " + (await page.locator("body").getAttribute("data-result")));
+}
+
 const scenarios: Record<string, (page: Page) => Promise<void>> = {
+  "browser-rig": browserRig,
   "browser-e1": browserE1,
   "browser-orders": browserOrders,
   revoke,

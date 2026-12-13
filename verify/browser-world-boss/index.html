@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ブラウザ内の世界ボス戦の手順の確認</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 24px;
+        max-width: 1100px;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        border: 1px solid #ccc;
+        padding: 4px 8px;
+        text-align: left;
+      }
+      pre {
+        background: #f4f6f7;
+        padding: 12px;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>ブラウザ内の世界ボス戦の手順の確認</h1>
+    <p>
+      タブの中の実行部と Moto の Worker
+      に、E5（同時解放と決定打の再送）の手順をそのまま流し、確定状態と履歴を出す。
+    </p>
+    <p>状態：<strong id="state">準備中</strong></p>
+    <pre id="summary"></pre>
+    <table>
+      <thead>
+        <tr>
+          <th>観測</th>
+          <th>場面</th>
+          <th>出どころ</th>
+          <th>攻撃</th>
+          <th>内容</th>
+        </tr>
+      </thead>
+      <tbody id="tbody-anchor"></tbody>
+    </table>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
