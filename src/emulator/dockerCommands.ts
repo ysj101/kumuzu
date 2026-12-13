@@ -1,4 +1,9 @@
-import { EMULATOR_CONTAINER, EMULATOR_HOST, EMULATOR_IMAGE, EMULATOR_PORT } from "./location.ts";
+import {
+  EMULATOR_CONTAINER,
+  EMULATOR_HOST,
+  EMULATOR_IMAGE,
+  EMULATOR_PORT,
+} from "./emulatorAddress.ts";
 
 const STATE_DIRECTORY_IN_CONTAINER = "/home/emulator/.aws/emulator";
 const MEMORY_LIMIT = "2g";

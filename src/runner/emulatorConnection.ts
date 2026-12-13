@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { parseEmulatorCredentials } from "../emulator/credentials.ts";
 import type { EmulatorHealth } from "../emulator/health.ts";
-import { EMULATOR_ENDPOINT, EMULATOR_REGION, type EmulatorFiles } from "../emulator/location.ts";
-import { EmulatorUnreachableError } from "./emulatorUnreachableError.ts";
+import { EMULATOR_ENDPOINT, EMULATOR_REGION } from "../emulator/emulatorAddress.ts";
+import { type EmulatorFiles } from "../emulator/location.ts";
 
 const CONNECTION_TIMEOUT_MS = 2000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -31,19 +31,4 @@ export const readEmulatorClientConfig = async (files: EmulatorFiles) => {
       requestTimeout: REQUEST_TIMEOUT_MS,
     },
   };
-};
-
-export const reportingUnreachable = async <Result>(
-  checkHealth: () => Promise<EmulatorHealth>,
-  operation: () => Promise<Result>,
-): Promise<Result> => {
-  try {
-    return await operation();
-  } catch (error) {
-    const health = await checkHealth();
-    if (!health.reachable) {
-      throw new EmulatorUnreachableError(health.reason);
-    }
-    throw error;
-  }
 };

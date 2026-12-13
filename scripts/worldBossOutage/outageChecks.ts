@@ -18,7 +18,7 @@ import { haltReasonOfRun } from "../../src/domain/worldBoss/procedureHalt.ts";
 import { rerunPlanOf } from "../../src/domain/worldBoss/rerunPlan.ts";
 import type { TerminalDisplay } from "../../src/domain/worldBoss/terminalDisplay.ts";
 import { terminalReadingOf } from "../../src/domain/worldBoss/terminalDisplayLog.ts";
-import { EMULATOR_START_COMMAND } from "../../src/emulator/location.ts";
+import { EMULATOR_START_COMMAND } from "../../src/emulator/emulatorAddress.ts";
 import { readExperimentRecord } from "../../src/runner/worldBoss/experimentRig.ts";
 import { readNotificationStatus } from "../../src/runner/worldBoss/notificationHold.ts";
 import { observeConfirmedState, runProcedure } from "../../src/runner/worldBoss/procedureRunner.ts";

@@ -65,6 +65,7 @@ import {
   E5_SIMULTANEOUS_AND_RESEND,
   REN_ATTACK_ID,
 } from "../world_boss_fixtures.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../../src/runner/awsBackend.ts";
 
 const E1_ROUNDS = 3;
 const E2_ROUNDS = 3;
@@ -101,6 +102,7 @@ const runnerDependencies = (files: EmulatorFiles = realFiles): WorldBossDependen
   const checkHealth = () => checkEmulatorHealth(files.caCertificatePath);
   const gateway = createEmulatorGateway({ files, checkHealth });
   return {
+    backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: checkHealth,
     store: createEmulatorWorldBossStore({ files, checkHealth }),
     registry: createWorldBossRunRegistry(),

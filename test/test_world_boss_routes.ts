@@ -24,9 +24,11 @@ import {
   REFERENCE_SYNC_SNAPSHOT,
   worldBossDependencies,
 } from "./world_boss_run_harness.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 
 const appWith = (overrides: Partial<WorldBossDependencies> = {}): Hono =>
   createRunnerApp({
+    backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),
     history: createRunHistory(() => new Date(FIXED_NOW)),

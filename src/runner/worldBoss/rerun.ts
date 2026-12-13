@@ -49,7 +49,7 @@ export const rerunFrom = async (
   // 新しい実行を始められないときに、元の実行だけを終了させない
   const health = await dependencies.checkEmulatorHealth();
   if (!health.reachable) {
-    return unreachable(health.reason);
+    return unreachable(health.reason, dependencies.backend.retryCommand);
   }
   const ended = await endRun(dependencies, sourceRunId);
   if (ended.status !== "ended") {

@@ -11,7 +11,8 @@ import {
   type ContainerUser,
 } from "../src/emulator/dockerCommands.ts";
 import { checkEmulatorHealth } from "../src/emulator/health.ts";
-import { EMULATOR_ENDPOINT, emulatorFiles } from "../src/emulator/location.ts";
+import { EMULATOR_ENDPOINT } from "../src/emulator/emulatorAddress.ts";
+import { emulatorFiles } from "../src/emulator/location.ts";
 
 const READINESS_ATTEMPTS = 60;
 const READINESS_INTERVAL_MS = 1000;

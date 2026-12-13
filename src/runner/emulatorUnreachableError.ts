@@ -1,13 +1,15 @@
-import { EMULATOR_START_COMMAND } from "../emulator/location.ts";
+import type { AwsBackend } from "./awsBackend.ts";
 
 export class EmulatorUnreachableError extends Error {
   readonly reason: string;
+  readonly retryCommand: string;
 
-  constructor(reason: string) {
+  constructor(reason: string, backend: AwsBackend) {
     super(
-      `AWS Emulator に接続できません（${reason}）。${EMULATOR_START_COMMAND} で起動してください`,
+      `${backend.label} に接続できません（${reason}）。${backend.retryCommand} で起動してください`,
     );
     this.name = "EmulatorUnreachableError";
     this.reason = reason;
+    this.retryCommand = backend.retryCommand;
   }
 }

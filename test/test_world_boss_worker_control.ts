@@ -53,6 +53,7 @@ import {
   E3_WORKER_STOPPED,
 } from "./world_boss_fixtures.ts";
 import { FIXED_NOW, worldBossDependencies } from "./world_boss_run_harness.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 
 const SHORT_WAIT_LIMIT_MS = 1;
 const CONFIRMATION_WAIT_LIMIT_MS = 1000;
@@ -60,6 +61,7 @@ const E3_INITIAL_HP = E3_WORKER_STOPPED.procedure.initialHp;
 
 const workerApp = (dependencies: WorldBossDependencies = worldBossDependencies()): Hono =>
   createRunnerApp({
+    backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),
     history: createRunHistory(() => new Date(FIXED_NOW)),

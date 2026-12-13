@@ -39,6 +39,7 @@ import { AOI_ATTACK, REN_ATTACK, startedExperiment } from "./world_boss_experime
 import { AOI_ATTACK_ID, E2_LAST_HIT } from "./world_boss_fixtures.ts";
 import { operateE2ByHand, recordOf } from "./world_boss_rerun_harness.ts";
 import { FIXED_NOW, worldBossDependencies } from "./world_boss_run_harness.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 
 const E2_HP = E2_LAST_HIT.procedure.initialHp;
 const HTTP_OK = 200;
@@ -278,6 +279,7 @@ test("実行の一覧は、終了した実行も含めて、開始した順に�
 
 const rerunApp = (): Hono =>
   createRunnerApp({
+    backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),
     history: createRunHistory(() => new Date(FIXED_NOW)),

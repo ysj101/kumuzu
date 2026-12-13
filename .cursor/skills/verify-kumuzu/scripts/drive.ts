@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { chromium, type Page } from "playwright";
 
 const mode = process.argv[2];
-const modes = ["docker", "moto", "browser-mode"];
+const modes = ["docker", "moto", "browser-mode", "browser-runner", "docker-down"];
 if (!mode || !modes.includes(mode)) throw Error("drive.ts " + modes.join(" | "));
 const dir = ".verify-evidence/" + mode + "-" + Date.now();
 await mkdir(dir, { recursive: true });
@@ -78,10 +78,44 @@ async function browserMode(page: Page) {
   console.log("ブラウザ内の指定で /api・8787 への送信 0 件");
 }
 
+// タブの中の実行部へ直接依頼する確認ページ。ローカル実行部を止めた状態で開く
+async function browserRunner(page: Page) {
+  const leaked: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/api") || url.port === "8787") leaked.push(request.url());
+  });
+  await page.goto("http://127.0.0.1:5173/verify/browser-runner/");
+  await page.waitForSelector("body[data-done]");
+  await capture(page, "browser-runner");
+  const statuses = await page
+    .locator("tbody tr")
+    .evaluateAll((rows) =>
+      rows.map((row) =>
+        row instanceof HTMLElement ? row.dataset.path + " " + row.dataset.status : "",
+      ),
+    );
+  console.log(statuses.join("\n"));
+  const expected = ["200", "200", "200", "200", "400", "400"];
+  if (statuses.map((line) => line.split(" ")[1]).join() !== expected.join())
+    throw Error("想定と違う状態: " + statuses.join(", "));
+  if (leaked.length > 0) throw Error("送信があった: " + leaked.join(", "));
+}
+
+// ローカル指定で、エミュレーターに届かないときの起動案内を見る
+async function dockerDown(page: Page) {
+  await page.goto("http://127.0.0.1:5173/");
+  await page.getByRole("button", { name: /注文を配送担当に知らせる/ }).click();
+  await page.getByRole("alert").getByText("pnpm emulator:start").waitFor();
+  await capture(page, "docker-down");
+}
+
 const scenarios: Record<string, (page: Page) => Promise<void>> = {
   docker: order,
   moto,
   "browser-mode": browserMode,
+  "browser-runner": browserRunner,
+  "docker-down": dockerDown,
 };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
