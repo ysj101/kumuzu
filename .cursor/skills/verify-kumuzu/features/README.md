@@ -10,6 +10,7 @@
 | ローカルでエミュレーターに届かないときの起動案内 | docker-down | docker-down.png |
 | Worker の Moto（/verify/browser-aws/） | aws-worker | worker-starting.png、worker-probe.png、worker-reopened.png |
 | 配布物のキャッシュと壊れたときの取り直し | distribution-cache | distribution-refetched.png |
+| 許可の取り消しと再許可（ブラウザ内の窓口） | revoke | revoke.png |
 | お題の入口の実行環境（準備・切り替え・遅れた応答） | mode-entry | mode-browser-preparing.png、mode-browser-ready.png、mode-switch-confirm.png、mode-local-docker.png、mode-after-switch.png |
 
 実行手順は [SKILL.md](../SKILL.md) を参照。docker の一回で上の二行を確認する。

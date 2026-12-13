@@ -146,6 +146,7 @@ pnpm emulator:start && pnpm test:integration
 |---|---|
 | `pnpm test` | 判断を含む処理を、エミュレーター無しで検証する |
 | `pnpm test:integration` | 起動中のエミュレーターに対して、窓口の契約と、世界ボス戦の E1〜E5、E6 のうち止めずに確かめられる部分を通す。作った項目とキューは片付ける |
+| `pnpm test:moto` | `pnpm browser-aws:vendor` で揃えた配布物から Node の中に Moto を起こし、ブラウザ内の窓口に窓口の契約を通す（同時に進む受信待ちの契約を除く） |
 | `pnpm emulator:verify-world-boss` | 世界ボス戦で使う DynamoDB と SQS の API を、別の名前と口で起動した確認用のコンテナで確かめる。`pnpm emulator:start` のコンテナには触れない |
 | `pnpm emulator:verify-world-boss-outage --stop-shared-emulator` | 世界ボス戦の E6 を通しで確かめる。**`pnpm emulator:start` のコンテナを止めて、同じイメージから起動し直す**ので、エミュレーター上のリソースはすべて消える。`--stop-shared-emulator` を付けなければ、止めるものを表示するだけで何も止めない |
 

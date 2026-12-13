@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   CreateQueueCommand,
   GetQueueUrlCommand,
@@ -14,9 +15,13 @@ import {
 import manifestJson from "../../src/browserAws/distribution/manifest.json";
 import { distributionManifestSchema } from "../../src/browserAws/distribution/manifestSchema.ts";
 import { distributionCacheName } from "../../src/browserAws/distributionCache.ts";
+import { createBrowserAws } from "../../src/browserAws/browserAws.ts";
 import { browserAwsClientConfig } from "../../src/browserAws/sdkRequestHandler.ts";
+import { pauseFor } from "../../src/runner/browserRunner.ts";
+import type { QueueRef } from "../../src/runner/messagingGateway.ts";
 
 const LEFTOVER_QUEUE = "kumuzu-leftover";
+const notificationSchema = z.object({ Message: z.string() });
 const CORRUPTED_PACKAGE = "botocore";
 const manifest = distributionManifestSchema.parse(manifestJson);
 
@@ -150,13 +155,53 @@ const corruptAndReopen = async (): Promise<void> => {
   await whenReady(current.client);
 };
 
+// 製品と同じ組み立ての窓口で、二つのキューを購読し、片方の許可を外して戻す
+const revokeAndReallow = async (): Promise<void> => {
+  const { gateway } = createBrowserAws(() => current.client, pauseFor);
+  const { topicArn } = await gateway.ensureTopic("orders");
+  const shipping = await gateway.ensureQueue("shipping");
+  const audit = await gateway.ensureQueue("audit");
+  const delivered = async (queue: QueueRef) =>
+    (await gateway.receiveAndDelete(queue.queueUrl)).map(
+      ({ body }) => notificationSchema.parse(JSON.parse(body)).Message,
+    );
+  const subscriptionsOf = async () =>
+    (await gateway.listSubscriptions(topicArn)).map(({ queueArn }) => queueArn.split(":").pop());
+  await gateway.allowTopicsToSend(shipping, [topicArn]);
+  await gateway.allowTopicsToSend(audit, [topicArn]);
+  await gateway.subscribe(topicArn, shipping.queueArn);
+  await gateway.subscribe(topicArn, audit.queueArn);
+  log(`購読: ${(await subscriptionsOf()).join(", ")}`);
+  await gateway.allowTopicsToSend(audit, []);
+  log("audit の許可を外した");
+  await gateway.publish(topicArn, "order-1");
+  const whileRevoked = {
+    subscriptions: await subscriptionsOf(),
+    shipping: await delivered(shipping),
+    audit: await delivered(audit),
+  };
+  log(`注文 order-1 を発行: ${JSON.stringify(whileRevoked)}`);
+  await gateway.allowTopicsToSend(audit, [topicArn]);
+  log("audit を許可し直した");
+  await gateway.publish(topicArn, "order-2");
+  const afterReallow = {
+    subscriptions: await subscriptionsOf(),
+    shipping: await delivered(shipping),
+    audit: await delivered(audit),
+  };
+  log(`注文 order-2 を発行: ${JSON.stringify(afterReallow)}`);
+  document.body.dataset.revoke = JSON.stringify({ whileRevoked, afterReallow });
+};
+
 const button = (id: string): HTMLElement => element(id);
 
 void whenReady(current.client).then(() => {
   button("probe").removeAttribute("disabled");
   button("reopen").removeAttribute("disabled");
   button("corrupt").removeAttribute("disabled");
+  button("revoke").removeAttribute("disabled");
 });
+button("revoke").addEventListener("click", () => void revokeAndReallow());
 button("corrupt").addEventListener("click", () => void corruptAndReopen());
 button("probe").addEventListener("click", () => void runProbe());
 button("reopen").addEventListener("click", () => void reopen());
