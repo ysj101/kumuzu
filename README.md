@@ -120,6 +120,17 @@ pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 タブの中の実行部だけを確かめるページが http://127.0.0.1:5173/verify/browser-runner/ に、世界ボス戦の E5 の手順（決定打の再送を含む）をタブの中の実行部へ送るページが http://127.0.0.1:5173/verify/browser-world-boss/ に、E6 の確認を Worker の破棄と起こし直しで流すページが http://127.0.0.1:5173/verify/browser-outage/ に、Moto（SQS・SNS・DynamoDB）を専用の Web Worker で起動して AWS SDK の送信を渡すページが http://127.0.0.1:5173/verify/browser-aws/ にあります（どちらも `pnpm dev:web` だけで開けます）。ブラウザ内の AWS を使うページを開く前に、一度 `pnpm browser-aws:vendor` で配布物を `public/browser-aws/` に揃えます（版・ハッシュ・ライセンスと仕組みは [docs/browser-aws-distribution.md](docs/browser-aws-distribution.md)）。実行部の組み立ては `src/runner/composeRunner.ts` で、ローカルは `src/runner/main.ts`、ブラウザ内は `src/runner/browserRunner.ts` が、AWS への届け方と時刻・ID・待機を渡します。
 
+### 静的サイトとして配る
+
+ブラウザ内の実行環境だけで動く静的サイトを `dist/` に作れます。配布物（`pnpm browser-aws:vendor`）も `dist/browser-aws/<配布物の版>/` に入り、第三者の CDN や PyPI には取りに行きません。
+
+```bash
+pnpm build:static --base /kumuzu/   # サブパスに置くときは --base で指定する（既定は /）
+pnpm test:static                    # dist を同じサブパスで配り、Chromium で確かめる（KUMUZU_STATIC_BASE で既定の /kumuzu/ を変えられる）
+```
+
+`pnpm test:static` は、ページ・Worker・`pyodide.asm.wasm`（`application/wasm` で配られること）・標準ライブラリ・lock・wheel が HTML に差し替わらずに配られること、新しいブラウザ文脈で両お題を開けて、ローカル実行部にもほかのホストにも要求を送らないこと、同じ文脈で開き直すと配布物を取り直さないことを確かめます。`.wasm` は `application/wasm` で配る必要があります（ブラウザがそうでないと読み込みを遅い経路に落とすため）。wheel は Worker がバイト列として読みハッシュで照らすので、種類を問いません。配布物の置き場とキャッシュの名前は配布物の版ごとに変わるので、版を上げたサイトを配ると、開き直したブラウザは新しい版を取得し、古い版のキャッシュを消します。画面の JavaScript はファイル名にハッシュが付くので、`index.html` が新しくなれば新しいものが読まれます。お題の入口の「このサイトが配っているもの（ライセンス）」に、配っている Python パッケージの版とライセンスが出ます。
+
 サービスの絵は [AWS アーキテクチャアイコン](https://aws.amazon.com/jp/architecture/icons/) の配布物 `Icon-package_01302026` に含まれるサービスアイコンです。`src/web/design/icons/` に、配布物のファイルを加工せず同じファイル名で置いています。DynamoDB のアイコンは未配置で、文字だけの仮の表示です。
 
 サービスのアイコンは Amazon Web Services, Inc. またはその関連会社の著作物・商標です。kumuzu は AWS の公式・提携の製品ではありません。
