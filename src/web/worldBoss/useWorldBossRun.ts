@@ -50,6 +50,8 @@ import {
   type RefreshTerminalsRequest,
 } from "../../domain/worldBoss/terminalControl.ts";
 import { requestRunner } from "../runnerClient.ts";
+import { activeRuntime } from "../runtime/activeRuntime.ts";
+import { AWS_LABEL } from "../runtime/executionMode.ts";
 import {
   troubleOfFailure,
   troubleOfRequestError,
@@ -131,7 +133,9 @@ const isRunFailure = (response: { status: string }): response is RunFailure =>
   response.status === "emulatorUnreachable" || response.status === "failed";
 
 const doneUnlessFailed = (response: { status: string }): Outcome<null> =>
-  isRunFailure(response) ? { ok: false, trouble: troubleOfFailure(response) } : DONE;
+  isRunFailure(response)
+    ? { ok: false, trouble: troubleOfFailure(response, AWS_LABEL[activeRuntime().mode]) }
+    : DONE;
 
 const requestStart = (body: StartRunRequest): Promise<Outcome<WorldBossRun>> =>
   requested("実行の開始", async () => {
@@ -141,7 +145,7 @@ const requestStart = (body: StartRunRequest): Promise<Outcome<WorldBossRun>> =>
     }
     return response.status === "configurationUnresolved"
       ? { ok: false, trouble: troubleOfUnresolved(response.problems) }
-      : { ok: false, trouble: troubleOfFailure(response) };
+      : { ok: false, trouble: troubleOfFailure(response, AWS_LABEL[activeRuntime().mode]) };
   });
 
 const requestRecords = (): Promise<Outcome<RunRecord[]>> =>
@@ -176,7 +180,7 @@ const requestRerun = (sourceRunId: RunId, body: RerunRequest): Promise<Outcome<R
       case "configurationUnresolved":
         return { ok: false, trouble: troubleOfUnresolved(response.problems) };
       default:
-        return { ok: false, trouble: troubleOfFailure(response) };
+        return { ok: false, trouble: troubleOfFailure(response, AWS_LABEL[activeRuntime().mode]) };
     }
   });
 
@@ -213,7 +217,9 @@ const requestRelease = (run: WorldBossRun, attackIds: AttackId[]): Promise<Outco
     );
     const deliveries = response.status === "released" ? response.deliveries : [];
     const failure = deliveries.map((delivery) => delivery.response).find(isRunFailure);
-    return failure === undefined ? DONE : { ok: false, trouble: troubleOfFailure(failure) };
+    return failure === undefined
+      ? DONE
+      : { ok: false, trouble: troubleOfFailure(failure, AWS_LABEL[activeRuntime().mode]) };
   });
 
 const requestNotificationHold = (run: WorldBossRun, playerId: PlayerId): Promise<Outcome<null>> =>

@@ -175,3 +175,14 @@ E6 は、確認の中身（`scripts/worldBossOutage/outageChecks.ts`）を一つ
 - `pnpm emulator:start && pnpm test:integration`：上の表の試験を、本物のエミュレーターに通す
 - `pnpm emulator:verify-world-boss`：世界ボス戦で使う API を、確認用のコンテナで確かめる（[docs/world-boss-emulator-verification.md](world-boss-emulator-verification.md)）
 - `pnpm emulator:verify-world-boss-outage --stop-shared-emulator`：E6 を、共用のエミュレーターを止めて通す
+
+## ブラウザ内の実行環境での確認
+
+ローカル実行部と Docker のエミュレーターを使わずに、ブラウザ内の実行環境（`?mode=browser`。実行部と Moto をタブの中で動かす）で確かめたもの。E2〜E6 は順に足していく（[docs/browser-wasm-plan.md](browser-wasm-plan.md)）。
+
+| 確認 | 操作 | 観察した結果 |
+|---|---|---|
+| 保存先の契約 | `pnpm test:moto`（Node の中の Moto に、メモリ内実装・エミュレーターと同じ記録部の契約を通す） | 初期化、命中と討伐の確定、旧版の競合、確定済みの再送、討伐後の不成立、確定順の読出し、実行ごとの後始末まで、すべて合格 |
+| E1（同期・読直し） | `node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-e1`（参照の同期構成を読み込み、E1 を始めてアオイが攻撃 → DB を読み出す → 両端末で表示を更新） | 同じ攻撃（アオイの攻撃1）が、押下・受付到達・DB の確定（確定HP 2、状態バージョン 1、勝者未確定）・両端末の表示（表示HP 2、最終受信 1）の順に履歴に並ぶ |
+| 終了後の新しい一局 | 上の実行を終了し、案内なしで初期HP 3 の実行を始めて DB を読み出す | 確定HP 3、状態バージョン 0、攻撃なし。前の実行の結果は混ざらない |
+

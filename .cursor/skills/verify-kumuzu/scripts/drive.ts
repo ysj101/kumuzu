@@ -13,6 +13,7 @@ const modes = [
   "mode-entry",
   "revoke",
   "browser-orders",
+  "browser-e1",
 ];
 if (!mode || !modes.includes(mode)) throw Error("drive.ts " + modes.join(" | "));
 const dir = ".verify-evidence/" + mode + "-" + Date.now();
@@ -332,7 +333,63 @@ async function browserOrders(page: Page) {
   console.log(JSON.stringify({ first, second, third, olderLines, outside: outside.length }));
 }
 
+// ブラウザ内で、世界ボス戦 E1（同期・読直し、HP3 でアオイが攻撃）を流し、終了してから新しい一局を始める
+async function browserE1(page: Page) {
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: typeof name === "string" });
+  const terminal = (name: string) =>
+    page.getByRole("article", { name: `${name}の端末の操作と表示` });
+  const displayedHps = async () =>
+    Promise.all(
+      ["アオイ", "レン"].map(async (name) =>
+        terminal(name).locator("[data-displayed-hp]").getAttribute("data-displayed-hp"),
+      ),
+    );
+  const observation = page.getByRole("region", { name: /観察パネル/ });
+
+  await page.goto("http://127.0.0.1:5173/?mode=browser");
+  await page
+    .getByRole("region", { name: "実行環境" })
+    .getByText("実行できます")
+    .waitFor({ timeout: 180000 });
+  await button(/世界ボス戦/).click();
+  await button("参照の同期構成を読み込む").click();
+  await page.locator("button[data-experiment-id=E1]").click();
+  await terminal("アオイ").waitFor({ timeout: 60000 });
+  await capture(page, "e1-1-started");
+  await terminal("アオイ").getByRole("button", { name: "攻撃する" }).click();
+  await terminal("アオイ")
+    .getByRole("list", { name: /攻撃の状態/ })
+    .waitFor();
+  await page.waitForTimeout(500);
+  await button(/を読み出す/).click();
+  await page.waitForTimeout(1000);
+  for (const name of ["アオイ", "レン"]) {
+    await terminal(name).getByRole("button", { name: "表示を更新" }).click();
+    await page.waitForTimeout(500);
+  }
+  await capture(page, "e1-2-confirmed-and-refreshed");
+  const attackLine = await terminal("アオイ")
+    .getByRole("list", { name: /攻撃の状態/ })
+    .innerText();
+  const observed = await observation.innerText();
+  const afterE1 = { displayedHps: await displayedHps(), attackLine, observed };
+  console.log(JSON.stringify(afterE1));
+
+  await button("この実行を終了する").click();
+  await page.getByText("終了した実行").waitFor();
+  await button("案内なしで新しい実行を開始").click();
+  await page.getByText("実行中の実行").waitFor();
+  await page.waitForTimeout(500);
+  await button(/を読み出す/).click();
+  await page.waitForTimeout(1000);
+  await capture(page, "e1-3-next-run");
+  const nextRun = { displayedHps: await displayedHps(), observed: await observation.innerText() };
+  console.log(JSON.stringify(nextRun));
+}
+
 const scenarios: Record<string, (page: Page) => Promise<void>> = {
+  "browser-e1": browserE1,
   "browser-orders": browserOrders,
   revoke,
   "mode-entry": modeEntry,

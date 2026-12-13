@@ -36,11 +36,11 @@ test("切り替えで引き継がないものを、離れる実行環境ごと�
   });
 });
 
-test("ローカルではどのお題も実行でき、ブラウザ内でまだ通していないお題は理由を示す", () => {
+test("収録お題は、ローカルでもブラウザ内でも実行できる", () => {
   assert.equal(unsupportedReasonOf("local", "design"), null);
   assert.equal(unsupportedReasonOf("local", "worldBoss"), null);
   assert.equal(unsupportedReasonOf("browser", "design"), null);
-  assert.match(unsupportedReasonOf("browser", "worldBoss") ?? "", /まだ実行できません/);
+  assert.equal(unsupportedReasonOf("browser", "worldBoss"), null);
 });
 
 test("Worker の状態を、画面の状態と実行部の到達性に写す", () => {

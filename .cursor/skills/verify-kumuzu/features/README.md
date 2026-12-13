@@ -11,6 +11,7 @@
 | Worker の Moto（/verify/browser-aws/） | aws-worker | worker-starting.png、worker-probe.png、worker-reopened.png |
 | 配布物のキャッシュと壊れたときの取り直し | distribution-cache | distribution-refetched.png |
 | 許可の取り消しと再許可（ブラウザ内の窓口） | revoke | revoke.png |
+| ブラウザ内の世界ボス戦 E1 と終了後の一局 | browser-e1 | e1-1-started.png、e1-2-confirmed-and-refreshed.png、e1-3-next-run.png |
 | ブラウザ内の注文配送（受け入れの流れ） | browser-orders | orders-1-accepted-unconfirmed.png 〜 orders-6-after-removing-line.png |
 | お題の入口の実行環境（準備・切り替え・遅れた応答） | mode-entry | mode-browser-preparing.png、mode-browser-ready.png、mode-switch-confirm.png、mode-local-docker.png、mode-after-switch.png |
 

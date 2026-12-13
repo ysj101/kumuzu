@@ -14,11 +14,11 @@ export const TROUBLE_CATEGORY_LABEL: Record<RunTrouble["category"], string> = {
   failed: "実行失敗",
 };
 
-export const troubleOfFailure = (failure: RunFailure): RunTrouble =>
+export const troubleOfFailure = (failure: RunFailure, awsLabel: string): RunTrouble =>
   failure.status === "emulatorUnreachable"
     ? {
         category: "disconnected",
-        message: `AWS Emulator に接続できません（${failure.reason}）`,
+        message: `${awsLabel} に接続できません（${failure.reason}）`,
         command: failure.retryCommand,
       }
     : { category: "failed", message: failure.reason };
