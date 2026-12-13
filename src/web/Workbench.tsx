@@ -4,6 +4,7 @@ import { EMPTY_DESIGN, type Design } from "../domain/design.ts";
 import { DesignCanvas } from "./design/DesignCanvas.tsx";
 import { useAppliedDesign } from "./design/useAppliedDesign.ts";
 import { EnvironmentNotice } from "./EnvironmentNotice.tsx";
+import { ModeBadge } from "./ModeBadge.tsx";
 import { RequirementPanel } from "./RequirementPanel.tsx";
 import { RunPanel } from "./runs/RunPanel.tsx";
 import { useExecutionEnvironment } from "./useExecutionEnvironment.ts";
@@ -19,6 +20,7 @@ export const Workbench = ({ challenge, onLeave }: WorkbenchProps) => {
     <div className="workbench">
       <header className="topbar">
         <span className="wordmark">kumuzu</span>
+        <ModeBadge />
         <button type="button" className="quiet" onClick={onLeave}>
           お題を選び直す
         </button>

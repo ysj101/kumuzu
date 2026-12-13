@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SerializedRequest, ToWorkerMessage } from "../src/browserAws/awsWorkerProtocol.ts";
-import {
-  createAwsWorkerClient,
-  TERMINATED_REASON,
-  type AwsWorkerState,
-} from "../src/browserAws/awsWorkerClient.ts";
+import type { SerializedRequest } from "../src/browserAws/awsWorkerProtocol.ts";
+import { TERMINATED_REASON } from "../src/browserAws/awsWorkerClient.ts";
+import { DISTRIBUTION, fakeAwsWorker, READY } from "./fake_aws_worker.ts";
 
 const REQUEST: SerializedRequest = {
   method: "POST",
@@ -18,33 +15,8 @@ const REQUEST: SerializedRequest = {
 
 const responseOf = (body: string) => ({ statusCode: 200, headers: {}, body });
 
-const DISTRIBUTION = { distributionVersion: "v1", fromCache: 30, fetched: 4, refetched: 0 };
-const READY = { type: "ready", distribution: DISTRIBUTION };
-
-const fakeWorker = () => {
-  const sent: ToWorkerMessage[] = [];
-  const terminated = { count: 0 };
-  const events: { receive: (data: unknown) => void; crash: (reason: string) => void } = {
-    receive: () => undefined,
-    crash: () => undefined,
-  };
-  const client = createAwsWorkerClient((given) => {
-    events.receive = given.receive;
-    events.crash = given.crash;
-    return {
-      send: (message) => sent.push(message),
-      terminate: () => {
-        terminated.count += 1;
-      },
-    };
-  });
-  const states: AwsWorkerState[] = [];
-  client.subscribe((state) => states.push(state));
-  return { client, sent, terminated, states, events };
-};
-
 test("起動段階と準備完了を順に知らせる", () => {
-  const { client, states, events } = fakeWorker();
+  const { client, states, events } = fakeAwsWorker();
 
   assert.deepEqual(client.state(), { status: "starting", stage: null });
   events.receive({ type: "stage", stage: "loadingPython" });
@@ -62,7 +34,7 @@ test("起動段階と準備完了を順に知らせる", () => {
 });
 
 test("起動中の依頼も送り、応答は要求 ID で元の依頼へ返す（順不同でも混ざらない）", async () => {
-  const { client, sent, events } = fakeWorker();
+  const { client, sent, events } = fakeAwsWorker();
 
   const first = client.send("sqs", REQUEST);
   const second = client.send("dynamodb", { ...REQUEST, body: '{"TableName":"t"}' });
@@ -81,7 +53,7 @@ test("起動中の依頼も送り、応答は要求 ID で元の依頼へ返す�
 });
 
 test("失敗した依頼だけを、その理由で失敗させる", async () => {
-  const { client, events } = fakeWorker();
+  const { client, events } = fakeAwsWorker();
 
   const failing = client.send("sqs", REQUEST);
   const succeeding = client.send("sqs", REQUEST);
@@ -93,7 +65,7 @@ test("失敗した依頼だけを、その理由で失敗させる", async () =>
 });
 
 test("破棄すると、応答待ちの依頼を失敗させ、以後の依頼は送らずに断る", async () => {
-  const { client, sent, terminated, events } = fakeWorker();
+  const { client, sent, terminated, events } = fakeAwsWorker();
   events.receive(READY);
 
   const waiting = client.send("sns", REQUEST);
@@ -108,7 +80,7 @@ test("破棄すると、応答待ちの依頼を失敗させ、以後の依頼�
 });
 
 test("異常終了と起動失敗は、応答待ちの依頼をその理由で失敗させ、あとの知らせで状態を戻さない", async () => {
-  const crashed = fakeWorker();
+  const crashed = fakeAwsWorker();
   const waiting = crashed.client.send("sqs", REQUEST);
   crashed.events.crash("out of memory");
   crashed.events.receive(READY);
@@ -119,7 +91,7 @@ test("異常終了と起動失敗は、応答待ちの依頼をその理由で�
     reason: "異常終了しました: out of memory",
   });
 
-  const failedStart = fakeWorker();
+  const failedStart = fakeAwsWorker();
   const queued = failedStart.client.send("sqs", REQUEST);
   failedStart.events.receive({ type: "startFailed", reason: "wheel を取得できません" });
 
@@ -129,7 +101,7 @@ test("異常終了と起動失敗は、応答待ちの依頼をその理由で�
 });
 
 test("取り消された依頼は送らず、待っている間に取り消されたら遅れた応答を捨てる", async () => {
-  const { client, sent, events } = fakeWorker();
+  const { client, sent, events } = fakeAwsWorker();
 
   const aborted = new AbortController();
   aborted.abort();
@@ -148,7 +120,7 @@ test("取り消された依頼は送らず、待っている間に取り消さ�
 });
 
 test("読めない知らせと、知らない要求 ID への応答は無視する", async () => {
-  const { client, states, events } = fakeWorker();
+  const { client, states, events } = fakeAwsWorker();
   const waiting = client.send("sqs", REQUEST);
 
   [

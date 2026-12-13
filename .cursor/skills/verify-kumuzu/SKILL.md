@@ -37,6 +37,7 @@ node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-runner   # pnpm dev:w
 node .cursor/skills/verify-kumuzu/scripts/drive.ts docker-down      # エミュレーターに届かない実行部で実行
 node .cursor/skills/verify-kumuzu/scripts/drive.ts aws-worker       # pnpm browser-aws:vendor と pnpm dev:web のあとで実行
 node .cursor/skills/verify-kumuzu/scripts/drive.ts distribution-cache
+node .cursor/skills/verify-kumuzu/scripts/drive.ts mode-entry       # pnpm dev とエミュレーターを起動して実行
 pnpm browser-aws:measure                                           # 初回と再訪を各 3 回
 ```
 

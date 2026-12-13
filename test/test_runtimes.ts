@@ -11,6 +11,7 @@ import { createLocalRuntime } from "../src/web/runtime/localRuntime.ts";
 import { requestThrough } from "../src/web/runtime/runnerRequest.ts";
 import type { RunnerTransport } from "../src/web/runtime/runtime.ts";
 import { FAN_OUT_DESIGN } from "./design_fixtures.ts";
+import { fakeAwsWorker, READY } from "./fake_aws_worker.ts";
 
 const ORIGIN = "http://127.0.0.1:5173";
 const originalFetch = globalThis.fetch;
@@ -38,9 +39,30 @@ const sendThrough = (transport: RunnerTransport, path: string, body?: string) =>
     }),
   );
 
+const POLL_INTERVAL_MS = 10;
+const WAIT_LIMIT_MS = 2000;
+
+// SDK は署名などを非同期に済ませてから送るので、Worker に届くまで待つ
+const waitUntil = async (condition: () => boolean): Promise<void> => {
+  const deadline = Date.now() + WAIT_LIMIT_MS;
+  while (!condition() && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+  }
+};
+
+const browserRuntimeWithFakeWorkers = () => {
+  const workers: ReturnType<typeof fakeAwsWorker>[] = [];
+  const runtime = createBrowserRuntime(() => {
+    const worker = fakeAwsWorker();
+    workers.push(worker);
+    return worker.client;
+  });
+  return { runtime, workers };
+};
+
 test("ブラウザ内の実行部は、タブの中で応答し、ネットワークへ送らない", async () => {
   const fetched = recordFetches(() => Response.json({}));
-  const { transport } = createBrowserRuntime();
+  const { transport } = browserRuntimeWithFakeWorkers().runtime;
 
   assert.deepEqual(await requestThrough(transport, `${ORIGIN}/api/health`, runnerHealthSchema), {
     status: "ok",
@@ -54,7 +76,7 @@ test("ブラウザ内の実行部は、タブの中で応答し、ネットワ�
 });
 
 test("ブラウザ内の実行部は、読めない入力を 400 で断る", async () => {
-  const { transport } = createBrowserRuntime();
+  const { transport } = browserRuntimeWithFakeWorkers().runtime;
   const unreadable = [
     ["/api/runs/input", "{"],
     ["/api/runs/input", "{}"],
@@ -72,21 +94,79 @@ test("ブラウザ内の実行部は、読めない入力を 400 で断る", asy
   );
 });
 
-test("ブラウザ内の AWS をつなぐまでは、AWS を使う操作を届かない失敗として返し、成功を作らない", async () => {
-  const { transport } = createBrowserRuntime();
+test("実行環境の状態は Worker の起動段階に従い、変わるたびに知らせる", async () => {
+  const { runtime, workers } = browserRuntimeWithFakeWorkers();
+  const notified = { count: 0 };
+  runtime.subscribe(() => {
+    notified.count += 1;
+  });
+  const worker = workers[0];
+  assert.ok(worker !== undefined);
 
-  const emulator = await requestThrough(transport, `${ORIGIN}/api/emulator`, emulatorStatusSchema);
+  assert.deepEqual(await runtime.readEnvironment(), {
+    state: "preparing",
+    stage: "起動を始めています",
+  });
+  worker.events.receive({ type: "stage", stage: "installingPackages" });
+  assert.deepEqual(await runtime.readEnvironment(), {
+    state: "preparing",
+    stage: "Moto と依存を導入中",
+  });
+  worker.events.receive(READY);
+  assert.deepEqual(await runtime.readEnvironment(), { state: "ready" });
+  assert.equal(notified.count, 2);
+});
+
+test("起動に失敗したら再試行を案内し、再試行で古い Worker を止めて新しい Worker で起動し直す", async () => {
+  const { runtime, workers } = browserRuntimeWithFakeWorkers();
+  workers[0]?.events.receive({ type: "startFailed", reason: "404" });
+
+  assert.deepEqual(await runtime.readEnvironment(), {
+    state: "unavailable",
+    reason: "ブラウザ内の AWS（Moto）を使えません（起動できませんでした: 404）。",
+    recovery: { kind: "retry" },
+  });
+  runtime.retry();
+
+  assert.equal(workers.length, 2);
+  assert.equal(workers[0]?.terminated.count, 1);
+  assert.deepEqual(await runtime.readEnvironment(), {
+    state: "preparing",
+    stage: "起動を始めています",
+  });
+  workers[1]?.events.receive(READY);
+  assert.deepEqual(await runtime.readEnvironment(), { state: "ready" });
+});
+
+test("AWS を使う操作はそのときの Worker へ渡し、Worker が使えなければ届かない失敗にして成功を作らない", async () => {
+  const { runtime, workers } = browserRuntimeWithFakeWorkers();
+  const worker = workers[0];
+  assert.ok(worker !== undefined);
+  worker.events.receive(READY);
+
+  const applying = sendThrough(
+    runtime.transport,
+    "/api/design/apply",
+    JSON.stringify(FAN_OUT_DESIGN),
+  );
+  await waitUntil(() => worker.sent.length > 0);
+  const reached = worker.sent.map(({ service, request }) => `${service} ${request.hostname}`);
+  worker.events.crash("Worker を止めた");
+  const applied = applyResultSchema.parse(await (await applying).json());
+
+  assert.ok(reached.length > 0);
+  assert.ok(reached.every((line) => /^(sqs|sns) (sqs|sns)\.us-east-1\.amazonaws\.com$/.test(line)));
+  assert.ok(Object.values(applied.nodes).every((node) => node.status === "failed"));
+  const emulator = await requestThrough(
+    runtime.transport,
+    `${ORIGIN}/api/emulator`,
+    emulatorStatusSchema,
+  );
   assert.deepEqual(emulator, {
     reachable: false,
-    reason: "まだ起動していません",
+    reason: "異常終了しました: Worker を止めた",
     retryCommand: "画面の「再試行」",
   });
-  const applied = applyResultSchema.parse(
-    await (
-      await sendThrough(transport, "/api/design/apply", JSON.stringify(FAN_OUT_DESIGN))
-    ).json(),
-  );
-  assert.ok(Object.values(applied.nodes).every((node) => node.status === "failed"));
 });
 
 test("ローカルの実行部へは GET と JSON の POST を送る", async () => {

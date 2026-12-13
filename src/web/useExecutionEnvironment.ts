@@ -17,9 +17,11 @@ export const useExecutionEnvironment = (): ExecutionEnvironment => {
     };
     void refresh();
     const timer = setInterval(() => void refresh(), POLL_INTERVAL_MS);
+    const unsubscribe = activeRuntime().subscribe(() => void refresh());
     return () => {
       subscription.active = false;
       clearInterval(timer);
+      unsubscribe();
     };
   }, []);
 

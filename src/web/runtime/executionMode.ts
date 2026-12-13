@@ -13,17 +13,35 @@ export const EXECUTION_MODE_LABEL: Record<ExecutionMode, string> = {
   browser: "ブラウザ内（Moto）",
 };
 
-// 画面の URL の指定を、ビルドで決めた既定より優先する。読めない値は無かったものとして扱う
+// 静的に配るサイトにはローカル実行部が無いので、ブラウザ内だけを選べる
+export const availableExecutionModes = (staticSite: boolean): ExecutionMode[] =>
+  staticSite ? ["browser"] : ["local", "browser"];
+
+const availableOf = (value: unknown, available: ExecutionMode[]): ExecutionMode | undefined => {
+  const parsed = executionModeSchema.safeParse(value);
+  return parsed.success && available.includes(parsed.data) ? parsed.data : undefined;
+};
+
+// 画面の URL の指定を、ビルドで決めた既定より優先する。読めない値と選べない値は無かったものとして扱う
 export const selectExecutionMode = (
   search: string,
   configuredDefault: string | undefined,
-): ExecutionMode => {
-  const requested = executionModeSchema.safeParse(
-    new URLSearchParams(search).get(EXECUTION_MODE_QUERY_KEY),
-  );
-  if (requested.success) {
-    return requested.data;
-  }
-  const configured = executionModeSchema.safeParse(configuredDefault);
-  return configured.success ? configured.data : FALLBACK_EXECUTION_MODE;
-};
+  available: ExecutionMode[] = availableExecutionModes(false),
+): ExecutionMode =>
+  availableOf(new URLSearchParams(search).get(EXECUTION_MODE_QUERY_KEY), available) ??
+  availableOf(configuredDefault, available) ??
+  availableOf(FALLBACK_EXECUTION_MODE, available) ??
+  "browser";
+
+// 切り替えると、いまの実行環境のものは引き継がない
+export const discardedOnLeaving = (mode: ExecutionMode): string[] =>
+  mode === "browser"
+    ? [
+        "描いた構成と、開いていたお題",
+        "実行の記録（注文配送の履歴、世界ボス戦の実行と観測）",
+        "ブラウザ内の AWS のキュー・トピック・テーブルと、その中のメッセージや項目",
+      ]
+    : [
+        "描いた構成と、開いていたお題",
+        "ローカル実行部の実行の記録とエミュレーターのリソースは消えないが、ブラウザ内では使わない",
+      ];
