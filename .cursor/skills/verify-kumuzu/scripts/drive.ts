@@ -16,6 +16,7 @@ const modes = [
   "browser-e1",
   "browser-rig",
   "browser-e3",
+  "browser-e4",
 ];
 if (!mode || !modes.includes(mode)) throw Error("drive.ts " + modes.join(" | "));
 const dir = ".verify-evidence/" + mode + "-" + Date.now();
@@ -513,7 +514,51 @@ async function browserE3(page: Page) {
   );
 }
 
+// ブラウザ内で、参照の通知構成で E4（アオイへの通知だけを保留してレンが討伐）を流す
+async function browserE4(page: Page) {
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: typeof name === "string" });
+  const terminal = (name: string) =>
+    page.getByRole("article", { name: `${name}の端末の操作と表示` });
+  const displayedHps = async () =>
+    Object.fromEntries(
+      await Promise.all(
+        ["アオイ", "レン"].map(async (name) => [
+          name,
+          await terminal(name).locator("[data-displayed-hp]").getAttribute("data-displayed-hp"),
+        ]),
+      ),
+    );
+  const confirmedHp = async () => {
+    await button(/を読み出す/).click();
+    await page.waitForTimeout(800);
+    return (await page.getByRole("region", { name: /観察パネル/ }).innerText()).match(
+      /確定HP \d+/,
+    )?.[0];
+  };
+
+  await page.goto("http://127.0.0.1:5173/?mode=browser");
+  await page
+    .getByRole("region", { name: "実行環境" })
+    .getByText("実行できます")
+    .waitFor({ timeout: 180000 });
+  await button(/世界ボス戦/).click();
+  await page.locator("button[data-experiment-id=E4]").click();
+  await button("アオイへの通知を保留").click({ timeout: 60000 });
+  await page.locator("[data-notification-hold=aoi]").waitFor();
+  await terminal("レン").getByRole("button", { name: "攻撃する" }).click();
+  await page.waitForTimeout(1500);
+  const whileHeld = { db: await confirmedHp(), terminals: await displayedHps() };
+  await capture(page, "e4-1-held");
+  await page.locator("[data-notification-hold=aoi]").getByRole("button").click();
+  await page.waitForTimeout(1500);
+  const afterRelease = { db: await confirmedHp(), terminals: await displayedHps() };
+  await capture(page, "e4-2-released");
+  console.log(JSON.stringify({ whileHeld, afterRelease }));
+}
+
 const scenarios: Record<string, (page: Page) => Promise<void>> = {
+  "browser-e4": browserE4,
   "browser-e3": browserE3,
   "browser-rig": browserRig,
   "browser-e1": browserE1,
