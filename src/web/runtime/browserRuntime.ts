@@ -27,6 +27,7 @@ export const createBrowserRuntime = (
       current.client = begin();
       notify();
     },
+    stopAws: () => current.client.terminate(),
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

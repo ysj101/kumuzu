@@ -17,6 +17,8 @@ const modes = [
   "browser-rig",
   "browser-e3",
   "browser-e4",
+  "browser-outage",
+  "browser-e6",
 ];
 if (!mode || !modes.includes(mode)) throw Error("drive.ts " + modes.join(" | "));
 const dir = ".verify-evidence/" + mode + "-" + Date.now();
@@ -557,7 +559,66 @@ async function browserE4(page: Page) {
   console.log(JSON.stringify({ whileHeld, afterRelease }));
 }
 
+// ブラウザ内で E6 の確認（ローカルの pnpm emulator:verify-world-boss-outage と同じ中身）を流す
+async function browserOutage(page: Page) {
+  await page.goto("http://127.0.0.1:5173/verify/browser-outage/");
+  await page.waitForSelector("body[data-result],body[data-error]", { timeout: 300000 });
+  await capture(page, "outage-checks");
+  console.log(await page.locator("#result").innerText());
+  const result = await page.locator("body").getAttribute("data-result");
+  if (result === null || JSON.parse(result).unexpected) throw Error("想定と違う結果がある");
+}
+
+// ブラウザ内の製品画面で E6：E4 の途中で AWS を止めて攻撃し、再試行で起こし、読直しの構成へ流し直して比べる
+async function browserE6(page: Page) {
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: typeof name === "string" });
+  const terminal = (name: string) =>
+    page.getByRole("article", { name: `${name}の端末の操作と表示` });
+  const historyText = async () =>
+    (await page.getByRole("region", { name: /履歴（観測番号の順）/ }).innerText()).replace(
+      /\s+/g,
+      " ",
+    );
+  const environment = page.locator(".environment-notice");
+
+  await page.goto("http://127.0.0.1:5173/?mode=browser");
+  await page
+    .getByRole("region", { name: "実行環境" })
+    .getByText("実行できます")
+    .waitFor({ timeout: 180000 });
+  await button(/世界ボス戦/).click();
+  await page.locator("button[data-experiment-id=E4]").click();
+  await button("アオイへの通知を保留").click({ timeout: 60000 });
+  await terminal("レン").getByRole("button", { name: "攻撃する" }).click();
+  await page.waitForTimeout(1500);
+  const before = await historyText();
+
+  await button("ブラウザ内の AWS を止める（障害の再現）").click();
+  await environment.getByRole("button", { name: "再試行" }).waitFor();
+  await terminal("アオイ").getByRole("button", { name: "攻撃する" }).click();
+  await page.locator(".trouble").first().waitFor();
+  const trouble = await page.locator(".trouble").first().innerText();
+  const aoiAttacks = await terminal("アオイ").innerText();
+  const during = await historyText();
+  await capture(page, "e6-1-stopped");
+
+  await environment.getByRole("button", { name: "再試行" }).click();
+  await environment.waitFor({ state: "detached", timeout: 180000 });
+  await page.locator("select[data-rerun-target]").selectOption("referenceSync");
+  await page.locator("button[data-rerun-source]").first().click();
+  await page.getByRole("region", { name: "二つの実行の比較" }).waitFor({ timeout: 60000 });
+  await page.waitForTimeout(1500);
+  const comparison = (
+    await page.getByRole("region", { name: "二つの実行の比較" }).innerText()
+  ).replace(/\s+/g, " ");
+  await capture(page, "e6-2-rerun-compared");
+  console.log(JSON.stringify({ before, trouble, aoiAttacks, during, comparison }));
+}
+
 const scenarios: Record<string, (page: Page) => Promise<void>> = {
+  "browser-e6": browserE6,
+  "browser-outage": browserOutage,
   "browser-e4": browserE4,
   "browser-e3": browserE3,
   "browser-rig": browserRig,

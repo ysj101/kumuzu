@@ -13,6 +13,7 @@ import type { UnnumberedObservation } from "../../domain/worldBoss/observationEv
 import type { ObservationSource } from "../../domain/worldBoss/observationPoint.ts";
 import type { RunFailure, WorldBossRun } from "../../domain/worldBoss/run.ts";
 import { confirmAttack, type ConfirmedAttack } from "./confirmAttack.ts";
+import { runFailureReasonOf } from "../../domain/worldBoss/runFailureReason.ts";
 import { notifyConfirmedState } from "./notificationDelivery.ts";
 import {
   failureOf,
@@ -47,11 +48,6 @@ const confirmedObservation = (
   outcome: { status: "observed", response: result },
 });
 
-const failureReasonOf = (failure: RunFailure): string =>
-  failure.status === "emulatorUnreachable"
-    ? `AWS Emulator に接続できません: ${failure.reason}`
-    : failure.reason;
-
 const failedConfirmationObservation = (
   attack: Attack,
   observer: ObservationSource,
@@ -61,7 +57,7 @@ const failedConfirmationObservation = (
   source: observer,
   attackId: attack.attackId,
   terminalPlayerId: attack.playerId,
-  outcome: { status: "failed", reason: failureReasonOf(failure) },
+  outcome: { status: "failed", reason: runFailureReasonOf(failure) },
 });
 
 const confirmedOrFailure = async (
@@ -117,7 +113,7 @@ const enqueueAndRecord = async (
     return { status: "accepted", attackId, messageId };
   } catch (error) {
     const failure = failureOf(`実行 ${runId} の攻撃 ${attackId} のキューへの登録`, error);
-    const outcome: EnqueuedOutcome = { status: "failed", reason: failureReasonOf(failure) };
+    const outcome: EnqueuedOutcome = { status: "failed", reason: runFailureReasonOf(failure) };
     observations.record(runId, enqueuedObservation(attack, outcome));
     return failure;
   }

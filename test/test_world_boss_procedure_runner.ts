@@ -218,10 +218,7 @@ test("保存先に届かないと、押下の手順で止まり、後の手順�
     stopped.reports.map((report) => report.result.status),
     ["holdArmed", "held", "emulatorUnreachable"],
   );
-  assert.match(
-    stopped.reason,
-    new RegExp(`押下.*AWS Emulator に接続できません.*${UNREACHABLE_REASON}`),
-  );
+  assert.match(stopped.reason, new RegExp(`押下.*AWS に接続できません.*${UNREACHABLE_REASON}`));
   const log = dependencies.observations.read(runId);
   assert.deepEqual(attackOrdersOf(log).confirmed, []);
   assert.deepEqual(
@@ -271,7 +268,7 @@ test("確定状態の読出しに失敗すると、失敗の観測を残し、�
       [
         "confirmedStateRead",
         "experimentRig",
-        { status: "failed", reason: `AWS Emulator に接続できません: ${UNREACHABLE_REASON}` },
+        { status: "failed", reason: `AWS に接続できません: ${UNREACHABLE_REASON}` },
       ],
     ],
   );

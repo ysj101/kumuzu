@@ -44,6 +44,8 @@ node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-e1
 node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-rig
 node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-e3
 node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-e4
+node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-outage
+node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-e6
 pnpm browser-aws:measure                                           # 初回と再訪を各 3 回
 ```
 

@@ -261,7 +261,7 @@ test("エミュレーターに届かない攻撃は、接続失敗と起動方�
   const log = await readObservationLog(app, runId);
   assert.deepEqual(log[1]?.outcome, {
     status: "failed",
-    reason: `AWS Emulator に接続できません: ${UNREACHABLE_REASON}`,
+    reason: `AWS に接続できません: ${UNREACHABLE_REASON}`,
   });
   assert.equal((await store.readBoss(runId))?.lastHit, null);
 });

@@ -12,4 +12,6 @@ export type Runtime = {
   retry: () => void;
   // 状態が変わったら知らせる。知らせない実行環境は、読み直しの間隔で追う
   subscribe: (listener: () => void) => () => void;
+  // 障害を再現するために AWS の模倣を止める。止められない実行環境では null
+  stopAws: (() => void) | null;
 };

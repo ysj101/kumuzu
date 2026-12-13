@@ -1,6 +1,7 @@
 import type { RunFailure } from "./run.ts";
 
+// 観測記録に残す理由。ローカルのエミュレーターにもブラウザ内の Moto にも使うので、どちらとも書かない
 export const runFailureReasonOf = (failure: RunFailure): string =>
   failure.status === "emulatorUnreachable"
-    ? `AWS Emulator に接続できません: ${failure.reason}`
+    ? `AWS に接続できません: ${failure.reason}`
     : failure.reason;

@@ -30,30 +30,64 @@ export const healthOfWorkerState = (state: AwsWorkerState): EmulatorHealth => {
   return { reachable: false, reason: state.status === "failed" ? state.reason : "止まっています" };
 };
 
-// 依頼のたびに、そのときの Worker へ渡す。再試行で Worker を作り直しても、組み立て直さずに済む
+// 一つの Worker（その中の Moto）の上の窓口。許可と購読の記録はその Moto のもので、作り直した Moto には持ち込まない
+const gatewayOnWorker = (client: AwsWorkerClient, checkHealth: BrowserAws["checkHealth"]) => {
+  const send: SendToAws = (service, request, signal) => client.send(service, request, signal);
+  return createPollingReceiveGateway(
+    createPermissionAwareGateway(
+      createSdkGateway({
+        checkHealth,
+        backend: BROWSER_MOTO_BACKEND,
+        openClients: async () => ({
+          sqs: new SQSClient(browserAwsClientConfig("sqs", send)),
+          sns: new SNSClient(browserAwsClientConfig("sns", send)),
+        }),
+      }),
+    ),
+  );
+};
+
+// 依頼のたびに、そのときの Worker の窓口へ渡す
+const followingWorker = (gatewayOf: () => MessagingGateway): MessagingGateway => ({
+  ensureQueue: (queueName, options) => gatewayOf().ensureQueue(queueName, options),
+  ensureTopic: (topicName) => gatewayOf().ensureTopic(topicName),
+  allowTopicsToSend: (queue, topicArns) => gatewayOf().allowTopicsToSend(queue, topicArns),
+  subscribe: (topicArn, queueArn) => gatewayOf().subscribe(topicArn, queueArn),
+  listSubscriptions: (topicArn) => gatewayOf().listSubscriptions(topicArn),
+  unsubscribe: (subscriptionArn) => gatewayOf().unsubscribe(subscriptionArn),
+  sendMessage: (queueUrl, body) => gatewayOf().sendMessage(queueUrl, body),
+  publish: (topicArn, message) => gatewayOf().publish(topicArn, message),
+  receiveAndDelete: (queueUrl) => gatewayOf().receiveAndDelete(queueUrl),
+  receive: (queueUrl, options) => gatewayOf().receive(queueUrl, options),
+  deleteMessage: (queueUrl, receiptHandle) => gatewayOf().deleteMessage(queueUrl, receiptHandle),
+  deleteQueue: (queueUrl) => gatewayOf().deleteQueue(queueUrl),
+});
+
+// 再試行で Worker を作り直しても、実行部を組み立て直さずに済むよう、そのときの Worker へ渡す
 export const createBrowserAws = (
   currentClient: () => AwsWorkerClient,
   pause: (durationMs: number) => Promise<void>,
 ): BrowserAws => {
+  const checkHealth = async () => healthOfWorkerState(currentClient().state());
+  const gateways = new WeakMap<AwsWorkerClient, MessagingGateway>();
+  const gatewayOf = (): MessagingGateway => {
+    const client = currentClient();
+    const existing = gateways.get(client);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const created = gatewayOnWorker(client, checkHealth);
+    gateways.set(client, created);
+    return created;
+  };
   const send: SendToAws = (service, request, signal) =>
     currentClient().send(service, request, signal);
-  const checkHealth = async () => healthOfWorkerState(currentClient().state());
-  const connection = { checkHealth, backend: BROWSER_MOTO_BACKEND };
   return {
     checkHealth,
-    gateway: createPollingReceiveGateway(
-      createPermissionAwareGateway(
-        createSdkGateway({
-          ...connection,
-          openClients: async () => ({
-            sqs: new SQSClient(browserAwsClientConfig("sqs", send)),
-            sns: new SNSClient(browserAwsClientConfig("sns", send)),
-          }),
-        }),
-      ),
-    ),
+    gateway: followingWorker(gatewayOf),
     store: createSdkWorldBossStore({
-      ...connection,
+      checkHealth,
+      backend: BROWSER_MOTO_BACKEND,
       openClient: async () => new DynamoDBClient(browserAwsClientConfig("dynamodb", send)),
       pause,
     }),
