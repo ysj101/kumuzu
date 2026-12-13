@@ -18,7 +18,6 @@ import { haltReasonOfRun } from "../../src/domain/worldBoss/procedureHalt.ts";
 import { rerunPlanOf } from "../../src/domain/worldBoss/rerunPlan.ts";
 import type { TerminalDisplay } from "../../src/domain/worldBoss/terminalDisplay.ts";
 import { terminalReadingOf } from "../../src/domain/worldBoss/terminalDisplayLog.ts";
-import { EMULATOR_START_COMMAND } from "../../src/emulator/emulatorAddress.ts";
 import { readExperimentRecord } from "../../src/runner/worldBoss/experimentRig.ts";
 import { readNotificationStatus } from "../../src/runner/worldBoss/notificationHold.ts";
 import { observeConfirmedState, runProcedure } from "../../src/runner/worldBoss/procedureRunner.ts";
@@ -74,10 +73,11 @@ const guideOf = (response: Response): string =>
 const describe = (response: Response): string =>
   `${response.status}${reasonOf(response)}${guideOf(response)}`;
 
-const isUnreachableWithGuide = (response: Response): boolean =>
+// 案内は、実行部がつながっている AWS の模倣のもの（ローカルは起動コマンド、ブラウザ内は再試行）
+const isUnreachableWithGuide = (response: Response, retryCommand: string): boolean =>
   response.status === "emulatorUnreachable" &&
   "retryCommand" in response &&
-  response.retryCommand === EMULATOR_START_COMMAND;
+  response.retryCommand === retryCommand;
 
 const lastSequenceOf = (log: ObservationLog): number => log.at(-1)?.sequence ?? 0;
 
@@ -173,18 +173,27 @@ export const observationsDuringOutage = async (
   const noRunAdded = dependencies.registry.list().length === runCountBefore;
   const stillRunning = dependencies.registry.find(runId)?.endedAt === null;
   const log = logOf(dependencies, runId);
+  const { retryCommand } = dependencies.backend;
   return [
-    judged("進行中の実行への攻撃", describe(pressed), isUnreachableWithGuide(pressed)),
-    judged("進行中の実行の確定状態の読出し", describe(read), isUnreachableWithGuide(read)),
+    judged(
+      "進行中の実行への攻撃",
+      describe(pressed),
+      isUnreachableWithGuide(pressed, retryCommand),
+    ),
+    judged(
+      "進行中の実行の確定状態の読出し",
+      describe(read),
+      isUnreachableWithGuide(read, retryCommand),
+    ),
     judged(
       "新しい実行の開始（実行は増えない）",
       describe(started),
-      isUnreachableWithGuide(started) && noRunAdded,
+      isUnreachableWithGuide(started, retryCommand) && noRunAdded,
     ),
     judged(
       "流し直し（元の実行は終了しない）",
       describe(rerun),
-      isUnreachableWithGuide(rerun) && noRunAdded && stillRunning,
+      isUnreachableWithGuide(rerun, retryCommand) && noRunAdded && stillRunning,
     ),
     failuresRecorded(log, sequenceBeforeOutage),
     nothingFabricated(log, sequenceBeforeOutage, ATTACK_DURING_OUTAGE),

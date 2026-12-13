@@ -174,7 +174,7 @@ test("進める結果では止まらず、拒否・時間切れ・失敗・届�
     /押下.*記録されませんでした/,
   );
   assert.match(String(haltReasonOf(reportOf({ status: "failed", reason: "壊れた" }))), /壊れた/);
-  assert.match(String(haltReasonOf(reportOf(unreachable))), /AWS Emulator に接続できません/);
+  assert.match(String(haltReasonOf(reportOf(unreachable))), /AWS に接続できません/);
   assert.match(
     String(
       haltReasonOf(

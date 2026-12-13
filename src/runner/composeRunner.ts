@@ -8,6 +8,7 @@ import { createRunHistory } from "./runs/runHistory.ts";
 import { createAsyncPath, repeatingCycles } from "./worldBoss/asyncPath.ts";
 import { createExperimentRig } from "./worldBoss/experimentRig.ts";
 import { createObservationRecorder } from "./worldBoss/observationRecorder.ts";
+import type { WorldBossDependencies } from "./worldBoss/runManager.ts";
 import { createWorldBossRunRegistry } from "./worldBoss/runRegistry.ts";
 import type { WorldBossStore } from "./worldBoss/worldBossStore.ts";
 
@@ -22,8 +23,8 @@ export type RunnerHost = {
   now: () => Date;
 };
 
-// 実行の記録・観測・実験装置は、ここで作った実行部ごとに新しく持つ
-export const composeRunnerApp = ({
+// 実行の記録・観測・実験装置は、ここで作るたびに新しく持つ
+export const composeWorldBossDependencies = ({
   backend,
   checkHealth,
   gateway,
@@ -31,21 +32,23 @@ export const composeRunnerApp = ({
   pause,
   issueRunId,
   now,
-}: RunnerHost): Hono =>
+}: RunnerHost): WorldBossDependencies => ({
+  backend,
+  checkEmulatorHealth: checkHealth,
+  store,
+  registry: createWorldBossRunRegistry(),
+  observations: createObservationRecorder(),
+  experimentRig: createExperimentRig(),
+  asyncPath: createAsyncPath(gateway, { repeat: repeatingCycles(pause) }),
+  issueRunId,
+  now,
+});
+
+export const composeRunnerApp = (host: RunnerHost): Hono =>
   createRunnerApp({
-    backend,
-    checkEmulatorHealth: checkHealth,
-    gateway,
-    history: createRunHistory(now),
-    worldBoss: {
-      backend,
-      checkEmulatorHealth: checkHealth,
-      store,
-      registry: createWorldBossRunRegistry(),
-      observations: createObservationRecorder(),
-      experimentRig: createExperimentRig(),
-      asyncPath: createAsyncPath(gateway, { repeat: repeatingCycles(pause) }),
-      issueRunId,
-      now,
-    },
+    backend: host.backend,
+    checkEmulatorHealth: host.checkHealth,
+    gateway: host.gateway,
+    history: createRunHistory(host.now),
+    worldBoss: composeWorldBossDependencies(host),
   });

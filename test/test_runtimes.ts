@@ -225,3 +225,24 @@ test("ローカルの実行環境は、エミュレーターの状態を読み�
     recovery: { kind: "command", command: "pnpm dev" },
   });
 });
+
+test("AWS を止めると Worker を破棄して使えなくなり、再試行で新しい Worker の窓口から始める", async () => {
+  const { runtime, workers } = browserRuntimeWithFakeWorkers();
+  workers[0]?.events.receive(READY);
+  assert.ok(runtime.stopAws !== null);
+
+  runtime.stopAws();
+  assert.equal(workers[0]?.terminated.count, 1);
+  assert.deepEqual(await runtime.readEnvironment(), {
+    state: "unavailable",
+    reason: "ブラウザ内の AWS（Moto）が止まっています。",
+    recovery: { kind: "retry" },
+  });
+  runtime.retry();
+  workers[1]?.events.receive(READY);
+  assert.deepEqual(await runtime.readEnvironment(), { state: "ready" });
+});
+
+test("ローカルの実行環境は、画面から AWS を止められない", () => {
+  assert.equal(createLocalRuntime(ORIGIN).stopAws, null);
+});
