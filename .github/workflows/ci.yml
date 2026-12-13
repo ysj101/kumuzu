@@ -68,4 +68,6 @@ jobs:
         with:
           name: failure-screens
           path: .verify-evidence/
+          # .verify-evidence は「.」で始まるので、指定しないと隠しファイルとして除かれる
+          include-hidden-files: true
           retention-days: 14
