@@ -1,26 +1,32 @@
-import type { loadPyodide } from "pyodide";
+import { loadPyodide } from "pyodide";
 import bridge from "./bridge.py?raw";
 import {
   serializedResponseSchema,
   toWorkerMessageSchema,
+  type DistributionReport,
   type FromWorkerMessage,
   type SerializedResponse,
   type ToWorkerMessage,
 } from "./awsWorkerProtocol.ts";
+import manifestJson from "./distribution/manifest.json";
+import { distributionManifestSchema } from "./distribution/manifestSchema.ts";
+import {
+  createCachingFetch,
+  distributionCacheName,
+  expectedDigestsOf,
+  sha256Hex,
+  staleCacheNames,
+  type CacheReport,
+} from "./distributionCache.ts";
 
-const PYODIDE_BASE_URL = "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/";
-// cryptography などの拡張は Pyodide が配布する WASM 版を使い、残りを PyPI から入れる
-const PYODIDE_PACKAGES = ["micropip", "cryptography", "pyyaml", "markupsafe", "ssl"];
-const PYPI_PACKAGES = ["moto==5.2.7", "flask", "flask-cors", "py-partiql-parser==0.6.3", "docker"];
-
-type PyodideLoader = { loadPyodide: typeof loadPyodide };
 type Dispatch = (service: string, requestJson: string) => unknown;
 
-const isPyodideLoader = (value: unknown): value is PyodideLoader =>
-  typeof value === "object" &&
-  value !== null &&
-  "loadPyodide" in value &&
-  typeof value.loadPyodide === "function";
+const manifest = distributionManifestSchema.parse(manifestJson);
+// 同じオリジンの browser-aws/<配布物の版>/ から、Pyodide・標準ライブラリ・lock・wheel を読む
+const distributionUrl = new URL(
+  `${import.meta.env.BASE_URL}browser-aws/${manifest.distributionVersion}/`,
+  globalThis.location.href,
+).href;
 
 const isDispatch = (value: unknown): value is Dispatch => typeof value === "function";
 
@@ -29,17 +35,35 @@ const describe = (error: unknown): string =>
 
 const post = (message: FromWorkerMessage): void => globalThis.postMessage(message);
 
-const startMoto = async (): Promise<Dispatch> => {
+// Pyodide が配布物を取りに行く fetch を、版ごとのキャッシュで包む。古い版のキャッシュは消す
+const cacheDistribution = async (): Promise<CacheReport> => {
+  const version = manifest.distributionVersion;
+  await Promise.all(
+    staleCacheNames(await caches.keys(), version).map((name) => caches.delete(name)),
+  );
+  const cache = await caches.open(distributionCacheName(version));
+  const { cachingFetch, report } = createCachingFetch({
+    cache: {
+      match: (url) => cache.match(url),
+      put: (url, response) => cache.put(url, response),
+      delete: (url) => cache.delete(url),
+    },
+    network: globalThis.fetch.bind(globalThis),
+    digestOf: sha256Hex,
+    expectedDigests: expectedDigestsOf(manifest, distributionUrl),
+  });
+  globalThis.fetch = cachingFetch;
+  return report;
+};
+
+const startMoto = async (): Promise<{ dispatch: Dispatch; distribution: DistributionReport }> => {
   post({ type: "stage", stage: "loadingPython" });
-  const loader: unknown = await import(/* @vite-ignore */ `${PYODIDE_BASE_URL}pyodide.mjs`);
-  if (!isPyodideLoader(loader)) {
-    throw new Error("Pyodide のローダーを読み込めません");
-  }
-  const python = await loader.loadPyodide({ indexURL: PYODIDE_BASE_URL });
+  const report = await cacheDistribution();
+  const python = await loadPyodide({ indexURL: distributionUrl });
   post({ type: "stage", stage: "installingPackages" });
-  await python.loadPackage(PYODIDE_PACKAGES);
-  await python.runPythonAsync(
-    `import micropip\nawait micropip.install(${JSON.stringify(PYPI_PACKAGES)})`,
+  await python.loadPackage(
+    manifest.packages.map(({ name }) => name),
+    { checkIntegrity: true },
   );
   post({ type: "stage", stage: "startingMoto" });
   python.runPython(bridge);
@@ -47,12 +71,15 @@ const startMoto = async (): Promise<Dispatch> => {
   if (!isDispatch(dispatch)) {
     throw new Error("Moto への受け渡し口を用意できません");
   }
-  return dispatch;
+  return {
+    dispatch,
+    distribution: { distributionVersion: manifest.distributionVersion, ...report },
+  };
 };
 
 const starting = startMoto();
 starting.then(
-  () => post({ type: "ready" }),
+  ({ distribution }) => post({ type: "ready", distribution }),
   (error: unknown) => post({ type: "startFailed", reason: describe(error) }),
 );
 
@@ -67,8 +94,8 @@ const respond = (dispatch: Dispatch, message: ToWorkerMessage): SerializedRespon
 // 起動中に届いた依頼は、起動を待ってから順に答える。起動に失敗したら、その理由で断る
 const answer = async (message: ToWorkerMessage): Promise<void> => {
   try {
-    const response = respond(await starting, message);
-    post({ type: "response", requestId: message.requestId, response });
+    const { dispatch } = await starting;
+    post({ type: "response", requestId: message.requestId, response: respond(dispatch, message) });
   } catch (error) {
     post({ type: "requestFailed", requestId: message.requestId, reason: describe(error) });
   }

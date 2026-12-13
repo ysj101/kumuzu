@@ -1,6 +1,7 @@
 import {
   fromWorkerMessageSchema,
   type AwsService,
+  type DistributionReport,
   type FromWorkerMessage,
   type SerializedRequest,
   type SerializedResponse,
@@ -10,7 +11,7 @@ import {
 
 export type AwsWorkerState =
   | { status: "starting"; stage: StartupStage | null }
-  | { status: "ready" }
+  | { status: "ready"; distribution: DistributionReport }
   | { status: "failed"; reason: string }
   | { status: "terminated" };
 
@@ -78,7 +79,7 @@ export const createAwsWorkerClient = (connect: ConnectWorker): AwsWorkerClient =
     if (message.type === "stage") {
       change({ status: "starting", stage: message.stage });
     } else if (message.type === "ready") {
-      change({ status: "ready" });
+      change({ status: "ready", distribution: message.distribution });
     } else if (message.type === "startFailed") {
       change({ status: "failed", reason: `起動できませんでした: ${message.reason}` });
     } else if (message.type === "response") {
