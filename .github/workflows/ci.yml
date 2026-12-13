@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PNPM_VERSION: 10.30.2
+  NODE_VERSION: 24
+
+jobs:
+  checks:
+    name: 整形・lint・型・単体・ビルド
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  browser:
+    name: ブラウザ内の実行環境（Moto・Chromium・静的サイト）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 配布物は一覧（版・ハッシュ）が同じなら同じものなので、一覧の内容でキャッシュする
+      - uses: actions/cache@v4
+        with:
+          path: public/browser-aws
+          key: browser-aws-${{ hashFiles('src/browserAws/distribution/manifest.json') }}
+      - run: pnpm browser-aws:vendor
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:moto
+      - run: pnpm test:browser
+      - run: pnpm build:static --base /kumuzu/
+      - run: pnpm test:static
+      # 失敗した場面の画面（.verify-evidence/browser-tests-*、static-site-*）を、PR のチェックから開けるようにする
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: failure-screens
+          path: .verify-evidence/
+          # .verify-evidence は「.」で始まるので、指定しないと隠しファイルとして除かれる
+          include-hidden-files: true
+          retention-days: 14

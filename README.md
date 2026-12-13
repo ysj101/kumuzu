@@ -105,6 +105,8 @@ pnpm dev              # 画面とローカル実行部を起動
 pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
+PR と main への push では、GitHub Actions（`.github/workflows/ci.yml`）が、整形・lint・型・単体・ビルドと、ブラウザ内の実行環境の試験（`pnpm test:moto`、`pnpm test:browser`、`pnpm build:static --base /kumuzu/` のあとの `pnpm test:static`）を流します。失敗したときは、失敗した場面の画面が成果物 `failure-screens` に残り、PR のチェックの画面から取り出せます。エミュレーター（Docker）を使う `pnpm test:integration` は CI では流さないので、手元で流します。
+
 画面は `src/web`、ローカル実行部は `src/runner`、両方が使う純粋関数は `src/domain` にあります（世界ボス戦は、それぞれの下の `worldBoss/`）。ブラウザは実行部の API だけを呼び、エミュレーターの認証情報は実行部だけが読みます。実行部は http://127.0.0.1:8787 で待ち受けます（`src/runner/address.ts` の定数）。
 
 ### 実行環境の切り替え（開発中）
