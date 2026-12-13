@@ -35,9 +35,11 @@ import {
 } from "./world_boss_fixtures.ts";
 import { FIXED_NOW, worldBossDependencies } from "./world_boss_run_harness.ts";
 import { EmulatorUnreachableError } from "../src/runner/emulatorUnreachableError.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 
 const appWith = (overrides: Partial<WorldBossDependencies> = {}): Hono =>
   createRunnerApp({
+    backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),
     history: createRunHistory(() => new Date(FIXED_NOW)),
@@ -242,7 +244,10 @@ test("確定に失敗した攻撃は、失敗の応答と失敗の観測を残�
 
 test("エミュレーターに届かない攻撃は、接続失敗と起動方法を返し、失敗の観測に理由を残す", async () => {
   const store = createMemoryWorldBossStore();
-  const unreachable = storeFailingOnCommit(store, new EmulatorUnreachableError(UNREACHABLE_REASON));
+  const unreachable = storeFailingOnCommit(
+    store,
+    new EmulatorUnreachableError(UNREACHABLE_REASON, LOCAL_EMULATOR_BACKEND),
+  );
   const app = appWith({ store: unreachable });
   const runId = await startedRunId(app, 1);
 

@@ -12,7 +12,7 @@ import {
   type ContainerUser,
 } from "../../src/emulator/dockerCommands.ts";
 import type { EmulatorHealth } from "../../src/emulator/health.ts";
-import { EMULATOR_START_COMMAND } from "../../src/emulator/location.ts";
+import { EMULATOR_START_COMMAND } from "../../src/emulator/emulatorAddress.ts";
 
 const POLL_ATTEMPTS = 120;
 const POLL_INTERVAL_MS = 500;

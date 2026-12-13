@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ブラウザ内の実行部の確認</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 24px;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        border: 1px solid #ccc;
+        padding: 6px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      td pre {
+        margin: 0;
+        white-space: pre-wrap;
+        max-width: 720px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>ブラウザ内の実行部の確認</h1>
+    <p>タブの中の Hono 実行部へ、ネットワークを通さずに依頼を渡した結果。</p>
+    <table>
+      <thead>
+        <tr>
+          <th>確認</th>
+          <th>依頼</th>
+          <th>状態</th>
+          <th>本文</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

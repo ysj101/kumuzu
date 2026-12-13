@@ -10,7 +10,7 @@ import {
   stopContainerArgs,
   type ContainerUser,
 } from "../src/emulator/dockerCommands.ts";
-import { EMULATOR_START_COMMAND } from "../src/emulator/location.ts";
+import { EMULATOR_START_COMMAND } from "../src/emulator/emulatorAddress.ts";
 import { createAwsJsonCall, type AwsJsonCall } from "./worldBossSpike/awsJson.ts";
 import {
   SPIKE_ENDPOINT,

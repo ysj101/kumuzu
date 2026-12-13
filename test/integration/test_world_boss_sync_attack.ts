@@ -27,6 +27,7 @@ import {
 } from "../world_boss_attack_harness.ts";
 import { E1_NORMAL, E5_SIMULTANEOUS_AND_RESEND } from "../world_boss_fixtures.ts";
 import { emulatorAsyncPath } from "./emulator_async_path.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../../src/runner/awsBackend.ts";
 
 const E5_ROUNDS = 20;
 
@@ -42,10 +43,12 @@ const checkHealth = () => checkEmulatorHealth(files.caCertificatePath);
 
 const emulatorApp = (): Hono =>
   createRunnerApp({
+    backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: checkHealth,
     gateway: createMemoryGateway(),
     history: createRunHistory(() => new Date()),
     worldBoss: {
+      backend: LOCAL_EMULATOR_BACKEND,
       checkEmulatorHealth: checkHealth,
       store: createEmulatorWorldBossStore({ files, checkHealth }),
       registry: createWorldBossRunRegistry(),

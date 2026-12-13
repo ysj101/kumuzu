@@ -16,7 +16,7 @@ import type {
   WorldBossRun,
 } from "../../domain/worldBoss/run.ts";
 import type { EmulatorHealth } from "../../emulator/health.ts";
-import { EMULATOR_START_COMMAND } from "../../emulator/location.ts";
+import type { AwsBackend } from "../awsBackend.ts";
 import { describeError } from "../describeError.ts";
 import { EmulatorUnreachableError } from "../emulatorUnreachableError.ts";
 import type { AsyncPath } from "./asyncPath.ts";
@@ -26,6 +26,7 @@ import type { WorldBossRunRegistry } from "./runRegistry.ts";
 import type { WorldBossStore } from "./worldBossStore.ts";
 
 export type WorldBossDependencies = {
+  backend: AwsBackend;
   checkEmulatorHealth: () => Promise<EmulatorHealth>;
   store: WorldBossStore;
   registry: WorldBossRunRegistry;
@@ -39,15 +40,15 @@ export type WorldBossDependencies = {
 export type UnknownRun = { status: "unknownRun"; runId: RunId };
 export type RunAlreadyEnded = { status: "runEnded"; run: WorldBossRun };
 
-export const unreachable = (reason: string): RunFailure => ({
+export const unreachable = (reason: string, retryCommand: string): RunFailure => ({
   status: "emulatorUnreachable",
   reason,
-  retryCommand: EMULATOR_START_COMMAND,
+  retryCommand,
 });
 
 export const failureOf = (operation: string, error: unknown): RunFailure =>
   error instanceof EmulatorUnreachableError
-    ? unreachable(error.reason)
+    ? unreachable(error.reason, error.retryCommand)
     : { status: "failed", reason: `${operation}に失敗しました: ${describeError(error)}` };
 
 const initializeAndRead = async (
@@ -92,7 +93,7 @@ const startResolvedRun = async (
 ): Promise<StartRunResponse> => {
   const health = await dependencies.checkEmulatorHealth();
   if (!health.reachable) {
-    return unreachable(health.reason);
+    return unreachable(health.reason, dependencies.backend.retryCommand);
   }
   const runId = dependencies.issueRunId();
   try {

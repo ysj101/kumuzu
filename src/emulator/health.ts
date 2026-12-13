@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import https from "node:https";
-import { EMULATOR_HEALTH_PATH, EMULATOR_HOST, EMULATOR_PORT } from "./location.ts";
+import { EMULATOR_HEALTH_PATH, EMULATOR_HOST, EMULATOR_PORT } from "./emulatorAddress.ts";
 
 const HEALTH_TIMEOUT_MS = 2000;
 const HTTP_OK = 200;

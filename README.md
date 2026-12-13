@@ -114,9 +114,11 @@ pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 | 指定 | 実行環境 |
 |---|---|
 | なし、または `?mode=local` | ローカル。従来どおり `pnpm emulator:start` と `pnpm dev` を使う |
-| `?mode=browser`（例：http://127.0.0.1:5173/?mode=browser） | ブラウザ内。`/api` へもローカル実行部へも送らない。実行部をブラウザ内で動かす作業は [docs/browser-wasm-plan.md](docs/browser-wasm-plan.md) の途中で、今は「準備中（未初期化）」と表示するだけ |
+| `?mode=browser`（例：http://127.0.0.1:5173/?mode=browser） | ブラウザ内。実行部（`src/runner` の Hono アプリ）をタブの中で動かし、`/api` へもローカル実行部へも送らない。ブラウザ内の AWS（Moto）をつなぐ作業は [docs/browser-wasm-plan.md](docs/browser-wasm-plan.md) の途中で、今は「準備中（未初期化）」と表示し、AWS を使う操作は届かない失敗になる |
 
 ビルドの既定は環境変数 `VITE_KUMUZU_MODE`（`local` / `browser`）で変えられ、URL の `?mode=` がそれより優先します。
+
+タブの中の実行部だけを確かめるページが http://127.0.0.1:5173/verify/browser-runner/ にあります（`pnpm dev:web` だけで開けます）。実行部の組み立ては `src/runner/composeRunner.ts` で、ローカルは `src/runner/main.ts`、ブラウザ内は `src/runner/browserRunner.ts` が、AWS への届け方と時刻・ID・待機を渡します。
 
 サービスの絵は [AWS アーキテクチャアイコン](https://aws.amazon.com/jp/architecture/icons/) の配布物 `Icon-package_01302026` に含まれるサービスアイコンです。`src/web/design/icons/` に、配布物のファイルを加工せず同じファイル名で置いています。DynamoDB のアイコンは未配置で、文字だけの仮の表示です。
 

@@ -4,7 +4,7 @@ import {
   EMULATOR_HEALTH_PATH,
   EMULATOR_HOST,
   EMULATOR_IMAGE,
-} from "../../src/emulator/location.ts";
+} from "../../src/emulator/emulatorAddress.ts";
 
 const SPIKE_PORT = 9397;
 const STATE_DIRECTORY_IN_REPOSITORY = path.join(".kumuzu", "world-boss-spike");

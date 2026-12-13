@@ -40,6 +40,7 @@ import {
   E4_STATE_UPDATE,
 } from "../world_boss_fixtures.ts";
 import { emulatorAsyncPath, emulatorGateway } from "./emulator_async_path.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../../src/runner/awsBackend.ts";
 
 const E4_ROUNDS = 10;
 const E4_REREAD_ROUNDS = 3;
@@ -50,6 +51,7 @@ const files = emulatorFiles(path.resolve(import.meta.dirname, "..", ".."));
 const checkHealth = () => checkEmulatorHealth(files.caCertificatePath);
 
 const emulatorDependencies = (): WorldBossDependencies => ({
+  backend: LOCAL_EMULATOR_BACKEND,
   checkEmulatorHealth: checkHealth,
   store: createEmulatorWorldBossStore({ files, checkHealth }),
   registry: createWorldBossRunRegistry(),

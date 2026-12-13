@@ -37,6 +37,7 @@ import {
 } from "./world_boss_experiment_harness.ts";
 import { AOI_ATTACK_ID, E2_LAST_HIT, REN_ATTACK_ID } from "./world_boss_fixtures.ts";
 import { FIXED_NOW, worldBossDependencies } from "./world_boss_run_harness.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 
 const E2_INITIAL_HP = E2_LAST_HIT.procedure.initialHp;
 const HOLD_AOI_BODY = JSON.stringify({ attackId: AOI_ATTACK_ID, holdPoint: "beforeAcceptance" });
@@ -44,6 +45,7 @@ const RELEASE_AOI_BODY = JSON.stringify({ attackIds: [AOI_ATTACK_ID] });
 
 const experimentApp = (): Hono =>
   createRunnerApp({
+    backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),
     history: createRunHistory(() => new Date(FIXED_NOW)),

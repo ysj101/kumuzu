@@ -6,7 +6,7 @@ import { inputRequestSchema, receiveRequestSchema } from "../domain/runRecord.ts
 import type { RunnerHealth } from "../domain/runnerHealth.ts";
 import { WORLD_BOSS_API_BASE } from "../domain/worldBoss/run.ts";
 import type { EmulatorHealth } from "../emulator/health.ts";
-import { EMULATOR_ENDPOINT, EMULATOR_START_COMMAND } from "../emulator/location.ts";
+import type { AwsBackend } from "./awsBackend.ts";
 import type { MessagingGateway } from "./messagingGateway.ts";
 import { applyDesign } from "./provisioning/applyDesign.ts";
 import { parseRequestBody } from "./requestBody.ts";
@@ -21,18 +21,20 @@ const CANNOT_RECEIVE_FROM_NODE =
   "トピックはメッセージを保持しないので受信できません。購読しているキューを調べてください";
 
 export type RunnerDependencies = {
+  backend: AwsBackend;
   checkEmulatorHealth: () => Promise<EmulatorHealth>;
   gateway: MessagingGateway;
   history: RunHistory;
   worldBoss: WorldBossDependencies;
 };
 
-const toEmulatorStatus = (health: EmulatorHealth): EmulatorStatus =>
+const toEmulatorStatus = (health: EmulatorHealth, backend: AwsBackend): EmulatorStatus =>
   health.reachable
-    ? { reachable: true, endpoint: EMULATOR_ENDPOINT }
-    : { reachable: false, reason: health.reason, retryCommand: EMULATOR_START_COMMAND };
+    ? { reachable: true, endpoint: backend.endpoint }
+    : { reachable: false, reason: health.reason, retryCommand: backend.retryCommand };
 
 export const createRunnerApp = ({
+  backend,
   checkEmulatorHealth,
   gateway,
   history,
@@ -45,7 +47,7 @@ export const createRunnerApp = ({
     return context.json(health);
   });
   app.get("/api/emulator", async (context) =>
-    context.json(toEmulatorStatus(await checkEmulatorHealth())),
+    context.json(toEmulatorStatus(await checkEmulatorHealth(), backend)),
   );
   app.post("/api/design/apply", async (context) => {
     const parsed = await parseRequestBody(context, designSchema);

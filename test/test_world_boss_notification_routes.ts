@@ -50,6 +50,7 @@ import {
   E4_STATE_UPDATE,
 } from "./world_boss_fixtures.ts";
 import { FIXED_NOW, worldBossDependencies } from "./world_boss_run_harness.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 
 const E4_INITIAL_HP = E4_DELAYED_DISPLAY.procedure.initialHp;
 const HTTP_OK = 200;
@@ -59,6 +60,7 @@ const HTTP_CONFLICT = 409;
 
 const notificationApp = (): Hono =>
   createRunnerApp({
+    backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),
     history: createRunHistory(() => new Date(FIXED_NOW)),

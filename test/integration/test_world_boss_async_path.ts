@@ -34,6 +34,7 @@ import {
   E3_WORKER_STOPPED,
 } from "../world_boss_fixtures.ts";
 import { emulatorAsyncPath, emulatorGateway } from "./emulator_async_path.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../../src/runner/awsBackend.ts";
 
 const E3_ROUNDS = 5;
 const ASYNC_E1_ROUNDS = 10;
@@ -48,6 +49,7 @@ const checkHealth = () => checkEmulatorHealth(files.caCertificatePath);
 const emulatorDependencies = (
   overrides: Partial<WorldBossDependencies> = {},
 ): WorldBossDependencies => ({
+  backend: LOCAL_EMULATOR_BACKEND,
   checkEmulatorHealth: checkHealth,
   store: createEmulatorWorldBossStore({ files, checkHealth }),
   registry: createWorldBossRunRegistry(),

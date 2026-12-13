@@ -30,11 +30,13 @@ import { createWorldBossRunRegistry } from "../../src/runner/worldBoss/runRegist
 import { E1_NORMAL, E2_LAST_HIT, E4_DELAYED_DISPLAY } from "../world_boss_fixtures.ts";
 import { operateE2ByHand, recordOf } from "../world_boss_rerun_harness.ts";
 import { emulatorAsyncPath, emulatorGateway } from "./emulator_async_path.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../../src/runner/awsBackend.ts";
 
 const files = emulatorFiles(path.resolve(import.meta.dirname, "..", ".."));
 const checkHealth = () => checkEmulatorHealth(files.caCertificatePath);
 
 const emulatorDependencies = (): WorldBossDependencies => ({
+  backend: LOCAL_EMULATOR_BACKEND,
   checkEmulatorHealth: checkHealth,
   store: createEmulatorWorldBossStore({ files, checkHealth }),
   registry: createWorldBossRunRegistry(),

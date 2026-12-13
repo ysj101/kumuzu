@@ -1,4 +1,4 @@
-import { EMULATOR_CONTAINER, EMULATOR_ENDPOINT } from "../../src/emulator/location.ts";
+import { EMULATOR_CONTAINER, EMULATOR_ENDPOINT } from "../../src/emulator/emulatorAddress.ts";
 
 export const OUTAGE_COMMAND = "pnpm emulator:verify-world-boss-outage";
 export const CONFIRM_FLAG = "--stop-shared-emulator";

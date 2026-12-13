@@ -6,5 +6,7 @@
 | [発行と観察](orders.md) | docker | 02-accepted.png、03-received.png |
 | [ブラウザ内 Moto](moto.md) | moto | result.png |
 | ブラウザ内の指定（`?mode=browser`） | browser-mode | browser-orders-preparing.png、browser-world-boss-preparing.png |
+| タブの中の実行部（/verify/browser-runner/） | browser-runner | browser-runner.png |
+| ローカルでエミュレーターに届かないときの起動案内 | docker-down | docker-down.png |
 
 実行手順は [SKILL.md](../SKILL.md) を参照。docker の一回で上の二行を確認する。

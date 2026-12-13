@@ -45,6 +45,7 @@ import {
 } from "./world_boss_experiment_harness.ts";
 import { AOI_ATTACK_ID, REN_ATTACK_ID } from "./world_boss_fixtures.ts";
 import { FIXED_NOW, worldBossDependencies } from "./world_boss_run_harness.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 
 const HOLD_POINT = "beforeAcceptance";
 const REFRESH_ALL: Extract<ExperimentStep, { action: "refreshTerminals" }> = {
@@ -262,6 +263,7 @@ test("知らない実行と終了した実行では、表示を更新せず、�
 
 const appOf = (worldBoss: WorldBossDependencies): Hono =>
   createRunnerApp({
+    backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),
     history: createRunHistory(() => new Date(FIXED_NOW)),

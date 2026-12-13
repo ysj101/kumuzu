@@ -30,6 +30,7 @@ import {
 } from "./world_boss_experiment_harness.ts";
 import { AOI_ATTACK_ID, REN_ATTACK_ID } from "./world_boss_fixtures.ts";
 import { worldBossDependencies } from "./world_boss_run_harness.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 
 const confirmedHpOf = async ({ dependencies, runId }: AsyncExperiment): Promise<number> =>
   (await storedSnapshot(dependencies, runId)).boss.confirmedHp;
@@ -314,7 +315,7 @@ test("エミュレーターに届かない送信は、接続失敗と起動方�
     gatewayOver: (gateway) => ({
       ...gateway,
       sendMessage: async () => {
-        throw new EmulatorUnreachableError(UNREACHABLE_REASON);
+        throw new EmulatorUnreachableError(UNREACHABLE_REASON, LOCAL_EMULATOR_BACKEND);
       },
     }),
   });

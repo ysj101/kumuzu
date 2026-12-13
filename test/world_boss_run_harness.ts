@@ -1,6 +1,7 @@
 import type { RunId } from "../src/domain/worldBoss/attack.ts";
 import { snapshotConfiguration } from "../src/domain/worldBoss/configurationSnapshot.ts";
 import { REFERENCE_SYNC_CONFIGURATION } from "../src/domain/worldBoss/referenceConfigurations.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 import type { WorldBossDependencies } from "../src/runner/worldBoss/runManager.ts";
 import { createAsyncPath, repeatingCycles } from "../src/runner/worldBoss/asyncPath.ts";
 import { createExperimentRig } from "../src/runner/worldBoss/experimentRig.ts";
@@ -31,6 +32,7 @@ export const neverResuming = (): Promise<void> => new Promise(() => undefined);
 export const worldBossDependencies = (
   overrides: Partial<WorldBossDependencies> = {},
 ): WorldBossDependencies => ({
+  backend: LOCAL_EMULATOR_BACKEND,
   checkEmulatorHealth: async () => ({ reachable: true }),
   store: createMemoryWorldBossStore(),
   registry: createWorldBossRunRegistry(),

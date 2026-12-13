@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { z } from "zod";
-import {
-  BrowserRunnerNotReadyError,
-  createBrowserRuntime,
-} from "../src/web/runtime/browserRuntime.ts";
+import { applyResultSchema } from "../src/domain/applyResult.ts";
+import { emulatorStatusSchema } from "../src/domain/emulatorStatus.ts";
+import { runHistorySchema } from "../src/domain/runRecord.ts";
+import { runnerHealthSchema } from "../src/domain/runnerHealth.ts";
+import { runRecordsResponseSchema } from "../src/domain/worldBoss/runRecords.ts";
+import { createBrowserRuntime } from "../src/web/runtime/browserRuntime.ts";
 import { createLocalRuntime } from "../src/web/runtime/localRuntime.ts";
 import { requestThrough } from "../src/web/runtime/runnerRequest.ts";
+import type { RunnerTransport } from "../src/web/runtime/runtime.ts";
+import { FAN_OUT_DESIGN } from "./design_fixtures.ts";
 
 const ORIGIN = "http://127.0.0.1:5173";
 const originalFetch = globalThis.fetch;
@@ -25,20 +29,64 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
-test("ブラウザ内の実行部は、準備前の依頼をネットワークへ送らずに断る", async () => {
-  const fetched = recordFetches(() => Response.json({}));
-  const runtime = createBrowserRuntime();
+const sendThrough = (transport: RunnerTransport, path: string, body?: string) =>
+  transport(
+    new Request(`${ORIGIN}${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body,
+    }),
+  );
 
-  await assert.rejects(
-    requestThrough(runtime.transport, `${ORIGIN}/api/runs`, z.array(z.unknown())),
-    (error) => error instanceof BrowserRunnerNotReadyError && /\/api\/runs/.test(error.message),
+test("ブラウザ内の実行部は、タブの中で応答し、ネットワークへ送らない", async () => {
+  const fetched = recordFetches(() => Response.json({}));
+  const { transport } = createBrowserRuntime();
+
+  assert.deepEqual(await requestThrough(transport, `${ORIGIN}/api/health`, runnerHealthSchema), {
+    status: "ok",
+  });
+  assert.deepEqual(await requestThrough(transport, `${ORIGIN}/api/runs`, runHistorySchema), []);
+  assert.deepEqual(
+    await requestThrough(transport, `${ORIGIN}/api/world-boss/runs`, runRecordsResponseSchema),
+    { status: "read", records: [] },
   );
-  await assert.rejects(
-    requestThrough(runtime.transport, `${ORIGIN}/api/design/apply`, z.unknown(), { nodes: [] }),
-    BrowserRunnerNotReadyError,
-  );
-  assert.deepEqual(await runtime.readEnvironment(), { state: "preparing", stage: "未初期化" });
   assert.equal(fetched.length, 0);
+});
+
+test("ブラウザ内の実行部は、読めない入力を 400 で断る", async () => {
+  const { transport } = createBrowserRuntime();
+  const unreadable = [
+    ["/api/runs/input", "{"],
+    ["/api/runs/input", "{}"],
+    ["/api/runs/receive", "[]"],
+    ["/api/design/apply", '{"nodes":"x"}'],
+    ["/api/world-boss/runs", '{"initialHp":-1}'],
+  ];
+
+  const statuses = await Promise.all(
+    unreadable.map(async ([path, body]) => (await sendThrough(transport, path ?? "", body)).status),
+  );
+  assert.deepEqual(
+    statuses,
+    unreadable.map(() => 400),
+  );
+});
+
+test("ブラウザ内の AWS をつなぐまでは、AWS を使う操作を届かない失敗として返し、成功を作らない", async () => {
+  const { transport } = createBrowserRuntime();
+
+  const emulator = await requestThrough(transport, `${ORIGIN}/api/emulator`, emulatorStatusSchema);
+  assert.deepEqual(emulator, {
+    reachable: false,
+    reason: "まだ起動していません",
+    retryCommand: "画面の「再試行」",
+  });
+  const applied = applyResultSchema.parse(
+    await (
+      await sendThrough(transport, "/api/design/apply", JSON.stringify(FAN_OUT_DESIGN))
+    ).json(),
+  );
+  assert.ok(Object.values(applied.nodes).every((node) => node.status === "failed"));
 });
 
 test("ローカルの実行部へは GET と JSON の POST を送る", async () => {

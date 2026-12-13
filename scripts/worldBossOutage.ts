@@ -7,7 +7,8 @@ import {
   REFERENCE_NOTIFIED_CONFIGURATION,
 } from "../src/domain/worldBoss/referenceConfigurations.ts";
 import { checkEmulatorHealth } from "../src/emulator/health.ts";
-import { EMULATOR_START_COMMAND, emulatorFiles } from "../src/emulator/location.ts";
+import { EMULATOR_START_COMMAND } from "../src/emulator/emulatorAddress.ts";
+import { emulatorFiles } from "../src/emulator/location.ts";
 import { describeError } from "../src/runner/describeError.ts";
 import { createEmulatorGateway } from "../src/runner/emulatorGateway.ts";
 import { createAsyncPath, repeatingCycles } from "../src/runner/worldBoss/asyncPath.ts";
@@ -36,6 +37,7 @@ import {
   type Observation,
   type ObservationSection,
 } from "./worldBossSpike/observation.ts";
+import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 
 const SCENES: [string, WorldBossConfiguration][] = [
   ["同期・通知の構成", REFERENCE_NOTIFIED_CONFIGURATION],
@@ -50,6 +52,7 @@ const sharedEmulator: EmulatorContainer = { stateDirectory: files.stateDirectory
 const runnerDependencies = (): WorldBossDependencies => {
   const gateway = createEmulatorGateway({ files, checkHealth });
   return {
+    backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: checkHealth,
     store: createEmulatorWorldBossStore({ files, checkHealth }),
     registry: createWorldBossRunRegistry(),
