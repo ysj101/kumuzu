@@ -114,11 +114,11 @@ pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 | 指定 | 実行環境 |
 |---|---|
 | なし、または `?mode=local` | ローカル。従来どおり `pnpm emulator:start` と `pnpm dev` を使う |
-| `?mode=browser`（例：http://127.0.0.1:5173/?mode=browser） | ブラウザ内。実行部（`src/runner` の Hono アプリ）と Moto の Worker をタブの中で動かし、`/api` へもローカル実行部へも送らない。注文配送（貼り付けた要件文の設計を含む）と、世界ボス戦の同期の構成（E1）は Docker なしで試せる。世界ボス戦の E2〜E6 をブラウザ内で通す作業は [docs/browser-wasm-plan.md](docs/browser-wasm-plan.md) の途中 |
+| `?mode=browser`（例：http://127.0.0.1:5173/?mode=browser） | ブラウザ内。実行部（`src/runner` の Hono アプリ）と Moto の Worker をタブの中で動かし、`/api` へもローカル実行部へも送らない。注文配送（貼り付けた要件文の設計を含む）と、世界ボス戦の同期の構成での実験（E1・E2・E5）は Docker なしで試せる。世界ボス戦の E3・E4・E6 をブラウザ内で通す作業は [docs/browser-wasm-plan.md](docs/browser-wasm-plan.md) の途中 |
 
 ビルドの既定は環境変数 `VITE_KUMUZU_MODE`（`local` / `browser`）で変えられ、URL の `?mode=` がそれより優先します。`VITE_KUMUZU_STATIC_SITE=true` でビルドすると静的に配るサイトになり、ローカル実行部が無い前提でブラウザ内だけを選べます（`?mode=local` は無視し、`/api` へは送りません）。
 
-タブの中の実行部だけを確かめるページが http://127.0.0.1:5173/verify/browser-runner/ に、Moto（SQS・SNS・DynamoDB）を専用の Web Worker で起動して AWS SDK の送信を渡すページが http://127.0.0.1:5173/verify/browser-aws/ にあります（どちらも `pnpm dev:web` だけで開けます）。ブラウザ内の AWS を使うページを開く前に、一度 `pnpm browser-aws:vendor` で配布物を `public/browser-aws/` に揃えます（版・ハッシュ・ライセンスと仕組みは [docs/browser-aws-distribution.md](docs/browser-aws-distribution.md)）。実行部の組み立ては `src/runner/composeRunner.ts` で、ローカルは `src/runner/main.ts`、ブラウザ内は `src/runner/browserRunner.ts` が、AWS への届け方と時刻・ID・待機を渡します。
+タブの中の実行部だけを確かめるページが http://127.0.0.1:5173/verify/browser-runner/ に、世界ボス戦の E5 の手順（決定打の再送を含む）をタブの中の実行部へ送るページが http://127.0.0.1:5173/verify/browser-world-boss/ に、Moto（SQS・SNS・DynamoDB）を専用の Web Worker で起動して AWS SDK の送信を渡すページが http://127.0.0.1:5173/verify/browser-aws/ にあります（どちらも `pnpm dev:web` だけで開けます）。ブラウザ内の AWS を使うページを開く前に、一度 `pnpm browser-aws:vendor` で配布物を `public/browser-aws/` に揃えます（版・ハッシュ・ライセンスと仕組みは [docs/browser-aws-distribution.md](docs/browser-aws-distribution.md)）。実行部の組み立ては `src/runner/composeRunner.ts` で、ローカルは `src/runner/main.ts`、ブラウザ内は `src/runner/browserRunner.ts` が、AWS への届け方と時刻・ID・待機を渡します。
 
 サービスの絵は [AWS アーキテクチャアイコン](https://aws.amazon.com/jp/architecture/icons/) の配布物 `Icon-package_01302026` に含まれるサービスアイコンです。`src/web/design/icons/` に、配布物のファイルを加工せず同じファイル名で置いています。DynamoDB のアイコンは未配置で、文字だけの仮の表示です。
 
