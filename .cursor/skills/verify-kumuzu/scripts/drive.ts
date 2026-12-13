@@ -11,6 +11,7 @@ const modes = [
   "aws-worker",
   "distribution-cache",
   "mode-entry",
+  "revoke",
 ];
 if (!mode || !modes.includes(mode)) throw Error("drive.ts " + modes.join(" | "));
 const dir = ".verify-evidence/" + mode + "-" + Date.now();
@@ -204,7 +205,28 @@ async function modeEntry(page: Page) {
   console.log("切替後の画面に、切替前の遅れた応答は出なかった");
 }
 
+// ブラウザ内の窓口で、二つのキューを購読し、片方の許可を外して戻す
+async function revoke(page: Page) {
+  await page.goto("http://127.0.0.1:5173/verify/browser-aws/");
+  await page.waitForSelector("body[data-state=ready]", { timeout: 180000 });
+  await page.getByRole("button", { name: "許可の取り消しと再許可を試す" }).click();
+  await page.waitForSelector("body[data-revoke]", { timeout: 60000 });
+  await capture(page, "revoke");
+  const result = await page.locator("body").getAttribute("data-revoke");
+  console.log(result);
+  const expected = JSON.stringify({
+    whileRevoked: { subscriptions: ["shipping", "audit"], shipping: ["order-1"], audit: [] },
+    afterReallow: {
+      subscriptions: ["shipping", "audit"],
+      shipping: ["order-2"],
+      audit: ["order-2"],
+    },
+  });
+  if (result !== expected) throw Error("期待と違う: " + expected);
+}
+
 const scenarios: Record<string, (page: Page) => Promise<void>> = {
+  revoke,
   "mode-entry": modeEntry,
   "distribution-cache": distributionCache,
   "aws-worker": awsWorker,

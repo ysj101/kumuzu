@@ -33,7 +33,7 @@ const bodiesOf = (messages: { body: string }[]): string[] => messages.map(({ bod
 
 // メモリ内実装と本物の実装に同じ検証を通し、偽物が実機の挙動から離れないようにする。
 // expireVisibility は、可視性タイムアウトを時間で進めない実装が、経過したことにするために使う
-export const describeGatewayContract = <Gateway extends MessagingGateway>(
+export const describeMessagingContract = <Gateway extends MessagingGateway>(
   implementation: string,
   createGateway: () => Gateway,
   expireVisibility: (gateway: Gateway, queueUrl: string) => void = () => undefined,
@@ -95,47 +95,6 @@ export const describeGatewayContract = <Gateway extends MessagingGateway>(
       await gateway.deleteQueue(queue.queueUrl);
     }
   });
-
-  contract(
-    "待ち受け中の受信は、メッセージが届いたら待ち受けの上限を待たずに返る",
-    async (gateway) => {
-      const queue = await gateway.ensureQueue(uniqueName("attacks"));
-      try {
-        const waiting = gateway.receive(queue.queueUrl, { waitSeconds: REDELIVERY_WAIT_SECONDS });
-        const sent = await gateway.sendMessage(queue.queueUrl, "arrived");
-
-        assert.deepEqual(
-          (await waiting).map(({ messageId, body }) => [messageId, body]),
-          [[sent.messageId, "arrived"]],
-        );
-      } finally {
-        await gateway.deleteQueue(queue.queueUrl);
-      }
-    },
-  );
-
-  contract(
-    "待ち受けを中断すると受信は失敗し、あとから送ったメッセージは次の受信で読める",
-    async (gateway) => {
-      const queue = await gateway.ensureQueue(uniqueName("attacks"));
-      const interruption = new AbortController();
-      try {
-        const waiting = gateway.receive(queue.queueUrl, {
-          waitSeconds: REDELIVERY_WAIT_SECONDS,
-          signal: interruption.signal,
-        });
-        interruption.abort();
-        await assert.rejects(waiting);
-        await gateway.sendMessage(queue.queueUrl, "after-interruption");
-
-        assert.deepEqual(bodiesOf(await gateway.receive(queue.queueUrl, NO_WAIT)), [
-          "after-interruption",
-        ]);
-      } finally {
-        await gateway.deleteQueue(queue.queueUrl);
-      }
-    },
-  );
 
   contract("削除したキューには送信も受信もできず、無いキューの削除は成功する", async (gateway) => {
     const queue = await gateway.ensureQueue(uniqueName("attacks"));
@@ -265,4 +224,64 @@ export const describeGatewayContract = <Gateway extends MessagingGateway>(
 
     assert.deepEqual(await gateway.receiveAndDelete(shipping.queueUrl), []);
   });
+};
+
+// 待ち受けている受信と同時に、ほかの操作や中断が進むこと。同期でしか応答しない実装には通せない
+export const describeWaitingReceiveContract = <Gateway extends MessagingGateway>(
+  implementation: string,
+  createGateway: () => Gateway,
+): void => {
+  const contract = (name: string, body: (gateway: Gateway) => Promise<void>): void => {
+    test(`${implementation}: ${name}`, () => body(createGateway()));
+  };
+
+  contract(
+    "待ち受け中の受信は、メッセージが届いたら待ち受けの上限を待たずに返る",
+    async (gateway) => {
+      const queue = await gateway.ensureQueue(uniqueName("attacks"));
+      try {
+        const waiting = gateway.receive(queue.queueUrl, { waitSeconds: REDELIVERY_WAIT_SECONDS });
+        const sent = await gateway.sendMessage(queue.queueUrl, "arrived");
+
+        assert.deepEqual(
+          (await waiting).map(({ messageId, body }) => [messageId, body]),
+          [[sent.messageId, "arrived"]],
+        );
+      } finally {
+        await gateway.deleteQueue(queue.queueUrl);
+      }
+    },
+  );
+
+  contract(
+    "待ち受けを中断すると受信は失敗し、あとから送ったメッセージは次の受信で読める",
+    async (gateway) => {
+      const queue = await gateway.ensureQueue(uniqueName("attacks"));
+      const interruption = new AbortController();
+      try {
+        const waiting = gateway.receive(queue.queueUrl, {
+          waitSeconds: REDELIVERY_WAIT_SECONDS,
+          signal: interruption.signal,
+        });
+        interruption.abort();
+        await assert.rejects(waiting);
+        await gateway.sendMessage(queue.queueUrl, "after-interruption");
+
+        assert.deepEqual(bodiesOf(await gateway.receive(queue.queueUrl, NO_WAIT)), [
+          "after-interruption",
+        ]);
+      } finally {
+        await gateway.deleteQueue(queue.queueUrl);
+      }
+    },
+  );
+};
+
+export const describeGatewayContract = <Gateway extends MessagingGateway>(
+  implementation: string,
+  createGateway: () => Gateway,
+  expireVisibility: (gateway: Gateway, queueUrl: string) => void = () => undefined,
+): void => {
+  describeMessagingContract(implementation, createGateway, expireVisibility);
+  describeWaitingReceiveContract(implementation, createGateway);
 };
