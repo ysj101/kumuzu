@@ -1,5 +1,5 @@
 import { mkdir } from "node:fs/promises";
-import { chromium, type Page } from "playwright";
+import { chromium, type Locator, type Page } from "playwright";
 
 const mode = process.argv[2];
 const modes = [
@@ -12,6 +12,7 @@ const modes = [
   "distribution-cache",
   "mode-entry",
   "revoke",
+  "browser-orders",
 ];
 if (!mode || !modes.includes(mode)) throw Error("drive.ts " + modes.join(" | "));
 const dir = ".verify-evidence/" + mode + "-" + Date.now();
@@ -225,7 +226,114 @@ async function revoke(page: Page) {
   if (result !== expected) throw Error("期待と違う: " + expected);
 }
 
+// Docker もローカル実行部も使わずに、注文配送の受け入れの流れ（docs/poc-acceptance.md）を通す
+async function browserOrders(page: Page) {
+  const outside: string[] = [];
+  page.context().on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/api") || url.port === "8787" || url.hostname !== "127.0.0.1")
+      outside.push(request.url());
+  });
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: typeof name === "string" });
+  const result = page.getByRole("region", { name: "結果を調べる" });
+  const queueRow = (name: string) =>
+    result.locator("li.queue-row", { has: page.locator(".queue-row-name", { hasText: name }) });
+  const add = async (kind: string, name: string) => {
+    await button(kind).click();
+    const card = page.getByRole("article", { name: new RegExp("^" + kind) }).last();
+    const field = card.getByLabel("名前");
+    await field.fill(name);
+    await field.press("Enter");
+    const named = page.getByRole("article", { name: kind + " " + name });
+    await named.getByText(/利用可能/).waitFor({ timeout: 60000 });
+    return named;
+  };
+  const connect = async (from: Locator, to: Locator) => {
+    await from.getByRole("button", { name: "つなぐ" }).click();
+    await to.getByRole("button", { name: "ここへつなぐ" }).click();
+  };
+  const publish = async (orderId: string) => {
+    await page.getByLabel("入力先").selectOption({ label: "orders（SNS トピック）" });
+    await page.getByLabel("流すデータ").fill(JSON.stringify({ orderId }));
+    await button("トピックへ発行").click();
+    await page
+      .getByText(/API が受け付けた/)
+      .first()
+      .waitFor();
+  };
+  const receive = async (queue: string) => {
+    await queueRow(queue).getByRole("button", { name: "受信して調べる" }).click();
+    await queueRow(queue)
+      .getByText(/に調べた結果/)
+      .waitFor({ timeout: 30000 });
+    return queueRow(queue).locator(".fact").innerText();
+  };
+
+  await page.goto("http://127.0.0.1:5173/?mode=browser");
+  await page
+    .getByRole("region", { name: "実行環境" })
+    .getByText("実行できます")
+    .waitFor({ timeout: 180000 });
+  await button(/注文を配送担当に知らせる/).click();
+  const topic = await add("SNS トピック", "orders");
+  const shipping = await add("SQS キュー", "shipping");
+  await connect(topic, shipping);
+  await page.getByText("購読中", { exact: true }).waitFor({ timeout: 60000 });
+  const first = "browser-" + Date.now();
+  await publish(first);
+  await queueRow("shipping")
+    .getByText(/未確認/)
+    .waitFor();
+  await capture(page, "orders-1-accepted-unconfirmed");
+  const shippingFirst = await receive("shipping");
+  if (!shippingFirst.includes(first)) throw Error("shipping に最初の注文が無い: " + shippingFirst);
+  await capture(page, "orders-2-received");
+
+  await page.getByText("追加要件を開く").click();
+  const audit = await add("SQS キュー", "audit");
+  await connect(topic, audit);
+  await page.getByText("購読中", { exact: true }).nth(1).waitFor({ timeout: 60000 });
+  const second = "browser-" + Date.now();
+  await publish(second);
+  const shippingSecond = await receive("shipping");
+  await queueRow("audit")
+    .getByText(/未確認/)
+    .waitFor();
+  await capture(page, "orders-3-shipping-only");
+  const auditSecond = await receive("audit");
+  if (!shippingSecond.includes(second) || !auditSecond.includes(second))
+    throw Error("両方に同じ注文 ID が無い: " + shippingSecond + " / " + auditSecond);
+  await capture(page, "orders-4-both-received");
+
+  const older = page.locator("details.run-configuration[data-same-as-current=false]").last();
+  await older.locator("summary").click();
+  const olderLines = await older.locator("li").allInnerTexts();
+  await capture(page, "orders-5-past-configuration");
+  if (olderLines.some((line) => line.includes("audit")))
+    throw Error("過去の構成に audit がある: " + olderLines.join(" / "));
+
+  await page
+    .locator(".connection-label", { hasText: "audit" })
+    .getByRole("button", { name: "接続を外す" })
+    .click();
+  const third = "browser-" + Date.now();
+  await publish(third);
+  const shippingThird = await receive("shipping");
+  const auditThird = await receive("audit");
+  await capture(page, "orders-6-after-removing-line");
+  if (
+    !shippingThird.includes(third) ||
+    auditThird.includes(third) ||
+    !auditThird.includes("メッセージは無かった")
+  )
+    throw Error("線を外した後の配送が違う: " + shippingThird + " / " + auditThird);
+  if (outside.length > 0) throw Error("ページの外への要求があった: " + outside.join(", "));
+  console.log(JSON.stringify({ first, second, third, olderLines, outside: outside.length }));
+}
+
 const scenarios: Record<string, (page: Page) => Promise<void>> = {
+  "browser-orders": browserOrders,
   revoke,
   "mode-entry": modeEntry,
   "distribution-cache": distributionCache,

@@ -39,6 +39,7 @@ test("切り替えで引き継がないものを、離れる実行環境ごと�
 test("ローカルではどのお題も実行でき、ブラウザ内でまだ通していないお題は理由を示す", () => {
   assert.equal(unsupportedReasonOf("local", "design"), null);
   assert.equal(unsupportedReasonOf("local", "worldBoss"), null);
+  assert.equal(unsupportedReasonOf("browser", "design"), null);
   assert.match(unsupportedReasonOf("browser", "worldBoss") ?? "", /まだ実行できません/);
 });
 

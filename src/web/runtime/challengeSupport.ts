@@ -4,7 +4,7 @@ export type ChallengeKind = "design" | "worldBoss";
 
 // ブラウザ内でまだ通していないお題。通したら、ここから外す
 const NOT_YET_IN_BROWSER: Record<ChallengeKind, string | null> = {
-  design: "ブラウザ内の実行環境では、まだ実行できません",
+  design: null,
   worldBoss: "ブラウザ内の実行環境では、まだ実行できません",
 };
 
