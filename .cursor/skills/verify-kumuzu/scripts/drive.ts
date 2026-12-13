@@ -15,6 +15,7 @@ const modes = [
   "browser-orders",
   "browser-e1",
   "browser-rig",
+  "browser-e3",
 ];
 if (!mode || !modes.includes(mode)) throw Error("drive.ts " + modes.join(" | "));
 const dir = ".verify-evidence/" + mode + "-" + Date.now();
@@ -447,7 +448,73 @@ async function browserRig(page: Page) {
   console.log("E5: " + (await page.locator("body").getAttribute("data-result")));
 }
 
+// ブラウザ内で、同期構成の停止不可の理由を見てから、参照の非同期構成で E3（集計停止）を流す
+async function browserE3(page: Page) {
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: typeof name === "string" });
+  const terminal = (name: string) =>
+    page.getByRole("article", { name: `${name}の端末の操作と表示` });
+  const workerState = () =>
+    page.locator("[data-worker-state]").first().getAttribute("data-worker-state");
+  const readDb = async () => {
+    await button(/を読み出す/).click();
+    await page.waitForTimeout(800);
+    return (await page.getByRole("region", { name: /観察パネル/ }).innerText()).replace(
+      /\s+/g,
+      " ",
+    );
+  };
+
+  await page.goto("http://127.0.0.1:5173/?mode=browser");
+  await page
+    .getByRole("region", { name: "実行環境" })
+    .getByText("実行できます")
+    .waitFor({ timeout: 180000 });
+  await button(/世界ボス戦/).click();
+  await button("参照の同期構成を読み込む").click();
+  await button("案内なしで新しい実行を開始").click();
+  await page.locator("[data-worker-state=notApplicable]").waitFor();
+  const syncReason = await page.locator("[data-worker-state=notApplicable]").innerText();
+  await capture(page, "e3-1-sync-not-applicable");
+  await button("この実行を終了する").click();
+
+  await page.locator("button[data-experiment-id=E3]").click();
+  await page.locator("[data-worker-state=running]").waitFor({ timeout: 60000 });
+  // 空のキューを待ち受けている最中に止める
+  await page.waitForTimeout(1500);
+  const stopStarted = Date.now();
+  await button("集計ワーカーを停止").click();
+  await page.locator("[data-worker-state=stopped]").waitFor({ timeout: 10000 });
+  const stopMs = Date.now() - stopStarted;
+  await terminal("アオイ").getByRole("button", { name: "攻撃する" }).click();
+  await page.waitForTimeout(1500);
+  const aoiWhileStopped = await terminal("アオイ")
+    .getByRole("list", { name: /攻撃の状態/ })
+    .innerText();
+  const whileStopped = await readDb();
+  await capture(page, "e3-2-stopped");
+  await button("集計ワーカーを再開").click();
+  await page.waitForTimeout(3000);
+  const afterResume = await readDb();
+  await capture(page, "e3-3-resumed");
+  const history = (
+    await page.getByRole("region", { name: /履歴（観測番号の順）/ }).innerText()
+  ).replace(/\s+/g, " ");
+  console.log(
+    JSON.stringify({
+      syncReason,
+      stopMs,
+      state: await workerState(),
+      aoiWhileStopped,
+      whileStopped,
+      afterResume,
+      history,
+    }),
+  );
+}
+
 const scenarios: Record<string, (page: Page) => Promise<void>> = {
+  "browser-e3": browserE3,
   "browser-rig": browserRig,
   "browser-e1": browserE1,
   "browser-orders": browserOrders,

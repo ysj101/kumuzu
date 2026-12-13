@@ -4,8 +4,8 @@ import { test } from "node:test";
 import { z } from "zod";
 import { createPermissionAwareGateway } from "../../src/browserAws/permissionAwareGateway.ts";
 import type { MessagingGateway, QueueRef } from "../../src/runner/messagingGateway.ts";
-import { describeMessagingContract } from "../gateway_contract.ts";
-import { rawMotoGateway } from "./node_moto.ts";
+import { describeGatewayContract } from "../gateway_contract.ts";
+import { browserMotoGateway, rawMotoGateway } from "./node_moto.ts";
 
 const notificationSchema = z.object({ Message: z.string() });
 
@@ -16,9 +16,7 @@ const deliveredTo = async (gateway: MessagingGateway, queue: QueueRef): Promise<
     ({ body }) => notificationSchema.parse(JSON.parse(body)).Message,
   );
 
-describeMessagingContract("ブラウザ内の Moto（許可と購読を分けて扱う）", () =>
-  createPermissionAwareGateway(rawMotoGateway()),
-);
+describeGatewayContract("ブラウザ内の Moto", browserMotoGateway);
 
 test("Moto をそのまま使うと、許可を取り消しても購読があれば届く（包む理由。直ったらこの試験が落ちる）", async () => {
   const gateway = rawMotoGateway();

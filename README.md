@@ -114,7 +114,7 @@ pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 | 指定 | 実行環境 |
 |---|---|
 | なし、または `?mode=local` | ローカル。従来どおり `pnpm emulator:start` と `pnpm dev` を使う |
-| `?mode=browser`（例：http://127.0.0.1:5173/?mode=browser） | ブラウザ内。実行部（`src/runner` の Hono アプリ）と Moto の Worker をタブの中で動かし、`/api` へもローカル実行部へも送らない。注文配送（貼り付けた要件文の設計を含む）と、世界ボス戦の同期の構成での実験（E1・E2・E5）は Docker なしで試せる。世界ボス戦の E3・E4・E6 をブラウザ内で通す作業は [docs/browser-wasm-plan.md](docs/browser-wasm-plan.md) の途中 |
+| `?mode=browser`（例：http://127.0.0.1:5173/?mode=browser） | ブラウザ内。実行部（`src/runner` の Hono アプリ）と Moto の Worker をタブの中で動かし、`/api` へもローカル実行部へも送らない。注文配送（貼り付けた要件文の設計を含む）と、世界ボス戦の E1・E2・E3・E5 は Docker なしで試せる。世界ボス戦の E4・E6 をブラウザ内で通す作業は [docs/browser-wasm-plan.md](docs/browser-wasm-plan.md) の途中 |
 
 ビルドの既定は環境変数 `VITE_KUMUZU_MODE`（`local` / `browser`）で変えられ、URL の `?mode=` がそれより優先します。`VITE_KUMUZU_STATIC_SITE=true` でビルドすると静的に配るサイトになり、ローカル実行部が無い前提でブラウザ内だけを選べます（`?mode=local` は無視し、`/api` へは送りません）。
 
@@ -146,7 +146,7 @@ pnpm emulator:start && pnpm test:integration
 |---|---|
 | `pnpm test` | 判断を含む処理を、エミュレーター無しで検証する |
 | `pnpm test:integration` | 起動中のエミュレーターに対して、窓口の契約と、世界ボス戦の E1〜E5、E6 のうち止めずに確かめられる部分を通す。作った項目とキューは片付ける |
-| `pnpm test:moto` | `pnpm browser-aws:vendor` で揃えた配布物から Node の中に Moto を起こし、ブラウザ内の窓口に窓口の契約を通す（同時に進む受信待ちの契約を除く） |
+| `pnpm test:moto` | `pnpm browser-aws:vendor` で揃えた配布物から Node の中に Moto を起こし、ブラウザ内の窓口と保存先に、エミュレーターと同じ契約と世界ボス戦のシナリオを通す |
 | `pnpm emulator:verify-world-boss` | 世界ボス戦で使う DynamoDB と SQS の API を、別の名前と口で起動した確認用のコンテナで確かめる。`pnpm emulator:start` のコンテナには触れない |
 | `pnpm emulator:verify-world-boss-outage --stop-shared-emulator` | 世界ボス戦の E6 を通しで確かめる。**`pnpm emulator:start` のコンテナを止めて、同じイメージから起動し直す**ので、エミュレーター上のリソースはすべて消える。`--stop-shared-emulator` を付けなければ、止めるものを表示するだけで何も止めない |
 
