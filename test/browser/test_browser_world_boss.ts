@@ -130,7 +130,7 @@ test("E4（通知）：アオイへの通知を保留してレンが討伐する
     );
     await scene.page.locator("[data-notification-hold=aoi]").getByRole("button").click();
     await view.settle();
-    await assertShown(view, fixedOutcomeOf(E4_DELAYED_DISPLAY, "referenceNotified"));
+    await assertShown(view, { ...fixedOutcomeOf(E4_DELAYED_DISPLAY, "referenceNotified"), confirmedHp: 1 });
   });
 });
 
