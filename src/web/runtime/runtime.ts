@@ -1,3 +1,4 @@
+import type { ActivityLog } from "../../browserAws/activityLog.ts";
 import type { ExecutionEnvironment } from "./executionEnvironment.ts";
 import type { ExecutionMode } from "./executionMode.ts";
 
@@ -14,4 +15,6 @@ export type Runtime = {
   subscribe: (listener: () => void) => () => void;
   // 障害を再現するために AWS の模倣を止める。止められない実行環境では null
   stopAws: (() => void) | null;
+  // タブの中で動く AWS の出来事の記録。AWS の模倣がタブの外にある実行環境では null
+  activity: ActivityLog | null;
 };
