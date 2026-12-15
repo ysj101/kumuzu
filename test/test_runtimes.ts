@@ -246,3 +246,40 @@ test("AWS を止めると Worker を破棄して使えなくなり、再試行�
 test("ローカルの実行環境は、画面から AWS を止められない", () => {
   assert.equal(createLocalRuntime(ORIGIN).stopAws, null);
 });
+
+test("ブラウザ内の実行環境は、Worker の起動・停止・再試行の流れを順に記録する", () => {
+  const { runtime, workers } = browserRuntimeWithFakeWorkers();
+  workers[0]?.events.receive({ type: "stage", stage: "loadingPython" });
+  workers[0]?.events.receive({ type: "stage", stage: "installingPackages" });
+  workers[0]?.events.receive({ type: "stage", stage: "startingMoto" });
+  workers[0]?.events.receive(READY);
+  runtime.stopAws?.();
+  runtime.retry();
+  workers[1]?.events.receive({ type: "startFailed", reason: "404" });
+
+  assert.deepEqual(
+    runtime.activity?.entries().map(({ text, tone }) => `${tone} ${text}`),
+    [
+      "info 起動を始めています",
+      "info Python（Pyodide）を起動中",
+      "info Moto と依存を導入中",
+      "info Moto を初期化中",
+      "ready 準備できました（配布物 v1：キャッシュから 30 件・取得 4 件・取り直し 0 件）",
+      "failed ブラウザ内の AWS を止めました",
+      "info 再試行：古い Worker を捨て、新しい Worker で起動し直します",
+      "info 起動を始めています",
+      "failed 起動できませんでした: 404",
+    ],
+  );
+});
+
+test("Worker が異常終了したら、その理由を記録する", () => {
+  const { runtime, workers } = browserRuntimeWithFakeWorkers();
+  workers[0]?.events.crash("メモリ不足");
+
+  assert.deepEqual(runtime.activity?.entries().at(-1)?.text, "異常終了しました: メモリ不足");
+});
+
+test("ローカルの実行環境は、タブの中の AWS の記録を持たない", () => {
+  assert.equal(createLocalRuntime(ORIGIN).activity, null);
+});

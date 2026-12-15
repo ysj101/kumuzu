@@ -1,0 +1,94 @@
+:root {
+  --terminal-height: 260px;
+  --terminal-ink: #d7e0e8;
+  --terminal-paper: #0f1720;
+  --terminal-muted: #7b8a97;
+  --terminal-ready: #5fd3a6;
+  --terminal-failed: #ff8a80;
+}
+
+/* 開いたターミナルが、ページの末尾と左右の列の下端を隠さないようにする */
+.terminal-open {
+  padding-bottom: var(--terminal-height);
+}
+
+.terminal-open .requirement,
+.terminal-open .run-area {
+  max-height: calc(100vh - var(--terminal-height));
+}
+
+.terminal-toggle {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 10;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--terminal-paper);
+  border-radius: var(--radius);
+  background: var(--terminal-paper);
+  color: var(--terminal-ink);
+  font-family: var(--font-data);
+  font-size: 12px;
+}
+
+.terminal-panel {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 10;
+  height: var(--terminal-height);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--terminal-paper);
+  color: var(--terminal-ink);
+  font-family: var(--font-data);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.terminal-header {
+  padding: var(--space-1) var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--muted);
+}
+
+.terminal-header h2 {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.terminal-header button {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--terminal-muted);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--terminal-ink);
+  font-size: 12px;
+}
+
+.terminal-screen {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  overflow-y: auto;
+}
+
+.terminal-line {
+  display: grid;
+  grid-template-columns: max-content 9ch minmax(0, 1fr);
+  gap: var(--space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.terminal-time {
+  color: var(--terminal-muted);
+}
+
+.terminal-line[data-tone="ready"] .terminal-text {
+  color: var(--terminal-ready);
+}
+
+.terminal-line[data-tone="failed"] .terminal-text {
+  color: var(--terminal-failed);
+}
