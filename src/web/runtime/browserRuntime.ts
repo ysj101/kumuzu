@@ -1,6 +1,7 @@
 import { createActivityLog, type ActivityLog } from "../../browserAws/activityLog.ts";
 import { createBrowserAws } from "../../browserAws/browserAws.ts";
 import { startAwsWorker, type AwsWorkerClient } from "../../browserAws/awsWorkerClient.ts";
+import { recordingCalls } from "../../browserAws/callRecording.ts";
 import { lifecycleActivityOf, RETRY_ACTIVITY } from "../../browserAws/lifecycleActivity.ts";
 import { createBrowserRunnerApp, pauseFor } from "../../runner/browserRunner.ts";
 import type { Runtime } from "./runtime.ts";
@@ -14,7 +15,7 @@ export const createBrowserRuntime = (
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((listener) => listener());
   const begin = (): AwsWorkerClient => {
-    const client = startWorker();
+    const client = recordingCalls(startWorker(), activity.record);
     activity.record(lifecycleActivityOf(client.state()));
     client.subscribe((state) => activity.record(lifecycleActivityOf(state)));
     client.subscribe(notify);

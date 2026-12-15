@@ -1,9 +1,17 @@
-import type { ActivityTone, AwsActivityEntry } from "../../browserAws/awsActivity.ts";
+import type {
+  ActivityTone,
+  AwsActivityEntry,
+  AwsCallOutcome,
+} from "../../browserAws/awsActivity.ts";
 
 const CLOCK_DIGITS = 2;
 const MILLISECOND_DIGITS = 3;
+const FIRST_ERROR_STATUS = 400;
+const UNREADABLE_OPERATION = "（操作名を読めません）";
 
 export type TerminalLine = { time: string; tag: string; text: string; tone: ActivityTone };
+
+type AwsCallEntry = Extract<AwsActivityEntry, { kind: "call" }>;
 
 const padded = (value: number, digits: number): string => String(value).padStart(digits, "0");
 
@@ -16,9 +24,32 @@ export const formatClockWithMilliseconds = (at: number): string => {
   return `${clock}.${padded(date.getMilliseconds(), MILLISECOND_DIGITS)}`;
 };
 
-export const terminalLineOf = (entry: AwsActivityEntry): TerminalLine => ({
-  time: formatClockWithMilliseconds(entry.at),
-  tag: "moto",
-  text: entry.text,
-  tone: entry.tone,
-});
+const outcomeText = (outcome: AwsCallOutcome): string =>
+  outcome.kind === "unanswered"
+    ? `応答なし（${outcome.reason}）`
+    : [String(outcome.statusCode), outcome.errorCode, outcome.detail]
+        .filter((part) => part !== null)
+        .join(" ");
+
+const toneOf = (outcome: AwsCallOutcome): ActivityTone =>
+  outcome.kind === "answered" && outcome.statusCode < FIRST_ERROR_STATUS ? "info" : "failed";
+
+const callText = ({ operation, target, outcome, durationMs, count }: AwsCallEntry): string =>
+  [
+    operation ?? UNREADABLE_OPERATION,
+    target,
+    "→",
+    outcomeText(outcome),
+    `${durationMs}ms`,
+    count > 1 ? `×${count}` : null,
+  ]
+    .filter((part) => part !== null)
+    .join(" ");
+
+export const terminalLineOf = (entry: AwsActivityEntry): TerminalLine => {
+  const time = formatClockWithMilliseconds(entry.at);
+  if (entry.kind === "lifecycle") {
+    return { time, tag: "moto", text: entry.text, tone: entry.tone };
+  }
+  return { time, tag: entry.service, text: callText(entry), tone: toneOf(entry.outcome) };
+};
