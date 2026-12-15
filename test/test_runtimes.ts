@@ -258,7 +258,9 @@ test("ブラウザ内の実行環境は、Worker の起動・停止・再試行�
   workers[1]?.events.receive({ type: "startFailed", reason: "404" });
 
   assert.deepEqual(
-    runtime.activity?.entries().map(({ text, tone }) => `${tone} ${text}`),
+    runtime.activity
+      ?.entries()
+      .map((entry) => (entry.kind === "lifecycle" ? `${entry.tone} ${entry.text}` : entry.kind)),
     [
       "info 起動を始めています",
       "info Python（Pyodide）を起動中",
@@ -277,7 +279,40 @@ test("Worker が異常終了したら、その理由を記録する", () => {
   const { runtime, workers } = browserRuntimeWithFakeWorkers();
   workers[0]?.events.crash("メモリ不足");
 
-  assert.deepEqual(runtime.activity?.entries().at(-1)?.text, "異常終了しました: メモリ不足");
+  assert.deepEqual(runtime.activity?.entries().at(-1), {
+    kind: "lifecycle",
+    text: "異常終了しました: メモリ不足",
+    tone: "failed",
+    id: 2,
+    at: runtime.activity?.entries().at(-1)?.at,
+  });
+});
+
+test("ブラウザ内の実行環境は、Worker へ渡した AWS の呼び出しも記録する", async () => {
+  const { runtime, workers } = browserRuntimeWithFakeWorkers();
+  const worker = workers[0];
+  assert.ok(worker !== undefined);
+  worker.events.receive(READY);
+
+  const applying = sendThrough(
+    runtime.transport,
+    "/api/design/apply",
+    JSON.stringify(FAN_OUT_DESIGN),
+  );
+  await waitUntil(() => worker.sent.length > 0);
+  worker.events.crash("Worker を止めた");
+  await applying;
+
+  const calls = (runtime.activity?.entries() ?? []).flatMap((entry) =>
+    entry.kind === "call" ? [entry] : [],
+  );
+  assert.ok(calls.length > 0);
+  assert.ok(calls.every(({ service }) => service === "sqs" || service === "sns"));
+  assert.ok(calls.every(({ operation }) => operation !== null));
+  assert.deepEqual(calls[0]?.outcome, {
+    kind: "unanswered",
+    reason: "異常終了しました: Worker を止めた",
+  });
 });
 
 test("ローカルの実行環境は、タブの中の AWS の記録を持たない", () => {
