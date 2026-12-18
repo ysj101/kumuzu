@@ -827,18 +827,6 @@ div.fact-observed > code {
   }
 }
 
-.site-footer {
-  text-align: center;
-  padding-bottom: 52px;
-}
-.site-footer a {
-  color: var(--muted);
-  font-size: 13px;
-  text-underline-offset: 3px;
-  display: inline-block;
-  padding: 12px;
-}
-
 .node-actions .connect-handle {
   display: inline-flex;
   align-items: center;

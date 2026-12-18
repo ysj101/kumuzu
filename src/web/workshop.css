@@ -244,6 +244,13 @@
   gap: 16px;
   font-size: 15px;
 }
+.panel .license-link {
+  justify-self: end;
+  color: var(--muted);
+  font-size: 13px;
+  text-underline-offset: 3px;
+  padding-block: 6px;
+}
 .panel h2 {
   font-size: 23px;
 }
