@@ -52,6 +52,9 @@ test("パレットからの配置は中断や図外で追加せず、プレビ�
     await topic.locator('.connect-edge[data-side="right"]').dragTo(queue);
     await area.getByText("2 要素 / 1 接続").waitFor();
     await area.getByText("購読中").first().waitFor();
+    await queue.getByRole("button", { name: "queue-1を構成図から削除" }).click();
+    await area.getByText("1 要素 / 0 接続").waitFor();
+    assert.equal(await queue.count(), 0);
   });
 });
 
@@ -82,6 +85,8 @@ test("世界ボス戦でもスクロールした構成図にDynamoDBを配置で
       .locator('.connect-edge[data-side="right"]')
       .dragTo(card);
     await area.locator('[data-operation="readConfirmedState"]').waitFor();
+    await card.getByRole("button", { name: "boss-table-1を構成図から削除" }).press("Enter");
+    await card.waitFor({ state: "detached" });
   });
 });
 
