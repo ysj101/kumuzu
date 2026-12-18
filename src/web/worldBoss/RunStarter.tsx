@@ -1,3 +1,4 @@
+import { RunIcon } from "../runs/RunIcon.tsx";
 import { useState } from "react";
 import { initialHpSchema } from "../../domain/worldBoss/challenge.ts";
 import {
@@ -114,7 +115,10 @@ export const RunStarter = ({ problems, execution, busy, onStart }: RunStarterPro
 
   return (
     <section className="run-section" aria-labelledby="start-heading">
-      <h2 id="start-heading">図の構成で実験を始める</h2>
+      <h2 id="start-heading">
+        <RunIcon name="input" />
+        図の構成で実験を始める
+      </h2>
       <ConfigurationCheck problems={problems} execution={execution} />
       <p className="hint">
         実験を選ぶと、新しい実行を始めて、手順の準備（保留の仕掛け）まで済ませます。続きは、案内を見ながら自分の手で進めます。

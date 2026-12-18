@@ -11,7 +11,7 @@ export const RunPanel = ({ design, sampleInput }: RunPanelProps) => {
   const history = useRunHistory();
 
   return (
-    <section className="run-area" aria-label="実行と観察">
+    <section className="run-area design-runs" aria-label="実行と観察">
       {history.requestError !== null && (
         <p className="refusal" role="alert">
           <span>実行を依頼できませんでした：{history.requestError}</span>

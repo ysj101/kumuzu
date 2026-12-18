@@ -48,3 +48,30 @@ test("狭い画面でもサービスと接続は構成図の中でスクロー�
     );
   });
 });
+
+test("長い入力でも受付と受信を別々に読み取れ、実行時の構成を開ける", async () => {
+  await inBrowser("history-mobile", async (scene) => {
+    const { page } = scene;
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openInBrowserMode(scene);
+    await page.getByRole("button", { name: /注文を配送担当/ }).click();
+    await page.getByRole("button", { name: "SQS キュー" }).click();
+    await page
+      .getByText(/利用可能/)
+      .first()
+      .waitFor();
+    const payload = "abc".repeat(100);
+    await page.getByLabel("流すデータ").fill(payload);
+    await page.getByRole("button", { name: "キューへ送信" }).click();
+    const history = page.getByRole("region", { name: "実行履歴" });
+    const result = page.getByRole("region", { name: "結果を調べる" });
+    await history.getByText(/API が受け付けた/).waitFor();
+    await result.getByText(/未確認/).waitFor();
+    await result.getByRole("button", { name: "受信して調べる" }).click();
+    await result.getByText(payload, { exact: true }).waitFor();
+    await history.getByText("現在と同じ構成で実行").first().click();
+    for (const region of [history, result]) {
+      assert.ok(await region.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    }
+  });
+});

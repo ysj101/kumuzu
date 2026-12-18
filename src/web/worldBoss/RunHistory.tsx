@@ -1,3 +1,4 @@
+import { RunIcon } from "../runs/RunIcon.tsx";
 import { useState } from "react";
 import type { RunId } from "../../domain/worldBoss/attack.ts";
 import type { ReferenceConfiguration } from "../../domain/worldBoss/experimentExpectation.ts";
@@ -199,7 +200,10 @@ export const RunHistory = (props: RunHistoryProps) => {
       : `この実行の入力を、${REFERENCE_CONFIGURATION_LABEL[target]}で流し直す`;
   return (
     <section className="run-section" aria-labelledby="runs-heading">
-      <h2 id="runs-heading">実行の一覧と、構成をまたぐ流し直し</h2>
+      <h2 id="runs-heading">
+        <RunIcon name="history" />
+        実行の一覧と、構成をまたぐ流し直し
+      </h2>
       {rerunReport !== null && <RerunResult report={rerunReport} />}
       {records === null && <UnreadRuns busy={busy} onReload={props.onReload} />}
       {records !== null && records.length === 0 && (
