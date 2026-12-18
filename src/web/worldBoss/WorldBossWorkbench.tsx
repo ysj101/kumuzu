@@ -81,7 +81,11 @@ export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
       <FirstBattle
         environment={environment}
         onLeave={onLeave}
-        onExplore={() => setAdvanced(true)}
+        session={worldBossRun}
+        onExplore={(chosen) => {
+          setConfiguration(chosen);
+          setAdvanced(true);
+        }}
       />
     );
 

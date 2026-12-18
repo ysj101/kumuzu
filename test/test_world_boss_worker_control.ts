@@ -376,3 +376,33 @@ test("止めたまま確定を待つと、上限で時間切れになり、確�
   assert.equal(waited.status, "awaitTimedOut");
   assert.deepEqual(await storedSnapshot(dependencies, runId), E3_CONFIRMED_WHILE_STOPPED);
 });
+
+test("初回の集計再開は停止・送信した実行でだけ可能で、攻撃を再送しない", async () => {
+  const app = workerApp();
+  const runId = await startedRunIdWith(app, "referenceAsync", 1);
+  const steps = E3_WORKER_STOPPED.procedure.steps;
+  const split = steps.findIndex((step) => step.action === "resumeWorker");
+  const post = (continuation: boolean) =>
+    postJson(
+      app,
+      procedurePathOf(runId),
+      JSON.stringify({
+        initialHp: 1,
+        continuation,
+        steps: continuation ? steps.slice(split) : steps.slice(0, split),
+      }),
+    );
+  try {
+    assert.equal((await post(true)).status, 409);
+    assert.equal((await post(false)).status, 200);
+    assert.equal((await readSnapshot(app, runId)).boss.confirmedHp, 1);
+    const result = procedureRunResponseSchema.parse(await okJson(await post(true)));
+    assert.equal(result.status, "completed");
+    assert.equal((await readSnapshot(app, runId)).boss.lastHit?.decisiveAttackId, AOI_ATTACK_ID);
+    assert.equal((await post(true)).status, 409);
+    const log = await readObservationLog(app, runId);
+    assert.equal(log.filter((event) => event.point === "enqueued").length, 1);
+  } finally {
+    await endRunOf(app, runId);
+  }
+});
