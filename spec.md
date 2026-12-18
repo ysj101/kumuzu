@@ -89,6 +89,8 @@ AWS EmulatorはローカルのHTTPSエンドポイントをAWS SDKやCLIから�
 
 ## 8. 世界ボス戦で決めたこと
 
+最初は HP 1 のボスを倒す人を予想する。同期構成でアオイ、レンの順に攻撃し、初回はアオイの攻撃だけを受付前で保留する。確定した勝者と「押した順」「届いた順」を示し、遅れなしでも試せる。「構成を自分で試す」から従来の設計・実験画面を開く。
+
 演習の設計は [docs/world-boss.md](docs/world-boss.md)。ここには、その設計を実装するために決めた内容を書く。初版の決定ではなく、試遊で見直す前提の選択。試し方は [README](README.md)、受け入れ条件（E1〜E6）の確認の結果と残していることは [docs/world-boss-acceptance.md](docs/world-boss-acceptance.md)、試遊の手順と記録欄は [docs/world-boss-playtest.md](docs/world-boss-playtest.md)。
 
 §6 の項目に対する選択：

@@ -17,6 +17,7 @@ import { ModeBadge } from "../ModeBadge.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 import { ConfigurationCanvas } from "./ConfigurationCanvas.tsx";
 import { DeclarationForm } from "./DeclarationForm.tsx";
+import { FirstBattle } from "./FirstBattle.tsx";
 import { MatchBoard } from "./MatchBoard.tsx";
 import { RunComparisonView } from "./RunComparisonView.tsx";
 import { RunHistory, type ComparedPair, type RerunTarget } from "./RunHistory.tsx";
@@ -36,6 +37,7 @@ const recordOf = (records: RunRecord[] | null, runId: RunId | null): RunRecord |
 // 左からお題と宣言、構成、実行と観察。実行と観察の列は、区画（run-section）を縦に足していく
 export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
   const environment = useExecutionEnvironment();
+  const [advanced, setAdvanced] = useState(false);
   const [configuration, setConfiguration] = useState<WorldBossConfiguration>(INITIAL_CONFIGURATION);
   const [declaration, setDeclaration] = useState(EMPTY_DECLARATION);
   const [pair, setPair] = useState<ComparedPair>(NOTHING_COMPARED);
@@ -73,6 +75,15 @@ export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
       setPair({ leftRunId: report.sourceRunId, rightRunId: report.runId });
     }
   };
+
+  if (!advanced)
+    return (
+      <FirstBattle
+        environment={environment}
+        onLeave={onLeave}
+        onExplore={() => setAdvanced(true)}
+      />
+    );
 
   return (
     <div className="workbench">

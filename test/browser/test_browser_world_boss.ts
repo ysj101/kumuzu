@@ -38,6 +38,7 @@ const openWorldBoss = async (scene: BrowserScene) => {
   await openInBrowserMode(scene);
   const view = worldBossPage(scene.page);
   await view.button(/世界ボス戦/).click();
+  await view.button("構成を自分で試す").click();
   return view;
 };
 
@@ -201,5 +202,34 @@ test("E6：AWS を止めると攻撃は失敗して成功を作らず、起こ�
     const comparison = scene.page.getByRole("region", { name: "二つの実行の比較" });
     await comparison.getByRole("rowheader", { name: "適用不能だった手順" }).waitFor();
     assert.match(await comparison.innerText(), /通知の保留（アオイ）/);
+  });
+});
+
+test("初回は予想だけで遊べ、通信の遅れを変えると勝者が変わる", async () => {
+  await inBrowser("first-battle", async (scene) => {
+    const { page } = scene;
+    await page.setViewportSize({ width: 375, height: 740 });
+    await openInBrowserMode(scene);
+    const { button } = worldBossPage(page);
+    await button(/世界ボス戦/).click();
+    await button("アオイ").waitFor();
+    assert.equal(await page.getByRole("region", { name: "実行と観察" }).count(), 0);
+    await button("アオイ").click();
+    await page.getByRole("heading", { name: "レンの勝ち！" }).waitFor();
+    assert.deepEqual(await page.locator(".first-orders b").allTextContents(), [
+      "アオイ",
+      "レン",
+      "レン",
+      "アオイ",
+    ]);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+    );
+    await button("遅れなしで試す").click();
+    await button("アオイ").click();
+    await page.getByRole("heading", { name: "アオイの勝ち！" }).waitFor();
+    await button("構成を自分で試す").click();
+    await button("参照の同期構成を読み込む").waitFor();
   });
 });

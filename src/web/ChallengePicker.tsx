@@ -65,8 +65,9 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
               onClick={onOpenWorldBoss}
             >
               <span className="challenge-row-title">{WORLD_BOSS_CHALLENGE.title}</span>
-              <span className="challenge-row-goal">{WORLD_BOSS_CHALLENGE.brief}</span>
-              <span className="challenge-row-tag">追加の条件あり</span>
+              <span className="challenge-row-goal">
+                ボスの残りHPは1。二人の攻撃、どちらが先に届く？
+              </span>
               {worldBossUnsupported !== null && (
                 <span className="challenge-row-unsupported">{worldBossUnsupported}</span>
               )}
