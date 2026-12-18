@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { ActivityLog } from "../../browserAws/activityLog.ts";
 import { activeRuntime } from "../runtime/activeRuntime.ts";
+import { EXECUTION_MODE_LABEL } from "../runtime/executionMode.ts";
 import { terminalLineOf } from "./terminalLine.ts";
 import "./terminal.css";
 
@@ -51,7 +52,7 @@ export const AwsTerminal = ({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) => {
-  const { activity } = activeRuntime();
+  const { activity, mode } = activeRuntime();
   if (activity === null) {
     return null;
   }
@@ -65,7 +66,7 @@ export const AwsTerminal = ({
   return (
     <section className="terminal-panel" aria-labelledby="terminal-heading">
       <header className="terminal-header">
-        <h2 id="terminal-heading">ターミナル：ブラウザ内の AWS（Moto）</h2>
+        <h2 id="terminal-heading">ターミナル：{EXECUTION_MODE_LABEL[mode]}</h2>
         <button type="button" onClick={() => onOpenChange(false)}>
           閉じる
         </button>
