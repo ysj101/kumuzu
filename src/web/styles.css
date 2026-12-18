@@ -122,9 +122,6 @@ button.quiet {
   gap: 32px;
   overflow-wrap: anywhere;
 }
-.catalog :is(h2, textarea) {
-  scroll-margin: 100px;
-}
 .catalog section {
   display: grid;
   gap: var(--space-3);
@@ -132,6 +129,7 @@ button.quiet {
 }
 
 .catalog h2 {
+  scroll-margin: 100px;
   font-size: 18px;
 }
 
@@ -231,15 +229,6 @@ button.quiet {
   border-radius: var(--radius);
   color: var(--muted);
   font-size: 12px;
-}
-
-.picker textarea {
-  width: 100%;
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  resize: vertical;
 }
 
 /* 設計画面 */
