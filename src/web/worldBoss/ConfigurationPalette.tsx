@@ -1,3 +1,5 @@
+import { PaletteItem } from "../design/PaletteItem.tsx";
+import type { Point } from "../design/geometry.ts";
 import {
   awsResourceKindSchema,
   COMPONENT_KIND_LABEL,
@@ -17,7 +19,7 @@ const PALETTE_GLYPH_SIZE_PX = 48;
 
 type ConfigurationPaletteProps = {
   connecting: Connecting;
-  onAddResource: (kind: AwsResourceKind) => void;
+  onAddResource: (kind: AwsResourceKind, position?: Point) => void;
   onLoad: (configuration: WorldBossConfiguration) => void;
 };
 
@@ -63,15 +65,10 @@ const ConnectingHint = ({ connecting }: { connecting: Connecting }) => {
 export const ConfigurationPalette = (props: ConfigurationPaletteProps) => (
   <div className="palette">
     {awsResourceKindSchema.options.map((kind) => (
-      <button
-        key={kind}
-        type="button"
-        className="palette-item"
-        onClick={() => props.onAddResource(kind)}
-      >
+      <PaletteItem key={kind} onAdd={(position) => props.onAddResource(kind, position)}>
         <ComponentGlyph kind={kind} sizePx={PALETTE_GLYPH_SIZE_PX} />
         {COMPONENT_KIND_LABEL[kind]}
-      </button>
+      </PaletteItem>
     ))}
     {LOADABLE_REFERENCES.map(({ name, configuration }) => (
       <button

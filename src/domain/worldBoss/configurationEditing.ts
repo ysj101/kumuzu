@@ -106,6 +106,7 @@ export const addResource = (
   configuration: WorldBossConfiguration,
   id: string,
   kind: AwsResourceKind,
+  position = nextResourcePosition(configuration, kind),
 ): WorldBossConfiguration => ({
   ...configuration,
   nodes: [
@@ -114,7 +115,7 @@ export const addResource = (
       id,
       kind,
       label: defaultResourceLabelOf(configuration, kind),
-      position: nextResourcePosition(configuration, kind),
+      position,
     },
   ],
 });
