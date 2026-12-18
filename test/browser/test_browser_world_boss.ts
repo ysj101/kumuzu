@@ -205,31 +205,38 @@ test("E6：AWS を止めると攻撃は失敗して成功を作らず、起こ�
   });
 });
 
-test("初回は予想だけで遊べ、通信の遅れを変えると勝者が変わる", async () => {
+test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解放する", async () => {
   await inBrowser("first-battle", async (scene) => {
     const { page } = scene;
     await page.setViewportSize({ width: 375, height: 740 });
     await openInBrowserMode(scene);
     const { button } = worldBossPage(page);
     await button(/世界ボス戦/).click();
-    await button("アオイ").waitFor();
-    assert.equal(await page.getByRole("region", { name: "実行と観察" }).count(), 0);
-    await button("アオイ").click();
-    await page.getByRole("heading", { name: "レンの勝ち！" }).waitFor();
-    assert.deepEqual(await page.locator(".first-orders b").allTextContents(), [
-      "アオイ",
-      "レン",
-      "レン",
-      "アオイ",
-    ]);
+    const board = page.locator(".lesson-board");
+    assert.doesNotMatch(await board.innerText(), /SQS/);
+    await button("攻撃を1件送る").click();
+    await button("受付の後にSQSを追加").waitFor();
+    assert.match(await board.innerText(), /HP 0・勝者 アオイ/);
+    await button("受付の後にSQSを追加").click();
+    assert.doesNotMatch(await board.innerText(), /勝者 アオイ/);
+    await button("集計を止めて同じ攻撃を送る").click();
+    await button("集計を再開").waitFor();
+    for (const value of ["送信成功", "停止中", "受付済み", "HP 1・勝者未確定"])
+      assert.ok((await board.innerText()).includes(value));
+    await board.getByText("SQS", { exact: true }).click();
+    assert.match(await board.innerText(), /attack-aoi-1.*MessageId/);
+    await button("集計を再開").click();
+    await button("2人の攻撃を同時に送る").waitFor();
+    assert.match(await board.innerText(), /HP 0・勝者 アオイ/);
+    assert.equal(await board.getByText(/MessageId/).count(), 1);
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       true,
     );
-    await button("遅れなしで試す").click();
-    await button("アオイ").click();
-    await page.getByRole("heading", { name: "アオイの勝ち！" }).waitFor();
+    await button("2人の攻撃を同時に送る").click();
+    await page.getByRole("heading", { name: "押した順・受付に届いた順・確定した順" }).waitFor();
+    assert.match(await board.innerText(), /HP 0・勝者 (アオイ|レン)/);
     await button("構成を自分で試す").click();
-    await button("参照の同期構成を読み込む").waitFor();
+    assert.equal(await page.locator("button[data-rerun-source]").count(), 3);
   });
 });

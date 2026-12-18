@@ -145,7 +145,7 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
               >
                 <span className="challenge-row-title">{WORLD_BOSS_CHALLENGE.title}</span>
                 <span className="challenge-row-goal">
-                  ボスの残りHPは1。二人の攻撃、どちらが先に届く？
+                  HPの計算が止まっている間も、攻撃を受け付けるには？
                 </span>
                 {worldBossUnsupported !== null && (
                   <span className="challenge-row-unsupported">{worldBossUnsupported}</span>

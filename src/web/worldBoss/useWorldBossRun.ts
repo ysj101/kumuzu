@@ -6,6 +6,8 @@ import type { SubmitAttackRequest } from "../../domain/worldBoss/attackSubmissio
 import { ATTACK_DAMAGE, type RunDeclaration } from "../../domain/worldBoss/challenge.ts";
 import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
 import {
+  procedurePathOf,
+  procedureRunResponseSchema,
   holdAttackResponseSchema,
   holdsPathOf,
   pressAttackResponseSchema,
@@ -19,6 +21,7 @@ import { setupStepsOf } from "../../domain/worldBoss/experimentGuide.ts";
 import {
   AOI_FIRST_ATTACK_ID,
   REN_FIRST_ATTACK_ID,
+  E3_WORKER_STOP_EXPERIMENT,
   type MenuExperiment,
 } from "../../domain/worldBoss/experimentMenu.ts";
 import {
@@ -29,7 +32,7 @@ import {
   type NotificationTargetRequest,
 } from "../../domain/worldBoss/notificationControl.ts";
 import type { PlayerId } from "../../domain/worldBoss/player.ts";
-import { REFERENCE_SYNC_CONFIGURATION } from "../../domain/worldBoss/referenceConfigurations.ts";
+import type { ExperimentStep } from "../../domain/worldBoss/experimentProcedure.ts";
 import { haltReasonOfRun } from "../../domain/worldBoss/procedureHalt.ts";
 import {
   WORLD_BOSS_RUNS_PATH,
@@ -86,6 +89,10 @@ export type ActiveRun = {
 
 // records は、この画面から始めた実行の記録（開始した順）。最後の読出しに失敗していれば null（未観察）
 export type WorldBossRunState = {
+  lesson: (
+    configuration: WorldBossConfiguration,
+    action: LessonAction,
+  ) => Promise<RunRecord | null>;
   busy: boolean;
   active: ActiveRun | null;
   trouble: RunTrouble | null;
@@ -267,54 +274,49 @@ const requestConfirmedRead = (run: WorldBossRun): Promise<Outcome<null>> =>
     ),
   );
 
-// 最初の一局も実際に攻撃を送る。予想は判定に渡さない。
-export const playLastHit = async (delayAoi: boolean): Promise<Outcome<PlayerId>> => {
-  const started = await requestStart({
-    initialHp: 1,
-    configuration: REFERENCE_SYNC_CONFIGURATION,
-    declaration: {},
-  });
-  if (!started.ok) return started;
-  const run = started.value;
-  const result = await requested<PlayerId>("最後の一撃", async () => {
-    const operations = [
-      ...(delayAoi ? [() => requestHold(run, AOI_FIRST_ATTACK_ID)] : []),
-      () =>
-        requestPress(run, {
-          attackId: AOI_FIRST_ATTACK_ID,
-          playerId: "aoi",
-          damage: ATTACK_DAMAGE,
-        }),
-      () =>
-        requestPress(run, {
-          attackId: REN_FIRST_ATTACK_ID,
-          playerId: "ren",
-          damage: ATTACK_DAMAGE,
-        }),
-      ...(delayAoi ? [() => requestRelease(run, [AOI_FIRST_ATTACK_ID])] : []),
-    ];
-    for (const operate of operations) {
-      const response = await operate();
-      if (!response.ok) return response;
+const firstSteps = (action: LessonAction): ExperimentStep[] => {
+  const press: ExperimentStep = {
+    action: "press",
+    attackId: AOI_FIRST_ATTACK_ID,
+    playerId: "aoi",
+    damage: ATTACK_DAMAGE,
+  };
+  switch (action) {
+    case "direct":
+      return [press, { action: "observe" }];
+    case "queue":
+    case "resume": {
+      // E3 の初期HPだけを変え、集計再開の直前で参加者の操作を待つ。
+      const { steps } = E3_WORKER_STOP_EXPERIMENT.procedure;
+      const split = steps.findIndex((step) => step.action === "resumeWorker");
+      return action === "queue" ? steps.slice(0, split) : steps.slice(split);
     }
-    const read = await requestRunner(
-      confirmedStateReadsPathOf(run.runId),
-      readConfirmedStateResponseSchema,
-      {},
-    );
-    if (read.status !== "confirmedStateRead")
-      return { ok: false, trouble: troubleOfFailure(read, AWS_LABEL[activeRuntime().mode]) };
-    const { boss, attackResults } = read.confirmed;
-    if (!boss.lastHit || attackResults.length !== 2)
-      return {
-        ok: false,
-        trouble: { category: "failed", message: "二人の攻撃を確認できませんでした。" },
-      };
-    return { ok: true, value: boss.lastHit.winnerPlayerId };
-  });
-  const ended = await requestEnd(run.runId);
-  return ended.ok ? result : ended;
+    case "race":
+      return [
+        { action: "hold", attackId: AOI_FIRST_ATTACK_ID, holdPoint: "beforeAcceptance" },
+        { action: "hold", attackId: REN_FIRST_ATTACK_ID, holdPoint: "beforeAcceptance" },
+        press,
+        { ...press, attackId: REN_FIRST_ATTACK_ID, playerId: "ren" },
+        { action: "releaseTogether", attackIds: [AOI_FIRST_ATTACK_ID, REN_FIRST_ATTACK_ID] },
+        { action: "awaitObservation", attackId: AOI_FIRST_ATTACK_ID, point: "confirmed" },
+        { action: "awaitObservation", attackId: REN_FIRST_ATTACK_ID, point: "confirmed" },
+        { action: "observe" },
+      ];
+  }
 };
+
+export type LessonAction = "direct" | "queue" | "resume" | "race";
+
+const runLessonSteps = (run: WorldBossRun, action: LessonAction) =>
+  requested<null>("攻撃の実験", async () => {
+    const response = await requestRunner(procedurePathOf(run.runId), procedureRunResponseSchema, {
+      initialHp: run.initialHp,
+      steps: firstSteps(action),
+      continuation: action === "resume",
+    });
+    const reason = haltReasonOfRun(response);
+    return reason === null ? DONE : { ok: false, trouble: { category: "failed", message: reason } };
+  });
 
 type Operation = (active: ActiveRun, record: MatchRecord) => Promise<Outcome<null>>;
 
@@ -341,6 +343,7 @@ export const useWorldBossRun = (): WorldBossRunState => {
           : { ...settled, run: current?.run ?? settled.run, record: current ?? null },
       );
       setBusy(false);
+      return operated.ok ? (current ?? null) : null;
     },
     [],
   );
@@ -353,6 +356,22 @@ export const useWorldBossRun = (): WorldBossRunState => {
         : requestEnd(active.run.runId),
     [active],
   );
+
+  const lesson: WorldBossRunState["lesson"] = async (configuration, action) => {
+    setBusy(true);
+    if (action === "resume" && active !== null) {
+      return settle(active, await runLessonSteps(active.run, action), ownRunIds);
+    }
+    const ended = await endRunning(null);
+    if (!ended.ok) return settle(active, ended, ownRunIds);
+    const started = await requestStart({ initialHp: 1, configuration, declaration: {} });
+    if (!started.ok) return settle(null, started, ownRunIds);
+    const run = started.value;
+    return settle({ run, record: null, experiment: null }, await runLessonSteps(run, action), [
+      ...ownRunIds,
+      run.runId,
+    ]);
+  };
 
   const start = useCallback<WorldBossRunState["start"]>(
     async (initialHp, configuration, declaration, experiment) => {
@@ -420,6 +439,7 @@ export const useWorldBossRun = (): WorldBossRunState => {
 
   return {
     busy,
+    lesson,
     active,
     trouble,
     records,

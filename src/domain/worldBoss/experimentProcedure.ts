@@ -234,11 +234,18 @@ export const procedureProblemsOf = (steps: ExperimentStep[]): string[] => [
 ];
 
 // 入力と制御条件だけを持つ。実行ID と構成は含めないので、別の構成でそのまま流し直せる
-export const experimentProcedureSchema = z
-  .object({ initialHp: initialHpSchema, steps: z.array(experimentStepSchema).min(1) })
-  .superRefine((procedure, context) => {
-    procedureProblemsOf(procedure.steps).forEach((message) => {
-      context.addIssue({ code: "custom", message });
-    });
+const batchSchema = z.object({
+  initialHp: initialHpSchema,
+  steps: z.array(experimentStepSchema).min(1),
+});
+export const experimentProcedureSchema = batchSchema.superRefine((procedure, context) => {
+  procedureProblemsOf(procedure.steps).forEach((message) => {
+    context.addIssue({ code: "custom", message });
   });
+});
+// 続きの操作は単独では検証できない。runProcedure が実行済みの手順と合わせて検証する。
+export const procedureRequestSchema = z.union([
+  experimentProcedureSchema,
+  batchSchema.extend({ continuation: z.literal(true) }),
+]);
 export type ExperimentProcedure = z.infer<typeof experimentProcedureSchema>;

@@ -5,7 +5,7 @@ import {
   releaseAttacksRequestSchema,
   type RefusedOperation,
 } from "../../domain/worldBoss/experimentControl.ts";
-import { experimentProcedureSchema } from "../../domain/worldBoss/experimentProcedure.ts";
+import { procedureRequestSchema } from "../../domain/worldBoss/experimentProcedure.ts";
 import { parseRequestBody } from "../requestBody.ts";
 import { readExperimentRecord } from "./experimentRig.ts";
 import { armHold, type RunRefusal } from "./holdGate.ts";
@@ -79,7 +79,7 @@ export const createExperimentRoutes = (
     respond(context, await resendDecisiveFromTerminal(dependencies, context.req.param("runId"))),
   );
   routes.post("/runs/:runId/experiment/procedure", async (context) => {
-    const parsed = await parseRequestBody(context, experimentProcedureSchema);
+    const parsed = await parseRequestBody(context, procedureRequestSchema);
     return parsed.ok
       ? respond(context, await runProcedure(dependencies, context.req.param("runId"), parsed.body))
       : context.json({ error: parsed.error }, HTTP_BAD_REQUEST);

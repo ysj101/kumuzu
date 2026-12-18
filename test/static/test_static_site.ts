@@ -115,6 +115,19 @@ const visitBothChallenges = async (context: BrowserContext, label: string): Prom
     await page.getByRole("region", { name: "結果を調べる" }).waitFor();
     await page.getByRole("button", { name: "お題を選び直す" }).click();
     await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    for (const name of [
+      "攻撃を1件送る",
+      "受付の後にSQSを追加",
+      "集計を止めて同じ攻撃を送る",
+      "集計を再開",
+    ]) {
+      await page.getByRole("button", { name }).click();
+    }
+    await page.getByRole("heading", { name: "同じ攻撃の結果を比べる" }).waitFor();
+    assert.match(
+      await page.locator(".lesson-compare tbody").innerText(),
+      /HP 1・勝者未確定[\s\S]*HP 0・勝者 アオイ/,
+    );
     await page.getByRole("button", { name: "構成を自分で試す" }).click();
     await page.getByRole("button", { name: "参照の同期構成を読み込む" }).waitFor();
     await page.screenshot({ path: path.join(evidenceDirectory, `${label}.png`), fullPage: true });

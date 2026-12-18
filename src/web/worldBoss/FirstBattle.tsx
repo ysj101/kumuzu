@@ -1,16 +1,34 @@
-import { Brand } from "../Workshop.tsx";
 import { useState } from "react";
-import { PLAYER_LABEL, playerIdSchema, type PlayerId } from "../../domain/worldBoss/player.ts";
+import { WORLD_BOSS_CHALLENGE } from "../../domain/worldBoss/challenge.ts";
+import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
+import { resolveConfiguration } from "../../domain/worldBoss/configurationResolution.ts";
+import { snapshotConfiguration } from "../../domain/worldBoss/configurationSnapshot.ts";
+import {
+  REFERENCE_SYNC_CONFIGURATION,
+  REFERENCE_ASYNC_CONFIGURATION,
+} from "../../domain/worldBoss/referenceConfigurations.ts";
+import { historyRowsOf, type HistoryRow } from "../../domain/worldBoss/observationHistory.ts";
+import { attackLabelsOf } from "../../domain/worldBoss/attackNaming.ts";
+import { latestConfirmedObservationOf } from "../../domain/worldBoss/confirmedObservation.ts";
+import { AOI_FIRST_ATTACK_ID } from "../../domain/worldBoss/experimentMenu.ts";
+import { attackResponseReadingOf } from "../../domain/worldBoss/runReading.ts";
+import { PLAYER_LABEL } from "../../domain/worldBoss/player.ts";
+import type { RunRecord } from "../../domain/worldBoss/runRecords.ts";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import type { ExecutionEnvironment } from "../runtime/executionEnvironment.ts";
+import { WorkbenchHeader } from "../WorkbenchHeader.tsx";
+import { ComponentGlyph } from "./ComponentGlyph.tsx";
+import { AttackOrders } from "./ObservationHistory.tsx";
 import { TroubleNotice } from "./TroubleNotice.tsx";
-import { playLastHit } from "./useWorldBossRun.ts";
+import type { WorldBossRunState, LessonAction } from "./useWorldBossRun.ts";
 import "./firstBattle.css";
 
-type Props = { environment: ExecutionEnvironment; onLeave: () => void; onExplore: () => void };
-
-type Round = { prediction: PlayerId; result: Awaited<ReturnType<typeof playLastHit>> };
-
+type Props = {
+  environment: ExecutionEnvironment;
+  session: WorldBossRunState;
+  onLeave: () => void;
+  onExplore: (configuration: WorldBossConfiguration) => void;
+};
 const Boss = ({ defeated }: { defeated: boolean }) => (
   <svg className="first-boss" viewBox="0 0 120 86" aria-hidden="true" fill="none">
     <ellipse cx="60" cy="78" rx="40" ry="5" fill="#ced9dc" />
@@ -29,98 +47,284 @@ const Boss = ({ defeated }: { defeated: boolean }) => (
   </svg>
 );
 
-export const FirstBattle = ({ environment, onLeave, onExplore }: Props) => {
-  const [delayed, setDelayed] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [round, setRound] = useState<Round | null>(null);
-  const winner = round?.result.ok ? round.result.value : null;
-  const predict = async (prediction: PlayerId) => {
-    setBusy(true);
-    setRound(null);
-    try {
-      setRound({ prediction, result: await playLastHit(delayed) });
-    } finally {
-      setBusy(false);
+const savedBoss = (record: RunRecord | null) => {
+  const read = latestConfirmedObservationOf(record?.observations ?? []);
+  return read.status === "observed" && read.laterObservationCount === 0
+    ? read.confirmed.boss
+    : null;
+};
+const savedState = (record: RunRecord | null) => {
+  const boss = savedBoss(record);
+  if (!boss) return "未確認";
+  return (
+    "HP " +
+    boss.confirmedHp +
+    "・" +
+    (boss.lastHit ? "勝者 " + PLAYER_LABEL[boss.lastHit.winnerPlayerId] : "勝者未確定")
+  );
+};
+
+const NodeResult = ({
+  title,
+  kind,
+  description,
+  status,
+  rows,
+}: {
+  title: string;
+  kind: "sqsQueue" | "dynamoDbTable" | "reception" | "tallyWorker";
+  description: string;
+  status: string;
+  rows: HistoryRow[];
+}) => {
+  const failed = rows.some((row) => row.status === "failed");
+  return (
+    <details className="lesson-node" data-failed={failed}>
+      <summary>
+        <ComponentGlyph kind={kind} sizePx={36} />
+        <span>
+          <strong>{title}</strong>
+          <small>{description}</small>
+        </span>
+        <b>{failed ? "失敗" : status}</b>
+      </summary>
+      {rows.length === 0 ? (
+        <p>まだ記録がありません。</p>
+      ) : (
+        rows.map((row) => (
+          <p key={row.sequence}>
+            {row.provenance} <code>{row.attackId}</code> {row.detail}
+          </p>
+        ))
+      )}
+    </details>
+  );
+};
+
+const Link = ({ children }: { children: string }) => (
+  <span className="lesson-arrow">{children}</span>
+);
+
+const Route = ({ queued, record }: { queued: boolean; record: RunRecord | null }) => {
+  const rows = historyRowsOf(record?.observations ?? []);
+  const at = (...points: HistoryRow["point"][]) => rows.filter((row) => points.includes(row.point));
+  const sent = at("enqueued").some((row) => row.status === "observed");
+  const confirmed = at("confirmed").some((row) => row.status === "observed");
+  const worker = at("workerStopped", "workerResumed").at(-1);
+  const saved = savedState(record);
+  return (
+    <div className="lesson-route">
+      <NodeResult
+        title="受付"
+        kind="reception"
+        description={queued ? "登録を待って応答" : "更新を待って応答"}
+        status={queued ? (sent ? "受付済み" : "未確認") : confirmed ? "命中確定" : "未確認"}
+        rows={at("pressed", "accepted", "terminalReflected")}
+      />
+      {queued && (
+        <>
+          <Link>送信</Link>
+          <NodeResult
+            title="SQS"
+            kind="sqsQueue"
+            description="攻撃を預かる"
+            status={sent ? "送信成功" : "未確認"}
+            rows={at("enqueued")}
+          />
+          <Link>受信</Link>
+          <NodeResult
+            title="集計処理"
+            kind="tallyWorker"
+            description="HPを計算"
+            status={
+              worker?.point === "workerStopped"
+                ? "停止中"
+                : confirmed
+                  ? "集計済み"
+                  : worker
+                    ? "再開"
+                    : "未確認"
+            }
+            rows={at("workerStopped", "workerResumed", "confirmed")}
+          />
+        </>
+      )}
+      <Link>更新</Link>
+      <NodeResult
+        title="DynamoDB"
+        kind="dynamoDbTable"
+        description="HPと勝者を記録"
+        status={saved}
+        rows={at("confirmed", "confirmedStateRead")}
+      />
+    </div>
+  );
+};
+
+export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props) => {
+  const [configuration, setConfiguration] = useState(REFERENCE_SYNC_CONFIGURATION);
+  const [direct, setDirect] = useState<RunRecord | null>(null);
+  const [paused, setPaused] = useState<RunRecord | null>(null);
+  const [resumed, setResumed] = useState<RunRecord | null>(null);
+  const [race, setRace] = useState<RunRecord | null>(null);
+  const { busy, trouble, records, active } = session;
+  const resolution = resolveConfiguration(snapshotConfiguration(configuration));
+  const queued = resolution.status === "resolved" && resolution.execution.mode === "async";
+  const action: LessonAction = !queued
+    ? "direct"
+    : !paused
+      ? "queue"
+      : !resumed
+        ? "resume"
+        : "race";
+  const execute = async () => {
+    const result = await session.lesson(configuration, action);
+    if (!result) return;
+    switch (action) {
+      case "direct":
+        setDirect(result);
+        break;
+      case "queue":
+        setPaused(result);
+        break;
+      case "resume":
+        setResumed(result);
+        break;
+      case "race":
+        setRace(result);
+        break;
     }
   };
+  const leave = async () => {
+    if (busy) return;
+    await session.endActive();
+    onLeave();
+  };
+  const failed = records?.find((r) => r.run.runId === active?.run.runId) ?? null;
+  const record = trouble ? failed : queued ? (race ?? resumed ?? paused) : direct;
+  const saved = savedState(record);
+  const insert = direct !== null && !queued;
   return (
     <div className="first-battle">
-      <header className="topbar">
-        <Brand />
-        <button type="button" className="quiet" disabled={busy} onClick={onLeave}>
-          お題を選び直す
-        </button>
-      </header>
+      <WorkbenchHeader onLeave={() => void leave()} />
       <EnvironmentNotice environment={environment} />
       <main>
-        <Boss defeated={winner !== null} />
-        <strong className="first-hp">ボスのHP {winner ? 0 : 1}</strong>
-        <div aria-live="polite">
-          <h1>
-            {busy
-              ? "攻撃中…"
-              : winner
-                ? PLAYER_LABEL[winner] + "の勝ち！"
-                : "最後の一撃は誰のもの？"}
-          </h1>
-          {winner ? (
+        <h1>{WORLD_BOSS_CHALLENGE.title}</h1>
+        <p>
+          ボスの残りHPは1。HPの計算が止まっている間も攻撃を受け付け、再開したら最後の一撃を記録してください。
+        </p>
+        <section className="lesson-board" aria-label="攻撃の構成">
+          <header>
+            <h2>{queued ? "SQS経由" : "DynamoDBに直結"}</h2>
+            <span>
+              <Boss defeated={savedBoss(record)?.confirmedHp === 0} />
+              {record ? saved : "初期HP 1"}
+            </span>
+          </header>
+          <Route queued={queued} record={record} />
+          <p className="hint">
+            {record && !race && <code>{AOI_FIRST_ATTACK_ID} </code>}
+            部品を選ぶと実行記録が開きます。受付・集計処理とその停止は教材の機能です。
+          </p>
+        </section>
+        <div className="lesson-controls" aria-live="polite">
+          {trouble ? (
             <>
-              <p>
-                {round?.prediction === winner ? "正解！ " : ""}
-                {winner === "ren"
-                  ? "レンの攻撃が先に届きました。"
-                  : "アオイの攻撃が先に届きました。"}
-              </p>
-              <div className="first-orders">
-                {(["押した順", "届いた順"] as const).map((title, i) => {
-                  const renFirst = i === 1 && winner === "ren";
-                  return (
-                    <div key={title}>
-                      <span>{title}</span>
-                      <b data-player={renFirst ? "ren" : "aoi"}>{renFirst ? "レン" : "アオイ"}</b>→
-                      <b data-player={renFirst ? "aoi" : "ren"}>{renFirst ? "アオイ" : "レン"}</b>
-                    </div>
-                  );
-                })}
-              </div>
-              <p>{delayed ? "通信の遅れで順番が逆転！" : "遅れがないと、押した順に届きます。"}</p>
+              <TroubleNotice trouble={trouble} />
+              <button
+                disabled={busy}
+                onClick={() => {
+                  setDirect(null);
+                  setPaused(null);
+                  setResumed(null);
+                  setRace(null);
+                  setConfiguration(REFERENCE_SYNC_CONFIGURATION);
+                  void session.reloadRecord();
+                }}
+              >
+                最初からやり直す
+              </button>
             </>
           ) : (
-            <p>
-              アオイ、レンの順に攻撃。
-              <br />
-              {delayed ? "アオイの通信だけが遅れます。" : "今度は通信の遅れがありません。"}
-            </p>
+            <>
+              <p>
+                {insert
+                  ? "HPの更新を待たずに応答するには、処理待ちの攻撃をどこに置きますか？"
+                  : !queued
+                    ? "アオイの攻撃を1件送り、受付が何を待ってから応答するか確かめましょう。"
+                    : !paused
+                      ? "HPを1に戻し、集計処理を止めてから同じ攻撃を送ります。"
+                      : !resumed
+                        ? "受付の応答と保存されたHPを確認し、攻撃を送り直さずに集計を再開しましょう。"
+                        : "すぐに勝者を知らせたい場合、どちらの構成を選びますか？"}
+              </p>
+              {insert ? (
+                <button onClick={() => setConfiguration(REFERENCE_ASYNC_CONFIGURATION)}>
+                  受付の後にSQSを追加
+                </button>
+              ) : (
+                !resumed && (
+                  <button
+                    disabled={busy || environment.state !== "ready"}
+                    onClick={() => void execute()}
+                  >
+                    {busy
+                      ? "実行中…"
+                      : !queued
+                        ? "攻撃を1件送る"
+                        : !paused
+                          ? "集計を止めて同じ攻撃を送る"
+                          : "集計を再開"}
+                  </button>
+                )
+              )}
+            </>
           )}
         </div>
-        {round && !round.result.ok && <TroubleNotice trouble={round.result.trouble} />}
-        <div className="first-actions">
-          {winner ? (
-            <button
-              type="button"
-              className="primary"
-              onClick={() => {
-                setDelayed(!delayed);
-                setRound(null);
-              }}
-            >
-              {delayed ? "遅れなしで試す" : "遅れありで試す"}
+        {direct && resumed && paused && (
+          <section className="lesson-compare">
+            <h2>同じ攻撃の結果を比べる</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>構成</th>
+                  <th>応答</th>
+                  <th>応答時の保存結果</th>
+                  <th>再開後</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>受付 → DynamoDB</th>
+                  <td>{attackResponseReadingOf(direct, AOI_FIRST_ATTACK_ID).text}</td>
+                  <td>{savedState(direct)}</td>
+                  <td>停止なし</td>
+                </tr>
+                <tr>
+                  <th>受付 → SQS → 集計 → DynamoDB</th>
+                  <td>{attackResponseReadingOf(paused, AOI_FIRST_ATTACK_ID).text}</td>
+                  <td>{savedState(paused)}</td>
+                  <td>{savedState(resumed)}</td>
+                </tr>
+              </tbody>
+            </table>
+            <h2>発展課題 最後の一撃は誰のもの？</h2>
+            <p>今の構成でアオイとレンの攻撃を同時に受付へ送り、押した順と確定した順を調べます。</p>
+            <button disabled={busy || !!trouble} onClick={() => void execute()}>
+              2人の攻撃を同時に送る
             </button>
-          ) : (
-            playerIdSchema.options.map((id) => (
-              <button
-                type="button"
-                key={id}
-                data-player={id}
-                disabled={busy || environment.state !== "ready"}
-                onClick={() => void predict(id)}
-              >
-                {PLAYER_LABEL[id]}
-              </button>
-            ))
-          )}
-        </div>
-        <button type="button" className="first-explore" disabled={busy} onClick={onExplore}>
+            {race && !trouble && (
+              <>
+                <p>{savedState(race)}</p>
+                <AttackOrders
+                  observations={race.observations}
+                  labels={attackLabelsOf(race.observations)}
+                />
+              </>
+            )}
+          </section>
+        )}
+        <button className="quiet" disabled={busy} onClick={() => onExplore(configuration)}>
           構成を自分で試す
         </button>
       </main>
