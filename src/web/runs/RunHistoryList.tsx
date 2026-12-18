@@ -1,3 +1,4 @@
+import { RunIcon } from "./RunIcon.tsx";
 import { describeConfiguration } from "../../domain/describeConfiguration.ts";
 import { isSameConfiguration, type DesignSnapshot } from "../../domain/designSnapshot.ts";
 import { INPUT_OPERATION_LABEL } from "../../domain/nodeOperations.ts";
@@ -7,8 +8,9 @@ import { formatTime } from "./formatTime.ts";
 const InputOutcome = ({ record }: { record: InputRecord }) =>
   record.outcome.status === "accepted" ? (
     <p className="fact fact-observed">
-      API が受け付けた（MessageId <code>{record.outcome.messageId}</code>
-      ）。下流に届いたかは、キューを調べるまで分かりません。
+      <strong>API が受け付けた</strong> · 到達は受信して確認します。
+      <br />
+      MessageId <code>{record.outcome.messageId}</code>
     </p>
   ) : (
     <p className="fact fact-failed">失敗：{record.outcome.reason}</p>
@@ -86,9 +88,12 @@ type RunHistoryListProps = { records: RunRecord[]; current: DesignSnapshot };
 
 export const RunHistoryList = ({ records, current }: RunHistoryListProps) => (
   <section className="run-section" aria-labelledby="history-heading">
-    <h2 id="history-heading">実行履歴</h2>
+    <h2 id="history-heading">
+      <RunIcon name="history" />
+      実行履歴
+    </h2>
     {records.length === 0 ? (
-      <p className="hint">まだ何も流していません。流した入力と調べた結果がここに残ります。</p>
+      <p className="hint">入力と受信の記録を、新しい順に表示します。</p>
     ) : (
       <ol className="run-list" reversed>
         {[...records].reverse().map((record) => (

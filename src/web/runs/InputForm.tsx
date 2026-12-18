@@ -1,3 +1,4 @@
+import { RunIcon } from "./RunIcon.tsx";
 import { useState } from "react";
 import { SERVICE_KIND_LABEL, type Design } from "../../domain/design.ts";
 import { INPUT_OPERATION_LABEL, inputOperationOf } from "../../domain/nodeOperations.ts";
@@ -16,9 +17,12 @@ export const InputForm = ({ design, sampleInput, busy, onSend }: InputFormProps)
 
   return (
     <section className="run-section" aria-labelledby="input-heading">
-      <h2 id="input-heading">入力を流す</h2>
+      <h2 id="input-heading">
+        <RunIcon name="input" />
+        入力を流す
+      </h2>
       {target === undefined ? (
-        <p className="hint">入力先にするサービスを、まず構成に置いてください。</p>
+        <p className="hint">構成図にサービスを置くと、入力先を選べます。</p>
       ) : (
         <>
           <label className="field">
@@ -35,7 +39,7 @@ export const InputForm = ({ design, sampleInput, busy, onSend }: InputFormProps)
             <span>流すデータ</span>
             <textarea
               className="data"
-              rows={3}
+              rows={2}
               value={payload}
               onChange={(event) => setPayload(event.target.value)}
             />
@@ -46,6 +50,7 @@ export const InputForm = ({ design, sampleInput, busy, onSend }: InputFormProps)
             disabled={busy || payload === ""}
             onClick={() => onSend(target.id, payload)}
           >
+            <span aria-hidden="true">▶ </span>
             {INPUT_OPERATION_LABEL[inputOperationOf(target.kind)]}
           </button>
         </>

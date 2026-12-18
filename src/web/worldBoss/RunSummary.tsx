@@ -1,3 +1,4 @@
+import { RunIcon } from "../runs/RunIcon.tsx";
 import { COMPONENT_KIND_LABEL } from "../../domain/worldBoss/component.ts";
 import { resolveConfiguration } from "../../domain/worldBoss/configurationResolution.ts";
 import {
@@ -33,7 +34,10 @@ export const RunSummary = ({ run, current, busy, onEnd }: RunSummaryProps) => {
   const edited = !isSameWorldBossConfiguration(run.configuration, current);
   return (
     <section className="run-section" aria-labelledby="active-run-heading">
-      <h2 id="active-run-heading">{run.endedAt === null ? "実行中の実行" : "終了した実行"}</h2>
+      <h2 id="active-run-heading">
+        <RunIcon name="observe" />
+        {run.endedAt === null ? "実行中の実行" : "終了した実行"}
+      </h2>
       <div className="run-identity">
         <p className="fact" data-run-ended={run.endedAt !== null}>
           実行ID <code>{run.runId}</code>／初期HP {run.initialHp}

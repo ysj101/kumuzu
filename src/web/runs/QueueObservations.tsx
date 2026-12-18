@@ -1,3 +1,4 @@
+import { RunIcon } from "./RunIcon.tsx";
 import type { Design, DesignNode } from "../../domain/design.ts";
 import { canReceiveFrom } from "../../domain/nodeOperations.ts";
 import { queueObservationOf, type QueueObservation } from "../../domain/observation.ts";
@@ -6,7 +7,7 @@ import { formatTime } from "./formatTime.ts";
 
 const ObservedFact = ({ observation }: { observation: QueueObservation }) => {
   if (observation.state === "unobserved" || observation.receive.outcome.status !== "received") {
-    return <p className="fact fact-unobserved">未確認（最後の入力のあと、まだ調べていない）</p>;
+    return <p className="fact fact-unobserved">未確認 · 受信結果はまだありません</p>;
   }
   const { messages } = observation.receive.outcome;
   return (
@@ -52,12 +53,13 @@ export const QueueObservations = ({ design, records, busy, onReceive }: QueueObs
   const queues = design.nodes.filter((node) => canReceiveFrom(node.kind));
   return (
     <section className="run-section" aria-labelledby="observe-heading">
-      <h2 id="observe-heading">結果を調べる</h2>
-      <p className="hint">
-        受信したメッセージはキューから取り除かれます。同じキューをもう一度調べても現れません。
-      </p>
+      <h2 id="observe-heading">
+        <RunIcon name="observe" />
+        結果を調べる
+      </h2>
+      <p className="hint">受信すると、そのメッセージはキューから取り除かれます。</p>
       {queues.length === 0 ? (
-        <p className="hint">調べられるのはキューです。構成にキューを置いてください。</p>
+        <p className="hint">SQS キューを配置すると、ここで受信できます。</p>
       ) : (
         <ul className="queue-list">
           {queues.map((node) => (
