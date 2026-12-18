@@ -1,4 +1,4 @@
-import { RunIcon } from "../runs/RunIcon.tsx";
+import { RunIcon } from "../RunIcon.tsx";
 import { useState } from "react";
 import { initialHpSchema } from "../../domain/worldBoss/challenge.ts";
 import {

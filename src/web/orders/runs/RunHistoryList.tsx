@@ -1,8 +1,8 @@
-import { RunIcon } from "./RunIcon.tsx";
-import { describeConfiguration } from "../../domain/orders/describeConfiguration.ts";
-import { isSameConfiguration, type DesignSnapshot } from "../../domain/orders/designSnapshot.ts";
-import { INPUT_OPERATION_LABEL } from "../../domain/orders/nodeOperations.ts";
-import type { InputRecord, ReceiveRecord, RunRecord } from "../../domain/orders/runRecord.ts";
+import { RunIcon } from "../../RunIcon.tsx";
+import { describeConfiguration } from "../../../domain/orders/describeConfiguration.ts";
+import { isSameConfiguration, type DesignSnapshot } from "../../../domain/orders/designSnapshot.ts";
+import { INPUT_OPERATION_LABEL } from "../../../domain/orders/nodeOperations.ts";
+import type { InputRecord, ReceiveRecord, RunRecord } from "../../../domain/orders/runRecord.ts";
 import { formatTime } from "./formatTime.ts";
 
 const InputOutcome = ({ record }: { record: InputRecord }) =>

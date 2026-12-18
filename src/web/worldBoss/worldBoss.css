@@ -1,21 +1,21 @@
 /* 世界ボス戦。教材が提供するローカル処理は、AWS のリソースと見分けられるよう地の色と札で示す */
 
-.component-card[data-origin="local"] {
+:where(.world-boss-workbench) .component-card[data-origin="local"] {
   border-color: var(--muted);
   background: var(--paper);
 }
 
-.component-card[data-origin="local"][data-state="failed"] {
+:where(.world-boss-workbench) .component-card[data-origin="local"][data-state="failed"] {
   border-color: var(--failed);
 }
 
-.local-title {
+:where(.world-boss-workbench) .local-title {
   color: var(--ink);
   font-size: 14px;
   font-weight: 700;
 }
 
-.local-note {
+:where(.world-boss-workbench) .local-note {
   justify-self: start;
   padding: 0 var(--space-2);
   border: 1px solid var(--muted);
@@ -24,17 +24,17 @@
   font-size: 12px;
 }
 
-.storage-note {
+:where(.world-boss-workbench) .storage-note {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
 }
 
-.storage-note code {
+:where(.world-boss-workbench) .storage-note code {
   color: var(--ink);
 }
 
-.text-glyph {
+:where(.world-boss-workbench) .text-glyph {
   flex: none;
   display: inline-grid;
   place-items: center;
@@ -47,12 +47,12 @@
   line-height: 1;
 }
 
-.text-glyph[data-origin="aws"] {
+:where(.world-boss-workbench) .text-glyph[data-origin="aws"] {
   border-style: dashed;
 }
 
-.component-problems,
-.problem-list {
+:where(.world-boss-workbench) .component-problems,
+:where(.world-boss-workbench) .problem-list {
   display: grid;
   gap: var(--space-1);
   color: var(--failed);
@@ -60,14 +60,14 @@
   line-height: 1.5;
 }
 
-.component-problems li,
-.problem-list li {
+:where(.world-boss-workbench) .component-problems li,
+:where(.world-boss-workbench) .problem-list li {
   padding-left: var(--space-2);
   border-left: 2px solid var(--failed);
 }
 
 /* 共通の札の幅と並びを上書きするため、クラスを重ねて優先度を上げる */
-.connection-label.operation-label {
+:where(.world-boss-workbench) .connection-label.operation-label {
   width: max-content;
   padding: 2px var(--space-2);
   display: flex;
@@ -75,15 +75,15 @@
   gap: var(--space-2);
 }
 
-.operation-label > button {
+:where(.world-boss-workbench) .operation-label > button {
   padding: 0 var(--space-2);
 }
 
-.operation-name {
+:where(.world-boss-workbench) .operation-name {
   font-weight: 700;
 }
 
-.field input {
+:where(.world-boss-workbench) .field input {
   width: 100%;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line);
@@ -92,7 +92,7 @@
   font-size: 13px;
 }
 
-.trouble {
+:where(.world-boss-workbench) .trouble {
   margin: var(--space-3) var(--space-4);
   padding: var(--space-2) var(--space-3);
   display: grid;
@@ -104,16 +104,16 @@
   line-height: 1.6;
 }
 
-.trouble-category {
+:where(.world-boss-workbench) .trouble-category {
   font-weight: 700;
 }
 
-.trouble code {
+:where(.world-boss-workbench) .trouble code {
   margin-left: var(--space-2);
   color: var(--ink);
 }
 
-.fixed-configuration {
+:where(.world-boss-workbench) .fixed-configuration {
   padding: var(--space-2);
   border-left: 3px solid var(--line);
   background: var(--paper);
@@ -121,11 +121,11 @@
   line-height: 1.6;
 }
 
-.fixed-configuration[data-edited="true"] {
+:where(.world-boss-workbench) .fixed-configuration[data-edited="true"] {
   border-left-color: var(--unconfirmed);
 }
 
-.attack-buttons {
+:where(.world-boss-workbench) .attack-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -134,23 +134,23 @@
 /* 一局の操作と観察。左にお題と宣言、右の上に構成、右の下に一局を置く。
    端末 2 台と観察パネルを横に並べて一画面で読めるよう、一局には右の幅をすべて使う */
 
-.workbench-columns.world-boss-columns {
+:where(.world-boss-workbench) .workbench-columns.world-boss-columns {
   grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
 }
 
-.world-boss-columns > .requirement {
+:where(.world-boss-workbench) .world-boss-columns > .requirement {
   grid-row: 1 / span 2;
 }
 
-.world-boss-columns > .design-area {
+:where(.world-boss-workbench) .world-boss-columns > .design-area {
   min-height: 0;
 }
 
-.world-boss-columns .canvas-scroll {
+:where(.world-boss-workbench) .world-boss-columns .canvas-scroll {
   max-height: 44vh;
 }
 
-.world-boss-columns > .run-area {
+:where(.world-boss-workbench) .world-boss-columns > .run-area {
   position: static;
   max-height: none;
   min-height: 0;
@@ -159,80 +159,80 @@
 }
 
 @media (max-width: 960px) {
-  .workbench-columns.world-boss-columns {
+  :where(.world-boss-workbench) .workbench-columns.world-boss-columns {
     grid-template-columns: 1fr;
   }
 
-  .world-boss-columns > .requirement {
+  :where(.world-boss-workbench) .world-boss-columns > .requirement {
     grid-row: auto;
   }
 }
 
-.match-board {
+:where(.world-boss-workbench) .match-board {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   align-items: start;
   border-bottom: 1px solid var(--line);
 }
 
-.match-board[data-guided="true"] {
+:where(.world-boss-workbench) .match-board[data-guided="true"] {
   grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.2fr) minmax(0, 1.4fr);
 }
 
-.match-board > * + * {
+:where(.world-boss-workbench) .match-board > * + * {
   border-left: 1px solid var(--line);
 }
 
-.match-board .run-section:last-child {
+:where(.world-boss-workbench) .match-board .run-section:last-child {
   border-bottom: 0;
 }
 
-.match-board > .guide {
+:where(.world-boss-workbench) .match-board > .guide {
   align-self: stretch;
   align-content: start;
   border-bottom: 0;
 }
 
 @media (max-width: 1280px) {
-  .match-board[data-guided="true"] {
+  :where(.world-boss-workbench) .match-board[data-guided="true"] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   }
 
-  .match-board > .guide {
+  :where(.world-boss-workbench) .match-board > .guide {
     grid-column: 1 / -1;
     border-bottom: 1px solid var(--line);
   }
 
-  .match-board > .guide + * {
+  :where(.world-boss-workbench) .match-board > .guide + * {
     border-left: 0;
   }
 }
 
 @media (max-width: 960px) {
-  .match-board,
-  .match-board[data-guided="true"] {
+  :where(.world-boss-workbench) .match-board,
+  :where(.world-boss-workbench) .match-board[data-guided="true"] {
     grid-template-columns: 1fr;
   }
 
-  .match-board > * + * {
+  :where(.world-boss-workbench) .match-board > * + * {
     border-left: 0;
     border-top: 1px solid var(--line);
   }
 }
 
-.match-board ol,
-.history {
+:where(.world-boss-workbench) .match-board ol,
+:where(.world-boss-workbench) .history {
   margin: 0;
   padding: 0;
 }
 
-.declaration {
+:where(.world-boss-workbench) .declaration {
   margin-top: var(--space-2);
   display: grid;
   gap: var(--space-2);
 }
 
-.start-choices {
+:where(.world-boss-workbench) .start-choices {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -240,58 +240,58 @@
   align-items: start;
 }
 
-.experiment-list {
+:where(.world-boss-workbench) .experiment-list {
   display: contents;
 }
 
-.experiment-list li {
+:where(.world-boss-workbench) .experiment-list li {
   display: grid;
   gap: var(--space-1);
   justify-items: start;
 }
 
-.experiment-list .hint,
-.match-board .hint {
+:where(.world-boss-workbench) .experiment-list .hint,
+:where(.world-boss-workbench) .match-board .hint {
   font-size: 12px;
   line-height: 1.5;
 }
 
-.manual-start {
+:where(.world-boss-workbench) .manual-start {
   display: grid;
   gap: var(--space-1);
   justify-items: start;
 }
 
-.run-details {
+:where(.world-boss-workbench) .run-details {
   width: 100%;
   font-size: 12px;
 }
 
-.run-details summary {
+:where(.world-boss-workbench) .run-details summary {
   color: var(--muted);
   cursor: pointer;
 }
 
-.run-details summary[data-edited="true"] {
+:where(.world-boss-workbench) .run-details summary[data-edited="true"] {
   color: var(--unconfirmed);
   font-weight: 600;
 }
 
-.run-details[open] {
+:where(.world-boss-workbench) .run-details[open] {
   display: grid;
   gap: var(--space-2);
 }
 
-.guide {
+:where(.world-boss-workbench) .guide {
   background: var(--paper);
 }
 
-.guide-question {
+:where(.world-boss-workbench) .guide-question {
   font-size: 13px;
   line-height: 1.6;
 }
 
-.guide-steps {
+:where(.world-boss-workbench) .guide-steps {
   width: 100%;
   display: grid;
   gap: var(--space-1);
@@ -300,7 +300,7 @@
   line-height: 1.5;
 }
 
-.guide-steps li {
+:where(.world-boss-workbench) .guide-steps li {
   padding: var(--space-1) var(--space-2);
   display: grid;
   grid-template-columns: 24px 1fr;
@@ -309,46 +309,46 @@
   border-radius: var(--radius);
 }
 
-.guide-steps li[data-state="done"] {
+:where(.world-boss-workbench) .guide-steps li[data-state="done"] {
   color: var(--muted);
 }
 
-.guide-steps li[data-state="next"] {
+:where(.world-boss-workbench) .guide-steps li[data-state="next"] {
   border-color: var(--focus);
   background: var(--surface);
   font-weight: 700;
 }
 
-.guide-mark {
+:where(.world-boss-workbench) .guide-mark {
   font-size: 12px;
   font-weight: 700;
 }
 
-.guide-steps li[data-state="done"] .guide-mark {
+:where(.world-boss-workbench) .guide-steps li[data-state="done"] .guide-mark {
   color: var(--observed);
 }
 
-.guide-steps li[data-state="next"] .guide-mark {
+:where(.world-boss-workbench) .guide-steps li[data-state="next"] .guide-mark {
   color: var(--focus);
 }
 
-.guide-steps li[data-state="skipped"] {
+:where(.world-boss-workbench) .guide-steps li[data-state="skipped"] {
   color: var(--muted);
 }
 
-.guide-skipped {
+:where(.world-boss-workbench) .guide-skipped {
   display: block;
   font-size: 12px;
 }
 
-.terminals {
+:where(.world-boss-workbench) .terminals {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
-.terminal {
+:where(.world-boss-workbench) .terminal {
   padding: var(--space-3);
   display: grid;
   gap: var(--space-2);
@@ -358,29 +358,29 @@
   background: var(--surface);
 }
 
-.terminal h3 {
+:where(.world-boss-workbench) .terminal h3 {
   font-size: 14px;
 }
 
-.terminal-facts {
+:where(.world-boss-workbench) .terminal-facts {
   margin: 0;
   display: grid;
   gap: var(--space-1);
 }
 
-.terminal-facts > div {
+:where(.world-boss-workbench) .terminal-facts > div {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
 }
 
-.terminal-facts dt {
+:where(.world-boss-workbench) .terminal-facts dt {
   color: var(--muted);
   font-size: 12px;
 }
 
-.terminal-facts dd {
+:where(.world-boss-workbench) .terminal-facts dd {
   margin: 0;
   font-family: var(--font-data);
   font-size: 20px;
@@ -389,56 +389,56 @@
   white-space: nowrap;
 }
 
-.defeated-tag {
+:where(.world-boss-workbench) .defeated-tag {
   margin-left: var(--space-2);
   font-family: var(--font-body);
   font-size: 12px;
   font-weight: 600;
 }
 
-.display-method {
+:where(.world-boss-workbench) .display-method {
   font-size: 12px;
   line-height: 1.6;
 }
 
-.display-method .hint {
+:where(.world-boss-workbench) .display-method .hint {
   display: block;
 }
 
-.notification-holds {
+:where(.world-boss-workbench) .notification-holds {
   width: 100%;
   display: grid;
   gap: var(--space-2);
 }
 
-.notification-holds h3 {
+:where(.world-boss-workbench) .notification-holds h3 {
   font-size: 13px;
 }
 
-.comparison th .rig-tag {
+:where(.world-boss-workbench) .comparison th .rig-tag {
   display: block;
   margin-top: var(--space-1);
   font-weight: 400;
 }
 
-.terminal-actions {
+:where(.world-boss-workbench) .terminal-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-.terminal-actions button {
+:where(.world-boss-workbench) .terminal-actions button {
   padding: var(--space-1) var(--space-3);
 }
 
-.terminal-attacks {
+:where(.world-boss-workbench) .terminal-attacks {
   display: grid;
   gap: var(--space-1);
   list-style: none;
   font-size: 13px;
 }
 
-.terminal-attacks li {
+:where(.world-boss-workbench) .terminal-attacks li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -446,7 +446,7 @@
 }
 
 /* 破線＝まだ確かめていない、実線＝確かめた、という約束を攻撃の状態にも使う */
-.attack-status {
+:where(.world-boss-workbench) .attack-status {
   padding: 0 var(--space-2);
   border: 1px solid var(--muted);
   border-radius: var(--radius);
@@ -455,34 +455,34 @@
   white-space: nowrap;
 }
 
-.attack-status[data-status="sending"] {
+:where(.world-boss-workbench) .attack-status[data-status="sending"] {
   border-style: dashed;
   border-color: var(--unconfirmed);
   color: var(--unconfirmed);
 }
 
-.attack-status[data-status="accepted"] {
+:where(.world-boss-workbench) .attack-status[data-status="accepted"] {
   border-color: var(--unconfirmed);
   color: var(--unconfirmed);
 }
 
-.attack-status[data-status="hitConfirmed"] {
+:where(.world-boss-workbench) .attack-status[data-status="hitConfirmed"] {
   border-color: var(--observed);
   background: var(--observed);
   color: var(--surface);
 }
 
-.attack-status[data-status="rejectedAfterDefeat"] {
+:where(.world-boss-workbench) .attack-status[data-status="rejectedAfterDefeat"] {
   border-color: var(--ink);
   color: var(--ink);
 }
 
-.attack-status[data-status="failed"] {
+:where(.world-boss-workbench) .attack-status[data-status="failed"] {
   border-color: var(--failed);
   color: var(--failed);
 }
 
-.rig-tag {
+:where(.world-boss-workbench) .rig-tag {
   padding: 0 var(--space-2);
   border-left: 3px solid var(--integration);
   color: var(--integration);
@@ -490,7 +490,7 @@
   line-height: 1.6;
 }
 
-.rig-list {
+:where(.world-boss-workbench) .rig-list {
   width: 100%;
   display: flex;
   flex-wrap: wrap;
@@ -499,90 +499,90 @@
   list-style: none;
 }
 
-.rig-list li {
+:where(.world-boss-workbench) .rig-list li {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.observation-actions {
+:where(.world-boss-workbench) .observation-actions {
   display: flex;
   align-items: center;
   gap: var(--space-3);
 }
 
-.observation-actions button {
+:where(.world-boss-workbench) .observation-actions button {
   flex: none;
 }
 
-.comparison {
+:where(.world-boss-workbench) .comparison {
   table-layout: fixed;
 }
 
-.comparison th:first-child {
+:where(.world-boss-workbench) .comparison th:first-child {
   width: 104px;
 }
 
-.read-time {
+:where(.world-boss-workbench) .read-time {
   display: block;
   font-size: 12px;
   font-weight: 400;
 }
 
-.comparison,
-.orders {
+:where(.world-boss-workbench) .comparison,
+:where(.world-boss-workbench) .orders {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
   line-height: 1.5;
 }
 
-.comparison th,
-.comparison td,
-.orders th,
-.orders td {
+:where(.world-boss-workbench) .comparison th,
+:where(.world-boss-workbench) .comparison td,
+:where(.world-boss-workbench) .orders th,
+:where(.world-boss-workbench) .orders td {
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
 }
 
-.comparison thead th,
-.comparison tbody th,
-.orders th {
+:where(.world-boss-workbench) .comparison thead th,
+:where(.world-boss-workbench) .comparison tbody th,
+:where(.world-boss-workbench) .orders th {
   background: var(--paper);
   font-size: 12px;
   font-weight: 600;
 }
 
-.orders th {
+:where(.world-boss-workbench) .orders th {
   white-space: nowrap;
 }
 
-.comparison td[data-differs="true"] {
+:where(.world-boss-workbench) .comparison td[data-differs="true"] {
   background: var(--paper);
 }
 
-.differs-tag {
+:where(.world-boss-workbench) .differs-tag {
   margin-left: var(--space-2);
   color: var(--unconfirmed);
   font-size: 12px;
   font-weight: 700;
 }
 
-.match-board .order-entries {
+:where(.world-boss-workbench) .match-board .order-entries {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
   padding-left: var(--space-4);
 }
 
-.order-headline {
+:where(.world-boss-workbench) .order-headline {
   font-weight: 700;
   white-space: nowrap;
 }
 
-.history {
+:where(.world-boss-workbench) .history {
   width: 100%;
   display: grid;
   gap: 2px;
@@ -591,7 +591,7 @@
   line-height: 1.5;
 }
 
-.history li {
+:where(.world-boss-workbench) .history li {
   padding: 2px var(--space-2);
   display: grid;
   grid-template-columns: 24px 104px 96px 1fr;
@@ -600,37 +600,37 @@
   background: var(--paper);
 }
 
-.history li[data-source="experimentRig"] {
+:where(.world-boss-workbench) .history li[data-source="experimentRig"] {
   border-left-color: var(--integration);
 }
 
-.history li[data-source="database"] {
+:where(.world-boss-workbench) .history li[data-source="database"] {
   border-left-color: var(--observed);
 }
 
-.history li[data-source="notifier"] {
+:where(.world-boss-workbench) .history li[data-source="notifier"] {
   border-left-color: var(--focus);
 }
 
-.history li[data-status="failed"] {
+:where(.world-boss-workbench) .history li[data-status="failed"] {
   border-left-color: var(--failed);
   color: var(--failed);
 }
 
-.history-sequence {
+:where(.world-boss-workbench) .history-sequence {
   font-family: var(--font-data);
   color: var(--muted);
   text-align: right;
 }
 
-.history-provenance {
+:where(.world-boss-workbench) .history-provenance {
   font-weight: 700;
 }
 
 /* 実行の一覧と比較。違いのある行は地の色と左の線で示し、未観察は破線の枠で同じ・違うと区別する */
 
-.run-identity,
-.comparison-title {
+:where(.world-boss-workbench) .run-identity,
+:where(.world-boss-workbench) .comparison-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -638,69 +638,69 @@
   gap: var(--space-2);
 }
 
-.rerun-controls {
+:where(.world-boss-workbench) .rerun-controls {
   display: grid;
   grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
   align-items: end;
   gap: var(--space-3);
 }
 
-.rerun-target select {
+:where(.world-boss-workbench) .rerun-target select {
   width: 100%;
 }
 
-.world-boss-runs,
-.run-comparison {
+:where(.world-boss-workbench) .world-boss-runs,
+:where(.world-boss-workbench) .run-comparison {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
   line-height: 1.5;
 }
 
-.world-boss-runs th,
-.world-boss-runs td,
-.run-comparison th,
-.run-comparison td {
+:where(.world-boss-workbench) .world-boss-runs th,
+:where(.world-boss-workbench) .world-boss-runs td,
+:where(.world-boss-workbench) .run-comparison th,
+:where(.world-boss-workbench) .run-comparison td {
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
 }
 
-.world-boss-runs th,
-.run-comparison th {
+:where(.world-boss-workbench) .world-boss-runs th,
+:where(.world-boss-workbench) .run-comparison th {
   background: var(--paper);
   font-size: 12px;
   font-weight: 600;
 }
 
-.world-boss-runs tr[data-active="true"] td {
+:where(.world-boss-workbench) .world-boss-runs tr[data-active="true"] td {
   background: var(--paper);
 }
 
-.run-state {
+:where(.world-boss-workbench) .run-state {
   margin-left: var(--space-2);
   color: var(--muted);
   font-size: 12px;
 }
 
-.compare-choice label {
+:where(.world-boss-workbench) .compare-choice label {
   margin-right: var(--space-2);
   white-space: nowrap;
 }
 
-.rerun-notes {
+:where(.world-boss-workbench) .rerun-notes {
   margin-top: var(--space-1);
   padding-left: var(--space-4);
   color: var(--muted);
   font-size: 12px;
 }
 
-.rerun-notes[data-rerun-plan="notReproducible"] {
+:where(.world-boss-workbench) .rerun-notes[data-rerun-plan="notReproducible"] {
   color: var(--failed);
 }
 
-.comparison-premises {
+:where(.world-boss-workbench) .comparison-premises {
   display: grid;
   gap: var(--space-1);
   padding-left: var(--space-4);
@@ -708,74 +708,74 @@
   line-height: 1.6;
 }
 
-.comparison-caution {
+:where(.world-boss-workbench) .comparison-caution {
   color: var(--unconfirmed);
 }
 
-.run-comparison {
+:where(.world-boss-workbench) .run-comparison {
   table-layout: fixed;
 }
 
-.run-comparison thead th:first-child {
+:where(.world-boss-workbench) .run-comparison thead th:first-child {
   width: 22%;
 }
 
-.run-comparison thead th:last-child {
+:where(.world-boss-workbench) .run-comparison thead th:last-child {
   width: 88px;
 }
 
-.column-configuration {
+:where(.world-boss-workbench) .column-configuration {
   display: block;
   color: var(--ink);
   font-size: 14px;
   font-weight: 700;
 }
 
-.column-run {
+:where(.world-boss-workbench) .column-run {
   display: block;
   font-weight: 400;
   overflow-wrap: anywhere;
 }
 
-.column-declaration {
+:where(.world-boss-workbench) .column-declaration {
   font-weight: 400;
 }
 
-.column-declaration ul {
+:where(.world-boss-workbench) .column-declaration ul {
   padding-left: var(--space-4);
 }
 
-.run-comparison .comparison-section th {
+:where(.world-boss-workbench) .run-comparison .comparison-section th {
   background: var(--ink);
   color: var(--surface);
   font-size: 13px;
 }
 
-.run-comparison tr[data-verdict="different"] td,
-.run-comparison tr[data-verdict="different"] th {
+:where(.world-boss-workbench) .run-comparison tr[data-verdict="different"] td,
+:where(.world-boss-workbench) .run-comparison tr[data-verdict="different"] th {
   background: #fdf3dc;
 }
 
-.run-comparison tr[data-verdict="different"] th {
+:where(.world-boss-workbench) .run-comparison tr[data-verdict="different"] th {
   border-left: 4px solid var(--unconfirmed);
 }
 
-.run-comparison tr[data-verdict="different"] .verdict {
+:where(.world-boss-workbench) .run-comparison tr[data-verdict="different"] .verdict {
   color: var(--unconfirmed);
   font-weight: 700;
 }
 
-.run-comparison tr[data-verdict="unobserved"] .verdict {
+:where(.world-boss-workbench) .run-comparison tr[data-verdict="unobserved"] .verdict {
   color: var(--muted);
   font-style: italic;
 }
 
-.run-comparison td.fact-unobserved {
+:where(.world-boss-workbench) .run-comparison td.fact-unobserved {
   border-style: dashed;
 }
 
 @media (max-width: 960px) {
-  .rerun-controls {
+  :where(.world-boss-workbench) .rerun-controls {
     grid-template-columns: 1fr;
   }
 }

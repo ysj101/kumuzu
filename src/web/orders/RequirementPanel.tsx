@@ -1,5 +1,5 @@
-import { StepArt } from "./Workshop.tsx";
-import type { Challenge } from "../domain/challenge.ts";
+import { StepArt } from "../Workshop.tsx";
+import type { Challenge } from "../../domain/challenge.ts";
 
 export const RequirementPanel = ({ challenge }: { challenge: Challenge }) => (
   <aside className="requirement" aria-label="お題の要件">

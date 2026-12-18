@@ -778,95 +778,6 @@ button.quiet {
 .run-section h2 svg {
   flex: none;
 }
-.design-runs {
-  padding-bottom: 64px;
-  overflow-wrap: anywhere;
-}
-.design-runs .run-section {
-  gap: 12px;
-  grid-template-columns: minmax(0, 1fr);
-  padding: 18px;
-}
-.design-runs .hint {
-  font-size: 13px;
-}
-.design-runs .field {
-  grid-template-columns: minmax(0, 1fr);
-}
-.design-runs .field > span {
-  font-weight: 700;
-}
-.design-runs .field :is(select, textarea) {
-  padding: 8px 10px;
-  color: var(--ink);
-}
-.design-runs .field textarea {
-  resize: vertical;
-  background: #f7f6ff;
-  font-size: 13px;
-}
-.design-runs button.primary {
-  width: 100%;
-  font-weight: 700;
-  box-shadow: 0 3px var(--ink);
-  border: 2px solid var(--ink);
-}
-.design-runs button.primary:enabled:hover {
-  background: #4821c0;
-}
-.design-runs button.primary:enabled:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px var(--ink);
-}
-.queue-row-head button.quiet {
-  flex: none;
-  border-color: var(--observed);
-  font-weight: 700;
-  color: var(--observed);
-  font-size: 13px;
-}
-.queue-row-head button.quiet:enabled:hover {
-  background: #d6f9eb;
-}
-.queue-row[data-observation="observed"] {
-  background: #e6fbf2;
-  border-color: #87ceba;
-}
-.queue-row .fact-observed code,
-.run-entry-payload {
-  background: #fff;
-  border-radius: 5px;
-  padding: 4px 6px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.run-entry[data-outcome="accepted"] {
-  background: #f3efff;
-  border-color: var(--integration);
-}
-.run-entry[data-outcome="accepted"] .fact {
-  color: #4a2fa1;
-}
-.run-entry[data-outcome="failed"] {
-  background: #fff2ef;
-}
-.run-entry-head time {
-  margin-right: auto;
-}
-.run-entry-head span:last-child {
-  flex-basis: 100%;
-}
-.run-entry-head code {
-  color: var(--muted);
-}
-.run-entry-operation {
-  font-weight: 700;
-}
-.run-entry .run-configuration {
-  border-top: 1px dashed var(--line);
-  padding-top: 6px;
-}
-
 .field {
   width: 100%;
   display: grid;
@@ -886,40 +797,6 @@ button.quiet {
   border-radius: var(--radius);
   background: var(--surface);
   font-size: 13px;
-}
-
-.queue-list,
-.run-list {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-2);
-  list-style: none;
-}
-
-.queue-row {
-  padding: var(--space-2);
-  display: grid;
-  gap: var(--space-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.queue-row[data-observation="unobserved"] {
-  background: #fffaf0;
-  border-style: dashed;
-}
-
-.queue-row-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.queue-row-name {
-  font-weight: 700;
 }
 
 .fact {
@@ -949,51 +826,6 @@ div.fact-observed > code {
 
 .fact-failed {
   color: var(--failed);
-}
-
-.run-entry {
-  padding: 12px;
-  display: grid;
-  gap: 8px;
-  border-left: 3px solid var(--observed);
-  background: #ecfaf6;
-  border-radius: 0 10px 10px 0;
-}
-
-.run-entry[data-outcome="failed"] {
-  border-left-color: var(--failed);
-}
-
-.run-entry-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  font-size: 12px;
-}
-
-.run-entry-head time {
-  font-family: var(--font-data);
-  color: var(--muted);
-}
-
-.run-configuration {
-  font-size: 12px;
-}
-
-.run-configuration summary {
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.run-configuration[data-same-as-current="false"] summary {
-  color: var(--unconfirmed);
-  font-weight: 600;
-}
-
-.run-configuration ul {
-  padding-left: var(--space-3);
-  border-left: 3px solid #ffcd43;
 }
 
 @media (max-width: 960px) {

@@ -11,7 +11,7 @@ import type { ConfigurationProblem } from "../../domain/worldBoss/configurationR
 import { ConnectionArrowMarker } from "../design/ConnectionArrow.tsx";
 import { canvasSizeOf } from "../design/geometry.ts";
 import { newElementId } from "../design/newElementId.ts";
-import type { ConnectingRole } from "../design/NodeCard.tsx";
+import { connectingRoleOf } from "../design/connectingRole.ts";
 import { ComponentCard } from "./ComponentCard.tsx";
 import { ConfigurationPalette } from "./ConfigurationPalette.tsx";
 import { OperationLabel, OperationStroke } from "./OperationLine.tsx";
@@ -21,13 +21,6 @@ type ConfigurationCanvasProps = {
   configuration: WorldBossConfiguration;
   problems: ConfigurationProblem[];
   onChange: (configuration: WorldBossConfiguration) => void;
-};
-
-const connectingRoleOf = (sourceNodeId: string | null, nodeId: string): ConnectingRole => {
-  if (sourceNodeId === null) {
-    return "idle";
-  }
-  return sourceNodeId === nodeId ? "source" : "candidate";
 };
 
 export const ConfigurationCanvas = ({

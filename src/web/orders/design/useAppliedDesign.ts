@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { applyResultSchema } from "../../domain/orders/applyResult.ts";
-import type { Design } from "../../domain/orders/design.ts";
-import { requestRunner } from "../runnerClient.ts";
+import { applyResultSchema } from "../../../domain/orders/applyResult.ts";
+import type { Design } from "../../../domain/orders/design.ts";
+import { requestRunner } from "../../runnerClient.ts";
 import { configurationKeyOf, type AppliedDesign, type ApplyOutcome } from "./elementStatus.ts";
 
 const APPLY_DELAY_MS = 300;

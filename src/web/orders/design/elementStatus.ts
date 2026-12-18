@@ -1,6 +1,6 @@
-import type { ApplyResult } from "../../domain/orders/applyResult.ts";
-import type { Design } from "../../domain/orders/design.ts";
-import { snapshotDesign } from "../../domain/orders/designSnapshot.ts";
+import type { ApplyResult } from "../../../domain/orders/applyResult.ts";
+import type { Design } from "../../../domain/orders/design.ts";
+import { snapshotDesign } from "../../../domain/orders/designSnapshot.ts";
 
 export type ApplyOutcome =
   { applied: true; result: ApplyResult } | { applied: false; reason: string };
