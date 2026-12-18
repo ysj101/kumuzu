@@ -111,12 +111,29 @@ export const WorldBossWorkbench = ({
         />
         <section className="run-area" aria-label="実行と観察">
           <RunStarter
+            activeExperimentId={active?.experiment?.id}
+            environment={environment.state}
             problems={problems}
             execution={execution}
             busy={worldBossRun.busy}
             onStart={start}
           />
           {worldBossRun.trouble !== null && <TroubleNotice trouble={worldBossRun.trouble} />}
+          {active !== null && (
+            <>
+              <RunSummary
+                run={active.run}
+                current={snapshot}
+                busy={worldBossRun.busy}
+                onEnd={() => void worldBossRun.endActive()}
+              />
+              {!ended && <TallyWorkerSection run={active.run} onOperated={reloadRecord} />}
+              <MatchBoard
+                active={active}
+                match={{ ...worldBossRun, busy: worldBossRun.busy || ended }}
+              />
+            </>
+          )}
           <RunHistory
             records={records}
             activeRunId={active?.run.runId ?? null}
@@ -134,21 +151,6 @@ export const WorldBossWorkbench = ({
               right={right}
               onClose={() => setPair(NOTHING_COMPARED)}
             />
-          )}
-          {active !== null && (
-            <>
-              <RunSummary
-                run={active.run}
-                current={snapshot}
-                busy={worldBossRun.busy}
-                onEnd={() => void worldBossRun.endActive()}
-              />
-              {!ended && <TallyWorkerSection run={active.run} onOperated={reloadRecord} />}
-              <MatchBoard
-                active={active}
-                match={{ ...worldBossRun, busy: worldBossRun.busy || ended }}
-              />
-            </>
           )}
         </section>
       </div>

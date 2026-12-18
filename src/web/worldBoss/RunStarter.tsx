@@ -1,17 +1,16 @@
+import type { ExecutionEnvironment } from "../runtime/executionEnvironment.ts";
 import { RunIcon } from "../RunIcon.tsx";
 import { useState } from "react";
 import { initialHpSchema } from "../../domain/worldBoss/challenge.ts";
 import {
-  EXECUTION_MODE_SUMMARY,
+  EXECUTION_MODE_LABEL,
   type ConfigurationProblem,
   type ResolvedExecution,
 } from "../../domain/worldBoss/configurationResolution.ts";
-import {
-  DISPLAY_METHOD_SUMMARY,
-  UNDECLARED_REREAD_NOTE,
-} from "../../domain/worldBoss/displayResolution.ts";
+import { DISPLAY_METHOD_LABEL } from "../../domain/worldBoss/displayResolution.ts";
 import {
   EXPERIMENT_MENU,
+  E2_LAST_HIT_EXPERIMENT,
   referenceToLoadFor,
   type MenuExperiment,
 } from "../../domain/worldBoss/experimentMenu.ts";
@@ -25,122 +24,85 @@ const INITIAL_HP_STEP = 1;
 type RunStarterProps = {
   problems: ConfigurationProblem[];
   execution: ResolvedExecution | null;
+  activeExperimentId?: string;
   busy: boolean;
+  environment: ExecutionEnvironment["state"];
   onStart: (initialHp: number, experiment: MenuExperiment | null) => void;
 };
 
-type ConfigurationCheckProps = Pick<RunStarterProps, "problems" | "execution">;
-
-const ResolvedNote = ({ execution: { mode, display } }: { execution: ResolvedExecution }) => (
-  <div className="fact fact-observed" data-execution-mode={mode}>
-    <p>この図は{EXECUTION_MODE_SUMMARY[mode]}。</p>
-    <p data-display-method={display.method}>
-      {DISPLAY_METHOD_SUMMARY[display.method]}。
-      {display.method === "reread" && !display.declared && `${UNDECLARED_REREAD_NOTE}。`}
-    </p>
-  </div>
-);
-
-const ConfigurationCheck = ({ problems, execution }: ConfigurationCheckProps) =>
-  execution !== null ? (
-    <ResolvedNote execution={execution} />
-  ) : (
-    <div className="fact fact-failed" role="status">
-      <p>設定不足：この図からは実行先を解決できないので、開始できません。</p>
+const ProblemList = ({ problems }: { problems: ConfigurationProblem[] }) => {
+  const label = problems.every((problem) => problem.kind === "missingConnection")
+    ? "接続不足"
+    : "接続を確認";
+  return (
+    <details className="boss-problems">
+      <summary>
+        {label} {problems.length}件
+      </summary>
       <ul className="problem-list">
         {problems.map((problem) => (
-          <li key={problem.message} data-node-id={problem.nodeId}>
-            {problem.message}
+          <li key={problem.message}>
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => {
+                const card = document.getElementById(`boss-card-${problem.nodeId}`);
+                card?.focus({ preventScroll: true });
+                card?.scrollIntoView({ block: "center", inline: "center" });
+              }}
+            >
+              {problem.message}
+            </button>
           </li>
         ))}
       </ul>
-      <p className="hint">
-        キャンバスの上の「{REFERENCE_CONFIGURATION_LABEL.referenceSync}
-        を読み込む」で、実行できる構成を読み込めます。
-      </p>
-    </div>
-  );
-
-type ExperimentChoicesProps = Pick<RunStarterProps, "execution" | "busy"> & {
-  onChoose: (experiment: MenuExperiment) => void;
-};
-
-type ExperimentChoiceProps = ExperimentChoicesProps & { experiment: MenuExperiment };
-
-// 図の構成では観察したい場面が現れない実験は、参照構成を読み込んで始めることを、押す前に示す
-const ExperimentChoice = ({ experiment, execution, busy, onChoose }: ExperimentChoiceProps) => {
-  const reference = referenceToLoadFor(experiment, execution);
-  const name = `${experiment.id}「${experiment.title}」`;
-  return (
-    <li>
-      <button
-        type="button"
-        className="primary"
-        disabled={busy || (reference === null && execution === null)}
-        data-experiment-id={experiment.id}
-        data-loads-reference={reference ?? "none"}
-        onClick={() => onChoose(experiment)}
-      >
-        {reference === null
-          ? `${name}を始める`
-          : `${REFERENCE_CONFIGURATION_LABEL[reference]}を読み込んで、${name}を始める`}
-      </button>
-      <p className="hint">
-        初期HP {experiment.procedure.initialHp}。{experiment.question}
-      </p>
-      {experiment.setting !== null && (
-        <p className="hint" data-experiment-setting={experiment.id}>
-          {experiment.setting.requirement}で流す実験です。
-          {reference === null
-            ? "いまの図はこれに合うので、図の構成のまま始めます。"
-            : `いまの図はこれに合わないので、図を${REFERENCE_CONFIGURATION_LABEL[reference]}に置き換えてから始めます。`}
-        </p>
-      )}
-    </li>
+    </details>
   );
 };
 
-const ExperimentChoices = (props: ExperimentChoicesProps) => (
-  <ul className="experiment-list" aria-label="実験メニュー">
-    {EXPERIMENT_MENU.map((experiment) => (
-      <ExperimentChoice key={experiment.id} experiment={experiment} {...props} />
-    ))}
-  </ul>
-);
-
-export const RunStarter = ({ problems, execution, busy, onStart }: RunStarterProps) => {
+export const RunStarter = ({
+  problems,
+  execution,
+  busy,
+  activeExperimentId,
+  environment,
+  onStart,
+}: RunStarterProps) => {
+  const [choice, setChoice] = useState(E2_LAST_HIT_EXPERIMENT.id);
   const [initialHpText, setInitialHpText] = useState(String(DEFAULT_INITIAL_HP));
-  const initialHp = initialHpSchema.safeParse(Number(initialHpText));
-  const blocked = busy || execution === null;
-
+  const experiment = EXPERIMENT_MENU.find((item) => item.id === choice) ?? null;
+  const reference = experiment && referenceToLoadFor(experiment, execution);
+  const initialHp = initialHpSchema.safeParse(
+    experiment?.procedure.initialHp ?? Number(initialHpText),
+  );
+  const blocked =
+    environment !== "ready" || busy || (!execution && !reference) || !initialHp.success;
   return (
-    <section className="run-section" aria-labelledby="start-heading">
-      <h2 id="start-heading">
-        <RunIcon name="input" />
-        図の構成で実験を始める
-      </h2>
-      <ConfigurationCheck problems={problems} execution={execution} />
-      <p className="hint">
-        実験を選ぶと、新しい実行を始めて、手順の準備（保留の仕掛け）まで済ませます。続きは、案内を見ながら自分の手で進めます。
-      </p>
-      <div className="start-choices">
-        <ExperimentChoices
-          execution={execution}
-          busy={busy}
-          onChoose={(experiment) => onStart(experiment.procedure.initialHp, experiment)}
-        />
-        <div className="manual-start">
-          <button
-            type="button"
-            className="quiet"
-            disabled={blocked || !initialHp.success}
-            onClick={() => initialHp.success && onStart(initialHp.data, null)}
-          >
-            案内なしで新しい実行を開始
-          </button>
-          <label className="field">
-            <span>ボスの初期HP（正の整数）</span>
+    <section className="run-section boss-starter" aria-labelledby="start-heading">
+      <div className="boss-start-row">
+        <h2 id="start-heading">
+          <RunIcon name="input" />
+          実験
+        </h2>
+        <select
+          aria-label="実験メニュー"
+          value={choice}
+          onChange={(event) => setChoice(event.target.value)}
+        >
+          {EXPERIMENT_MENU.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
+            </option>
+          ))}
+          <option value="manual">自由に試す</option>
+        </select>
+        {experiment ? (
+          <span>初期HP {experiment.procedure.initialHp}</span>
+        ) : (
+          <label>
+            初期HP{" "}
             <input
+              aria-label="ボスの初期HP"
               type="number"
               min={MIN_INITIAL_HP}
               step={INITIAL_HP_STEP}
@@ -148,7 +110,42 @@ export const RunStarter = ({ problems, execution, busy, onStart }: RunStarterPro
               onChange={(event) => setInitialHpText(event.target.value)}
             />
           </label>
-        </div>
+        )}
+        {execution && !reference && (
+          <span data-execution-mode={execution.mode} data-display-method={execution.display.method}>
+            {EXECUTION_MODE_LABEL[execution.mode]}・{DISPLAY_METHOD_LABEL[execution.display.method]}
+            {execution.display.method === "reread" && !execution.display.declared && "（既定）"}
+          </span>
+        )}
+      </div>
+      {experiment && experiment.id !== activeExperimentId && (
+        <p className="hint">{experiment.question}</p>
+      )}
+      <div className="boss-start-row">
+        {!execution && !reference && <ProblemList problems={problems} />}
+        {reference && (
+          <strong role="status">
+            今の図を{REFERENCE_CONFIGURATION_LABEL[reference]}に置き換えます。
+          </strong>
+        )}
+        {environment !== "ready" && (
+          <span role="status">
+            {environment === "unavailable"
+              ? "実行環境に接続できません。画面上部を確認してください。"
+              : "実行環境を準備中…"}
+          </span>
+        )}
+        {!initialHp.success && <span role="alert">初期HPは正の整数で入力してください。</span>}
+        <button
+          type="button"
+          className="primary"
+          disabled={blocked}
+          data-experiment-id={experiment?.id}
+          data-loads-reference={reference ?? "none"}
+          onClick={() => initialHp.success && onStart(initialHp.data, experiment)}
+        >
+          {reference ? "置き換えて開始" : "実験を始める"}
+        </button>
       </div>
     </section>
   );

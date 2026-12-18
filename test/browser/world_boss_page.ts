@@ -114,6 +114,7 @@ export const worldBossPage = (page: Page) => {
     );
 
   const startExperiment = async (experimentId: string): Promise<void> => {
+    await page.getByRole("combobox", { name: "実験メニュー" }).selectOption(experimentId);
     await page.locator(`button[data-experiment-id=${experimentId}]`).click();
     await page.getByText("実行中の実行").waitFor({ timeout: ACTION_TIMEOUT_MS });
   };

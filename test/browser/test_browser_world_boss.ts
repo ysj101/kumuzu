@@ -52,6 +52,7 @@ const assertShown = async (
 test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の表示が期待と一致する", async () => {
   await inBrowser("E1", async (scene) => {
     const view = await openWorldBoss(scene);
+    await scene.page.getByText("構成例を読み込む").click();
     await view.button("参照の同期構成を読み込む").click();
     await view.startExperiment("E1");
     await view.press("aoi");
@@ -66,6 +67,7 @@ test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の
 test("E2（同期）：先に押したアオイを保留すると、レンが勝ち、期待と一致する", async () => {
   await inBrowser("E2", async (scene) => {
     const view = await openWorldBoss(scene);
+    await scene.page.getByText("構成例を読み込む").click();
     await view.button("参照の同期構成を読み込む").click();
     await view.startExperiment("E2");
     await view.press("aoi");
@@ -238,5 +240,75 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     assert.match(await board.innerText(), /HP 0・勝者 (アオイ|レン)/);
     await button("構成を自分で試す").click();
     assert.equal(await page.locator("button[data-rerun-source]").count(), 3);
+  });
+});
+
+test("設計画面は現在の図に合う案内を出し、実験の選択だけでは図とメモを変えない", async () => {
+  await inBrowser("boss-design", async ({ page, origin }) => {
+    await page.goto(origin + "/challenges/world-boss/design/?mode=browser");
+    const hint = page.getByText("アオイの端末を受付につなごう");
+    await hint.waitFor();
+    const aoi = page.getByRole("article", { name: "アオイの端末" });
+    const connect = aoi.getByRole("button", { name: "つなぐ" });
+    for (const viewport of [
+      { width: 1265, height: 712 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(viewport);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width);
+      for (const item of [page.getByText("最後の一撃は1人だけ"), hint, connect]) {
+        assert.ok(await item.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight));
+      }
+    }
+    assert.equal(await page.locator("details[open]").count(), 0);
+    assert.equal(await page.locator(".boss-starter .hint").count(), 1);
+    assert.equal(await page.locator("#runs-heading").count(), 0);
+    const problems = page.getByText("接続不足 3件");
+    await problems.click();
+    await page.getByRole("button", { name: /アオイの端末.*攻撃を送る/ }).click();
+    assert.ok(await aoi.evaluate((el) => el === document.activeElement));
+    await problems.click();
+    await connect.press("Enter");
+    await page.getByText("接続先を選択").waitFor();
+    const target = page
+      .getByRole("article", { name: "受付", exact: true })
+      .getByRole("button", { name: "ここへつなぐ" });
+    await target.press("Enter");
+    await page.getByText("レンの端末を受付につなごう").waitFor();
+    const memo = page.getByText("設計メモ（任意）");
+    await memo.click();
+    const field = page.locator("[data-declaration-item]").first();
+    await field.fill("受付順");
+    await memo.click();
+    const menu = page.getByRole("combobox", { name: "実験メニュー" });
+    await menu.selectOption("E3");
+    await page.getByText(/今の図を参照の非同期構成に置き換えます/).waitFor();
+    await page.getByRole("button", { name: "置き換えて開始" }).waitFor();
+    await menu.selectOption("manual");
+    await page.getByRole("spinbutton").fill("0");
+    await page.getByText("初期HPは正の整数で入力してください。").waitFor();
+    await menu.selectOption("E2");
+    await memo.click();
+    assert.equal(await field.inputValue(), "受付順");
+    assert.equal(await page.locator('[data-operation="sendAttack"]').count(), 1);
+    await memo.click();
+    await page
+      .getByRole("article", { name: "レンの端末" })
+      .getByRole("button", { name: "つなぐ" })
+      .click();
+    await target.click();
+    await page.getByText("DynamoDB テーブルを置こう").waitFor();
+    await page.getByRole("button", { name: "DynamoDB テーブル" }).click();
+    await page
+      .getByRole("article", { name: "受付", exact: true })
+      .getByRole("button", { name: "つなぐ" })
+      .click();
+    await page
+      .getByRole("article", { name: /DynamoDB/ })
+      .getByRole("button", { name: "ここへつなぐ" })
+      .click();
+    await page.getByText("実験を選ぼう").waitFor();
+    await worldBossPage(page).startExperiment("E2");
+    await page.locator("#runs-heading").waitFor();
   });
 });

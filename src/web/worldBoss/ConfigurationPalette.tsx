@@ -32,7 +32,7 @@ const ConnectingHint = ({ connecting }: { connecting: Connecting }) => {
   if (connecting.choice !== null) {
     return (
       <p className="connecting-hint" role="status">
-        引く操作を選んでください。
+        操作を選択
         {connecting.choice.operations.map((operation) => (
           <button
             key={operation}
@@ -54,7 +54,7 @@ const ConnectingHint = ({ connecting }: { connecting: Connecting }) => {
   }
   return (
     <p className="connecting-hint" role="status">
-      操作を受ける側の「ここへつなぐ」を押してください。
+      接続先を選択
       <button type="button" className="quiet" onClick={connecting.cancel}>
         やめる
       </button>
@@ -70,16 +70,23 @@ export const ConfigurationPalette = (props: ConfigurationPaletteProps) => (
         {COMPONENT_KIND_LABEL[kind]}
       </PaletteItem>
     ))}
-    {LOADABLE_REFERENCES.map(({ name, configuration }) => (
-      <button
-        key={name}
-        type="button"
-        className="quiet"
-        onClick={() => props.onLoad(configuration)}
-      >
-        {REFERENCE_CONFIGURATION_LABEL[name]}を読み込む
-      </button>
-    ))}
+    <details className="boss-examples">
+      <summary>構成例を読み込む</summary>
+      <p>今の図を置き換えます。</p>
+      {LOADABLE_REFERENCES.map(({ name, configuration }) => (
+        <button
+          key={name}
+          type="button"
+          className="quiet"
+          onClick={(event) => {
+            event.currentTarget.closest("details")?.removeAttribute("open");
+            props.onLoad(configuration);
+          }}
+        >
+          {REFERENCE_CONFIGURATION_LABEL[name]}を読み込む
+        </button>
+      ))}
+    </details>
     <ConnectingHint connecting={props.connecting} />
   </div>
 );
