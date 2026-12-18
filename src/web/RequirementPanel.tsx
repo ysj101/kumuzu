@@ -1,8 +1,12 @@
+import { StepArt } from "./Workshop.tsx";
 import type { Challenge } from "../domain/challenge.ts";
 
 export const RequirementPanel = ({ challenge }: { challenge: Challenge }) => (
   <aside className="requirement" aria-label="お題の要件">
-    <p className="eyebrow">お題</p>
+    <p className="eyebrow">
+      <StepArt index={0} />
+      お題
+    </p>
     <h1 className="requirement-title">{challenge.title}</h1>
     <p className="requirement-goal">{challenge.goal}</p>
     {challenge.constraints.length > 0 && (
@@ -22,7 +26,7 @@ export const RequirementPanel = ({ challenge }: { challenge: Challenge }) => (
       </details>
     )}
     <p className="requirement-note">
-      達成したかどうかは、要件を決めた人が判断します。kumuzu
+      達成したかどうかは、要件を決めた人が判断します。KUZUMU
       が示すのは、構成・流した入力・観察した結果です。
     </p>
   </aside>

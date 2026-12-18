@@ -1,3 +1,4 @@
+import { CanvasHeading, EmptyCanvas } from "./CanvasHeading.tsx";
 import { useState } from "react";
 import { SERVICE_KIND_LABEL, serviceKindSchema, type Design } from "../../domain/design.ts";
 import {
@@ -52,6 +53,7 @@ export const DesignCanvas = ({ design, application, onChange }: DesignCanvasProp
 
   return (
     <section className="design-area" aria-label="構成">
+      <CanvasHeading nodes={design.nodes.length} connections={design.connections.length} />
       <div className="palette">
         {serviceKindSchema.options.map((kind) => (
           <button
@@ -83,11 +85,7 @@ export const DesignCanvas = ({ design, application, onChange }: DesignCanvasProp
       )}
       <div className="canvas-scroll">
         <div className="canvas" style={{ minWidth: size.width, minHeight: size.height }}>
-          {design.nodes.length === 0 && (
-            <p className="canvas-empty">
-              上のボタンでサービスを置き、「つなぐ」で接続します。置いた要素は手元のエミュレーターに作られます。
-            </p>
-          )}
+          {design.nodes.length === 0 && <EmptyCanvas />}
           <svg
             className="connection-layer"
             width={size.width}
