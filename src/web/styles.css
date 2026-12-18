@@ -226,15 +226,9 @@ button.quiet {
   padding-left: var(--space-6);
 }
 
-.mode-badge-group {
+.mode-badge {
   margin-right: auto;
   margin-left: var(--space-3);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.mode-badge {
   padding: 0 var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius);

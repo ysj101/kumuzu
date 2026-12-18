@@ -1,3 +1,4 @@
+import { stopMoto } from "../../../../test/browser/stopMoto.ts";
 import { mkdir } from "node:fs/promises";
 import { chromium, type Locator, type Page } from "playwright";
 
@@ -594,7 +595,7 @@ async function browserE6(page: Page) {
   await page.waitForTimeout(1500);
   const before = await historyText();
 
-  await button("ブラウザ内の AWS を止める（障害の再現）").click();
+  await stopMoto(page);
   await environment.getByRole("button", { name: "再試行" }).waitFor();
   await terminal("アオイ").getByRole("button", { name: "攻撃する" }).click();
   await page.locator(".trouble").first().waitFor();
