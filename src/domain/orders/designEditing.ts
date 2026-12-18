@@ -1,3 +1,4 @@
+import { firstFreeLabel } from "../defaultLabel.ts";
 import { isAlreadyConnected, judgeConnection } from "./connectionRules.ts";
 import type { Design, DesignNode, ServiceKind } from "./design.ts";
 
@@ -9,14 +10,11 @@ const LAYOUT_ROW_STEP = 220;
 // 列の間は、接続の意味を書く札が収まる幅を空ける
 const LAYOUT_COLUMN_X: Record<ServiceKind, number> = { snsTopic: LAYOUT_ORIGIN, sqsQueue: 488 };
 
-export const defaultLabelOf = (design: Design, kind: ServiceKind): string => {
-  const labels = design.nodes.map((node) => node.label);
-  const candidates = Array.from(
-    { length: design.nodes.length + 1 },
-    (_unused, index) => `${DEFAULT_LABEL_STEM[kind]}-${index + 1}`,
+export const defaultLabelOf = (design: Design, kind: ServiceKind): string =>
+  firstFreeLabel(
+    DEFAULT_LABEL_STEM[kind],
+    design.nodes.map((node) => node.label),
   );
-  return candidates.find((candidate) => !labels.includes(candidate)) ?? DEFAULT_LABEL_STEM[kind];
-};
 
 // その種別の列で、既存のノードと重ならない最初の行
 export const nextNodePosition = (design: Design, kind: ServiceKind): DesignNode["position"] => {

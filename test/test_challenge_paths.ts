@@ -30,3 +30,13 @@ test("要件のないカスタムURLや対象外のパスではお題選択に�
     assert.deepEqual(screenAt(path, "/kumuzu/", null), { screen: "picker" });
   }
 });
+
+test("領域の課題は直接開けるが、収録お題の一覧には含めない", () => {
+  for (const base of ["/", "/kumuzu/"]) {
+    assert.deepEqual(screenAt(base + "challenges/private-database/", base, null), {
+      screen: "privateDatabase",
+    });
+  }
+  assert.ok(challengePaths.includes(pathOf({ screen: "privateDatabase" })));
+  assert.ok(BUILTIN_CHALLENGES.every((challenge) => challenge.slug !== "private-database"));
+});

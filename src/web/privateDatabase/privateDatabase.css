@@ -1,0 +1,208 @@
+/* 領域の課題：VPC とサブネットは枠、EC2 インスタンスはカードで描く。
+   公開と非公開のサブネットは、AWS の構成図と同じく緑と青で見分ける */
+
+.private-database-workbench {
+  --vpc: #7d3fe0;
+  --subnet-public: #2f7a12;
+  --subnet-private: #1a6aa6;
+  --compute: #c25400;
+}
+
+.private-database-workbench .workbench-columns {
+  grid-template-columns: clamp(238px, 19vw, 300px) minmax(0, 1fr);
+}
+
+@media (max-width: 960px) {
+  .private-database-workbench .workbench-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+:where(.private-database-workbench) .area-glyph {
+  flex: none;
+  width: 34px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 6px;
+}
+
+:where(.private-database-workbench) .area-glyph[data-kind="vpc"] {
+  border: 2px dashed var(--vpc);
+}
+
+:where(.private-database-workbench) .area-glyph[data-kind="subnet"] {
+  border: 2px solid var(--subnet-private);
+  background: #eef5fb;
+}
+
+:where(.private-database-workbench) .area-glyph[data-kind="ec2Instance"] {
+  background: var(--compute);
+  color: var(--surface);
+  font: 700 10px/1 var(--font-data);
+}
+
+:where(.private-database-workbench) .area-glyph[data-kind="ec2Instance"]::after {
+  content: "EC2";
+}
+
+:where(.private-database-workbench) .area-palette-item {
+  touch-action: none;
+  user-select: none;
+}
+
+:where(.private-database-workbench) .area-empty {
+  padding: 48px var(--space-4);
+}
+
+:where(.private-database-workbench) .area-frame {
+  position: absolute;
+  border: 2px dashed var(--vpc);
+  border-radius: var(--radius);
+  background: rgb(125 63 224 / 4%);
+}
+
+:where(.private-database-workbench) .area-frame[data-kind="subnet"] {
+  border-style: solid;
+  border-color: var(--subnet-private);
+  background: rgb(26 106 166 / 6%);
+}
+
+:where(.private-database-workbench)
+  .area-frame[data-kind="subnet"][data-routes-to-internet="true"] {
+  border-color: var(--subnet-public);
+  background: rgb(47 122 18 / 6%);
+}
+
+:where(.private-database-workbench) .area-frame[data-drop-target] {
+  outline: 3px solid #c7b8ff;
+  outline-offset: 2px;
+}
+
+:where(.private-database-workbench) :is(.area-frame, .instance-card)[data-dragging] {
+  z-index: 2;
+}
+
+:where(.private-database-workbench) .area-frame[data-kind][data-refused],
+:where(.private-database-workbench) :is(.instance-card, .area-ghost)[data-refused] {
+  border-color: var(--failed);
+}
+
+:where(.private-database-workbench) .area-header {
+  display: grid;
+  grid-template-areas: "handle name cidr actions";
+  grid-template-columns: auto minmax(0, 14em) auto 1fr;
+  align-content: start;
+  align-items: center;
+  gap: 6px var(--space-2);
+  padding: var(--space-2) 10px;
+}
+
+:where(.private-database-workbench) .area-frame[data-kind="subnet"] .area-header {
+  grid-template-areas:
+    "handle name actions"
+    "cidr toggle toggle";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+:where(.private-database-workbench) .area-handle {
+  grid-area: handle;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--vpc);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+:where(.private-database-workbench) .area-frame[data-kind="subnet"] .area-handle {
+  color: var(--subnet-private);
+}
+
+:where(.private-database-workbench)
+  .area-frame[data-kind="subnet"][data-routes-to-internet="true"]
+  .area-handle {
+  color: var(--subnet-public);
+}
+
+:where(.private-database-workbench) .area-handle:after {
+  content: "⠿";
+  font-size: 17px;
+  color: var(--muted);
+}
+
+:where(.private-database-workbench) .area-handle:active {
+  cursor: grabbing;
+}
+
+:where(.private-database-workbench) .area-header > .node-name {
+  grid-area: name;
+  padding: 2px var(--space-2);
+  background: var(--surface);
+}
+
+:where(.private-database-workbench) .area-cidr {
+  grid-area: cidr;
+  color: var(--muted);
+  font-family: var(--font-data);
+  font-size: 12px;
+}
+
+:where(.private-database-workbench) .internet-toggle {
+  grid-area: toggle;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:where(.private-database-workbench) .area-actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+:where(.private-database-workbench) .area-header > .area-actions {
+  grid-area: actions;
+  justify-self: end;
+}
+
+:where(.private-database-workbench) .area-actions button {
+  padding: 2px var(--space-2);
+  font-size: 12px;
+}
+
+:where(.private-database-workbench) .instance-card {
+  align-content: start;
+  background: var(--surface);
+}
+
+:where(.private-database-workbench) .instance-card .node-handle {
+  white-space: nowrap;
+}
+
+:where(.private-database-workbench) .instance-card .area-glyph {
+  width: 30px;
+  height: 22px;
+}
+
+:where(.private-database-workbench) .area-ghost {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--integration);
+  border-radius: var(--radius);
+  background: rgb(89 52 217 / 6%);
+  color: var(--integration);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+:where(.private-database-workbench) .area-ghost[data-refused] {
+  color: var(--failed);
+  background: rgb(180 35 24 / 5%);
+}

@@ -3,6 +3,7 @@ import { pathOf, screenAt, type Screen as Opened } from "./challengePaths.ts";
 import { ChallengePicker } from "./ChallengePicker.tsx";
 import { AwsTerminal } from "./terminal/AwsTerminal.tsx";
 import { Workbench } from "./orders/Workbench.tsx";
+import { PrivateDatabaseWorkbench } from "./privateDatabase/PrivateDatabaseWorkbench.tsx";
 import { WorldBossWorkbench } from "./worldBoss/WorldBossWorkbench.tsx";
 
 const base = import.meta.env.BASE_URL;
@@ -20,6 +21,9 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
         onExplore={() => onOpen({ screen: "worldBoss", advanced: true })}
       />
     );
+  }
+  if (opened.screen === "privateDatabase") {
+    return <PrivateDatabaseWorkbench onLeave={leave} />;
   }
   return opened.screen === "picker" ? (
     <>

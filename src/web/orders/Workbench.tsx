@@ -5,11 +5,14 @@ import { DesignCanvas } from "./design/DesignCanvas.tsx";
 import { useAppliedDesign } from "./design/useAppliedDesign.ts";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import { WorkbenchHeader } from "../WorkbenchHeader.tsx";
-import { RequirementPanel } from "./RequirementPanel.tsx";
+import { RequirementPanel } from "../RequirementPanel.tsx";
 import { RunPanel } from "./runs/RunPanel.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 
 import "./runs/results.css";
+
+const REQUIREMENT_NOTE =
+  "達成したかどうかは、要件を決めた人が判断します。KUZUMU が示すのは、構成・流した入力・観察した結果です。";
 
 type WorkbenchProps = { challenge: Challenge; onLeave: () => void };
 
@@ -23,7 +26,7 @@ export const Workbench = ({ challenge, onLeave }: WorkbenchProps) => {
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
       <div className="workbench-columns">
-        <RequirementPanel challenge={challenge} />
+        <RequirementPanel challenge={challenge} note={REQUIREMENT_NOTE} />
         <DesignCanvas design={design} application={application} onChange={setDesign} />
         <RunPanel design={design} sampleInput={challenge.sampleInput} />
       </div>
