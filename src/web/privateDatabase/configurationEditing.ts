@@ -20,6 +20,7 @@ import {
   sizeOf,
   translated,
 } from "./areaLayout.ts";
+import { clampedSize, frameSizeLimitsOf } from "./frameSizeLimits.ts";
 import {
   instancePlacementAt,
   isAreaFrame,
@@ -230,6 +231,30 @@ export const moveElement = (
     case "ec2Instance":
       return moveInstance(configuration, element, delta, point);
   }
+};
+
+// 右下の角を delta だけ動かす。中身の位置と所属は変えない
+export const resizeFrameBy = (
+  configuration: Configuration,
+  id: string,
+  delta: Point,
+): Configuration => {
+  const frames = framesOf(configuration);
+  const frame = frames.find((candidate) => candidate.id === id);
+  if (frame === undefined) return configuration;
+  const parent = frames.find((candidate) => candidate.id === parentIdOf(frame));
+  const limits = frameSizeLimitsOf(
+    frame,
+    childrenOf(configuration, id).map(boundsOf),
+    parent === undefined ? null : contentAreaOf(parent),
+  );
+  const { width, height } = frame.bounds;
+  const size = clampedSize({ width: width + delta.x, height: height + delta.y }, limits);
+  return {
+    elements: configuration.elements.map((element) =>
+      element.id === id ? { ...frame, bounds: { ...frame.bounds, ...size } } : element,
+    ),
+  };
 };
 
 export const renameElement = (

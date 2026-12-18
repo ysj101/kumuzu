@@ -3,12 +3,15 @@ import type { Point } from "../design/geometry.ts";
 import { NameField } from "../design/NameField.tsx";
 import { FRAME_LAYOUT, translated } from "./areaLayout.ts";
 import { ELEMENT_KIND_LABEL, type AreaFrame as Frame } from "./placement.ts";
+import { ResizeHandle } from "./ResizeHandle.tsx";
 import type { DragHandlers } from "./useAreaDrag.ts";
 
 type AreaFrameProps = {
   frame: Frame;
   offset: Point;
   dragHandlers: DragHandlers;
+  resizeHandlers: DragHandlers;
+  onResize: (delta: Point) => void;
   dropTarget: boolean;
   dragging: boolean;
   refused: boolean;
@@ -39,6 +42,7 @@ export const AreaFrame = (props: AreaFrameProps) => {
   const { frame, onPlaceHere } = props;
   const { x, y, width, height } = translated(frame.bounds, props.offset);
   const subnet = frame.kind === "subnet" ? frame : null;
+  const name = `${ELEMENT_KIND_LABEL[frame.kind]} ${frame.label}`;
   return (
     <section
       className="area-frame"
@@ -47,7 +51,7 @@ export const AreaFrame = (props: AreaFrameProps) => {
       data-drop-target={props.dropTarget || undefined}
       data-dragging={props.dragging || undefined}
       data-refused={props.refused || undefined}
-      aria-label={`${ELEMENT_KIND_LABEL[frame.kind]} ${frame.label}`}
+      aria-label={name}
       style={{ left: x, top: y, width, height }}
     >
       <div className="area-header" style={{ height: FRAME_LAYOUT[frame.kind].headerHeight }}>
@@ -68,6 +72,7 @@ export const AreaFrame = (props: AreaFrameProps) => {
           </button>
         </div>
       </div>
+      <ResizeHandle name={name} dragHandlers={props.resizeHandlers} onResize={props.onResize} />
     </section>
   );
 };
