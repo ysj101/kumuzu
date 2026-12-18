@@ -22,15 +22,10 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
     );
   }
   return opened.screen === "picker" ? (
-    <>
-      <ChallengePicker
-        onOpen={(challenge) => onOpen({ screen: "design", challenge, followUp: false })}
-        onOpenWorldBoss={() => onOpen({ screen: "worldBoss", advanced: false })}
-      />
-      <footer className="site-footer">
-        <a href="./licenses.html">ライセンス</a>
-      </footer>
-    </>
+    <ChallengePicker
+      onOpen={(challenge) => onOpen({ screen: "design", challenge, followUp: false })}
+      onOpenWorldBoss={() => onOpen({ screen: "worldBoss", advanced: false })}
+    />
   ) : (
     <Workbench
       challenge={opened.challenge}

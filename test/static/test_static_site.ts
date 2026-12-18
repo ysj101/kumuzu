@@ -237,7 +237,9 @@ test("専用ページで配布物と原文を確認でき、AWS実行環境を�
     await page.getByRole("link", { name: /トップに戻る/ }).click();
     await page.locator("main.picker").waitFor();
     assert.equal(page.url(), state.origin + BASE);
-    await page.getByRole("contentinfo").getByRole("link", { name: "ライセンス" }).click();
+    assert.equal(await page.getByRole("link", { name: "ライセンス" }).count(), 0);
+    await page.getByRole("button", { name: "使い方" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "ライセンス" }).click();
     await page.locator(".distribution-table").getByText("moto", { exact: true }).waitFor();
     assert.equal(page.url(), state.origin + BASE + "licenses.html");
   } finally {

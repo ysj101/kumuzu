@@ -90,6 +90,9 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
               <p>
                 注文配送のお題では、入力を流したあとに「受信して調べる」を押し、届いた注文IDを確認します。
               </p>
+              <a className="license-link" href="./licenses.html">
+                ライセンス
+              </a>
             </>
           ) : (
             <>
