@@ -1,7 +1,6 @@
 import { BUILTIN_CHALLENGES, WORLD_BOSS_CHALLENGE, WORLD_BOSS_SUMMARY } from "../domain/catalog.ts";
 import { useRef, useState } from "react";
 import { challengeFromPastedText, type Challenge } from "../domain/challenge.ts";
-import { DistributionNotice } from "./DistributionNotice.tsx";
 import { useExecutionEnvironment } from "./useExecutionEnvironment.ts";
 import { ExecutionModePanel } from "./ExecutionModePanel.tsx";
 import { activeRuntime } from "./runtime/activeRuntime.ts";
@@ -170,8 +169,6 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
           </button>
           {designUnsupported !== null && <p className="hint">{designUnsupported}</p>}
         </section>
-
-        <DistributionNotice />
       </div>
     </main>
   );

@@ -22,6 +22,10 @@ export default defineConfig({
       },
     },
   ],
+  build: {
+    rolldownOptions: { input: ["index.html", "licenses.html"] },
+    license: { fileName: "javascript-licenses.txt" },
+  },
   server: {
     host: "127.0.0.1",
     proxy: { "/api": RUNNER_ORIGIN },
