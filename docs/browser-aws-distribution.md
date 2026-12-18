@@ -59,3 +59,9 @@
 | xmltodict | 1.1.1 | pypi | MIT |
 
 Pyodide 本体（`pyodide.asm.*`、`python_stdlib.zip`）は MPL-2.0 で、CPython と同梱のライブラリのライセンスは Pyodide の配布物に従う。
+
+## ライセンスページの更新
+
+トップページのフッターから `licenses.html` を開ける。JavaScript のライセンスは Vite がビルド時に `javascript-licenses.txt` に出力する。開発サーバーではこのファイルへのリンクは表示しない。
+
+Python の配布物を更新したら、`pnpm browser-aws:vendor` の後に `python3 scripts/browserAws/licenses.py` を実行し、`public/python-licenses.txt` の差分を確認してコミットする。スクリプトは wheel に入っているライセンスと NOTICE などを集める。Pyodide、CPython、OpenSSL、flask-cors は配布版に対応する公式リポジトリから取得する。ハッシュが変わった場合は原文と対象バージョンを確認してから更新する。

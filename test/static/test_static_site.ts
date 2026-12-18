@@ -111,8 +111,7 @@ const visitBothChallenges = async (context: BrowserContext, label: string): Prom
     await page.locator('main[data-runtime-state="ready"]').waitFor({ timeout: READY_TIMEOUT_MS });
     assert.equal(await page.getByRole("region", { name: "実行環境" }).count(), 0);
     assert.equal(await page.getByRole("button", { name: /に切り替える/ }).count(), 0);
-    await page.getByText("このサイトが配っているもの（ライセンス）").click();
-    await page.locator(".distribution-table").getByText("moto", { exact: true }).waitFor();
+    assert.equal(await page.locator(".distribution-table").count(), 0);
     await page.getByRole("button", { name: /注文を配送担当に知らせる/ }).click();
     await page.getByRole("region", { name: "結果を調べる" }).waitFor();
     await page.getByRole("button", { name: "お題を選び直す" }).click();
@@ -189,6 +188,55 @@ test("静的サイトでお題別のHTMLを配信し、直接開いて再読み�
     assert.equal(page.url(), state.origin + BASE);
     await page.goto(state.origin + BASE + "challenges/orders/");
     await page.getByRole("region", { name: "結果を調べる" }).waitFor();
+  } finally {
+    await page.close();
+  }
+});
+
+test("専用ページで配布物と原文を確認でき、AWS実行環境を読み込まない", async () => {
+  assert.ok(state.browser);
+  const page = await state.browser.newPage({ viewport: { width: 375, height: 740 } });
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  try {
+    await page.goto(state.origin + BASE + "licenses.html");
+    await page.getByRole("heading", { name: "ライセンス", exact: true }).waitFor();
+    assert.equal(
+      await page.locator(".distribution-table tbody tr").count(),
+      manifest.packages.length,
+    );
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+    );
+    assert.equal(
+      requests.some((url) => url.includes("/browser-aws/") || url.includes("/awsWorker-")),
+      false,
+    );
+    for (const [label, expected] of [
+      ["Python", manifest.distributionVersion],
+      ["JavaScript", "## react -"],
+    ] as const) {
+      const href = await page
+        .getByRole("link", { name: new RegExp("^" + label) })
+        .getAttribute("href");
+      assert.ok(href);
+      const response = await fetch(new URL(href, page.url()));
+      assert.ok(response.ok);
+      const text = await response.text();
+      assert.ok(text.includes(expected));
+      if (label === "Python") {
+        for (const pkg of manifest.packages)
+          assert.ok(text.includes("## " + pkg.name + " " + pkg.version + " (" + pkg.license + ")"));
+        assert.match(text, /boto3-.*dist-info\/NOTICE/);
+      }
+    }
+    await page.getByRole("link", { name: /トップに戻る/ }).click();
+    await page.locator("main.picker").waitFor();
+    assert.equal(page.url(), state.origin + BASE);
+    await page.getByRole("contentinfo").getByRole("link", { name: "ライセンス" }).click();
+    await page.locator(".distribution-table").getByText("moto", { exact: true }).waitFor();
+    assert.equal(page.url(), state.origin + BASE + "licenses.html");
   } finally {
     await page.close();
   }

@@ -1,0 +1,66 @@
+.licenses {
+  max-width: 840px;
+  margin: auto;
+  padding: 24px clamp(16px, 5vw, 40px) 64px;
+  overflow-wrap: anywhere;
+}
+.licenses header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.licenses a {
+  color: var(--integration);
+  text-underline-offset: 3px;
+}
+.licenses h1,
+.licenses h2 {
+  margin: 28px 0 8px;
+}
+.licenses h2 {
+  font-size: 18px;
+}
+.licenses ul,
+.licenses .hint {
+  margin-top: 12px;
+}
+.licenses li + li {
+  margin-top: 8px;
+}
+.distribution-table {
+  margin-top: 16px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+.distribution-table th,
+.distribution-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.distribution-table th {
+  background: var(--surface);
+}
+.distribution-table th:first-child {
+  width: 34%;
+}
+.distribution-table th:nth-child(2) {
+  width: 22%;
+}
+@media (max-width: 520px) {
+  .distribution-table {
+    font-size: 12px;
+  }
+  .distribution-table th,
+  .distribution-table td {
+    padding: 8px 3px;
+  }
+  .licenses .wordmark {
+    font-size: 20px;
+  }
+}
