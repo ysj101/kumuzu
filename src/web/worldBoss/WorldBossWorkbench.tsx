@@ -13,7 +13,7 @@ import { REFERENCE_CONFIGURATIONS } from "../../domain/worldBoss/referenceConfig
 import { EMPTY_DECLARATION, runDeclarationOf } from "../../domain/worldBoss/runDeclaration.ts";
 import type { RunRecord } from "../../domain/worldBoss/runRecords.ts";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
-import { ModeBadge } from "../ModeBadge.tsx";
+import { WorkbenchHeader } from "../WorkbenchHeader.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 import { ConfigurationCanvas } from "./ConfigurationCanvas.tsx";
 import { DeclarationForm } from "./DeclarationForm.tsx";
@@ -87,13 +87,7 @@ export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
 
   return (
     <div className="workbench">
-      <header className="topbar">
-        <span className="wordmark">kumuzu</span>
-        <ModeBadge />
-        <button type="button" className="quiet" onClick={onLeave}>
-          お題を選び直す
-        </button>
-      </header>
+      <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
       <div className="workbench-columns world-boss-columns">
         <WorldBossBrief>

@@ -1,3 +1,4 @@
+import { Brand } from "../Workshop.tsx";
 import { useState } from "react";
 import { PLAYER_LABEL, playerIdSchema, type PlayerId } from "../../domain/worldBoss/player.ts";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
@@ -45,7 +46,7 @@ export const FirstBattle = ({ environment, onLeave, onExplore }: Props) => {
   return (
     <div className="first-battle">
       <header className="topbar">
-        <span className="wordmark">kumuzu</span>
+        <Brand />
         <button type="button" className="quiet" disabled={busy} onClick={onLeave}>
           お題を選び直す
         </button>

@@ -1,3 +1,4 @@
+import { CanvasHeading } from "../design/CanvasHeading.tsx";
 import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
 import {
   addResource,
@@ -39,6 +40,10 @@ export const ConfigurationCanvas = ({
 
   return (
     <section className="design-area" aria-label="構成">
+      <CanvasHeading
+        nodes={configuration.nodes.length}
+        connections={configuration.connections.length}
+      />
       <ConfigurationPalette
         connecting={connecting}
         onAddResource={(kind) => onChange(addResource(configuration, newElementId(), kind))}
