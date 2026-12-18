@@ -35,7 +35,6 @@ export const experimentExpectationSchema = z.discriminatedUnion("kind", [
     outcomes: z.array(expectedOutcomeSchema).min(MIN_ALTERNATIVE_OUTCOME_COUNT),
   }),
 ]);
-export type ExperimentExpectation = z.infer<typeof experimentExpectationSchema>;
 
 export const experimentScenarioSchema = z.object({
   id: z.string().min(1),

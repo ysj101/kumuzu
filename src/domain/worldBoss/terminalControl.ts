@@ -26,11 +26,9 @@ export const refreshTerminalsResponseSchema = z.discriminatedUnion("status", [
   notApplicableSchema,
   runFailureSchema,
 ]);
-export type RefreshTerminalsResponse = z.infer<typeof refreshTerminalsResponseSchema>;
 
 // 確定状態を保存先から読み出し、読めたことも読めなかったことも観測記録に残す
 export const readConfirmedStateResponseSchema = z.discriminatedUnion("status", [
   confirmedStateReadSchema,
   runFailureSchema,
 ]);
-export type ReadConfirmedStateResponse = z.infer<typeof readConfirmedStateResponseSchema>;
