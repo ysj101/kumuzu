@@ -9,6 +9,7 @@ import { WORLD_BOSS_TABLE_NAME } from "../../domain/worldBoss/storageBinding.ts"
 import { NODE_WIDTH } from "../design/geometry.ts";
 import { NameField } from "../design/NameField.tsx";
 import { ConnectButton, type ConnectActions } from "../design/ConnectButton.tsx";
+import { RemoveButton } from "../design/RemoveButton.tsx";
 import { useCardDrag } from "../design/useCardDrag.ts";
 import { ComponentGlyph } from "./ComponentGlyph.tsx";
 
@@ -70,11 +71,7 @@ export const ComponentCard = (props: ComponentCardProps) => {
       )}
       <div className="node-actions">
         <ConnectButton {...props} />
-        {!local && (
-          <button type="button" className="quiet" onClick={props.onRemove}>
-            図から外す
-          </button>
-        )}
+        {!local && <RemoveButton label={node.label} onRemove={props.onRemove} />}
       </div>
     </article>
   );

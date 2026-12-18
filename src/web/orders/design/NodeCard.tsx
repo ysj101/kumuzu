@@ -5,6 +5,7 @@ import { NODE_WIDTH } from "../../design/geometry.ts";
 import { NameField } from "../../design/NameField.tsx";
 import { ServiceGlyph } from "../../design/ServiceGlyph.tsx";
 import { StatusLine } from "./StatusLine.tsx";
+import { RemoveButton } from "../../design/RemoveButton.tsx";
 import { useCardDrag } from "../../design/useCardDrag.ts";
 
 const CARD_GLYPH_SIZE_PX = 28;
@@ -39,9 +40,7 @@ export const NodeCard = (props: NodeCardProps) => {
       <StatusLine status={status} availableLabel="利用可能" onRetry={props.onRetry} />
       <div className="node-actions">
         <ConnectButton {...props} />
-        <button type="button" className="quiet" onClick={props.onRemove}>
-          図から外す
-        </button>
+        <RemoveButton label={node.label} onRemove={props.onRemove} />
       </div>
     </article>
   );
