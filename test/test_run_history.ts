@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createRunHistory } from "../src/runner/runs/runHistory.ts";
+import { createRunHistory } from "../src/runner/orders/runs/runHistory.ts";
 
 test("記録の見出しは、連番の ID と渡された時計の時刻を持つ", () => {
   const times = [new Date("2026-12-04T01:00:00.000Z"), new Date("2026-12-04T01:00:05.000Z")];

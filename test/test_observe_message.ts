@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { observeMessage } from "../src/runner/runs/observeMessage.ts";
+import { observeMessage } from "../src/runner/orders/runs/observeMessage.ts";
 
 const notification = (fields: Record<string, unknown>): string =>
   JSON.stringify({

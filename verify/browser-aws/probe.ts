@@ -2,7 +2,7 @@ import * as q from "@aws-sdk/client-sqs";
 import * as n from "@aws-sdk/client-sns";
 import * as d from "@aws-sdk/client-dynamodb";
 import { queuePolicyAllowingTopics } from "../../src/runner/queuePolicy.ts";
-import { observeMessage } from "../../src/runner/runs/observeMessage.ts";
+import { observeMessage } from "../../src/runner/orders/runs/observeMessage.ts";
 import { judgeAttack } from "../../src/domain/worldBoss/attackJudgement.ts";
 import { initialBossItem, bossItemKey } from "../../src/runner/worldBoss/storedItems.ts";
 import { toAttributeItem } from "../../src/runner/worldBoss/attributeValues.ts";

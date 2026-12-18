@@ -17,7 +17,6 @@ import {
 } from "../src/domain/worldBoss/experimentControl.ts";
 import { attackOrdersOf } from "../src/domain/worldBoss/observationOrder.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
-import { createRunHistory } from "../src/runner/runs/runHistory.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
 import {
   endRunOf,
@@ -48,7 +47,7 @@ const experimentApp = (): Hono =>
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),
-    history: createRunHistory(() => new Date(FIXED_NOW)),
+    now: () => new Date(FIXED_NOW),
     worldBoss: worldBossDependencies(),
   });
 

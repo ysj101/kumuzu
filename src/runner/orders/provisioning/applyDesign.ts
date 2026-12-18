@@ -1,8 +1,12 @@
-import type { ApplyResult, ConnectionState, NodeState } from "../../domain/orders/applyResult.ts";
-import type { Design, DesignNode } from "../../domain/orders/design.ts";
-import { resourceNameOf } from "../../domain/orders/resourceName.ts";
-import { describeError } from "../describeError.ts";
-import type { MessagingGateway } from "../messagingGateway.ts";
+import type {
+  ApplyResult,
+  ConnectionState,
+  NodeState,
+} from "../../../domain/orders/applyResult.ts";
+import type { Design, DesignNode } from "../../../domain/orders/design.ts";
+import { resourceNameOf } from "../../../domain/orders/resourceName.ts";
+import { describeError } from "../../describeError.ts";
+import type { MessagingGateway } from "../../messagingGateway.ts";
 import {
   resourceArnOf,
   type NodeProvision,

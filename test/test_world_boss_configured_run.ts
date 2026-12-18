@@ -12,7 +12,6 @@ import {
   type StartRunResponse,
 } from "../src/domain/worldBoss/run.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
-import { createRunHistory } from "../src/runner/runs/runHistory.ts";
 import { receiveAttack } from "../src/runner/worldBoss/attackReception.ts";
 import type { WorldBossDependencies } from "../src/runner/worldBoss/runManager.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
@@ -47,7 +46,7 @@ const appWith = (dependencies: WorldBossDependencies): Hono =>
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),
-    history: createRunHistory(() => new Date(FIXED_NOW)),
+    now: () => new Date(FIXED_NOW),
     worldBoss: dependencies,
   });
 

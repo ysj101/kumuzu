@@ -7,7 +7,6 @@ import type { EmulatorHealth } from "../src/emulator/health.ts";
 import { applyResultSchema } from "../src/domain/orders/applyResult.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
 import { runHistorySchema, runRecordSchema } from "../src/domain/orders/runRecord.ts";
-import { createRunHistory } from "../src/runner/runs/runHistory.ts";
 import { FAN_OUT_DESIGN, ORDERS_TOPIC, SHIPPING_QUEUE } from "./design_fixtures.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
 import { worldBossDependencies } from "./world_boss_run_harness.ts";
@@ -18,7 +17,7 @@ const appWithEmulator = (health: EmulatorHealth) =>
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => health,
     gateway: createMemoryGateway(),
-    history: createRunHistory(() => new Date("2026-12-04T00:00:00.000Z")),
+    now: () => new Date("2026-12-04T00:00:00.000Z"),
     worldBoss: worldBossDependencies(),
   });
 

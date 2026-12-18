@@ -1,4 +1,4 @@
-import type { QueueRef, TopicRef } from "../messagingGateway.ts";
+import type { QueueRef, TopicRef } from "../../messagingGateway.ts";
 
 export type ProvisionedResource =
   | { kind: "sqsQueue"; resourceName: string; queue: QueueRef }

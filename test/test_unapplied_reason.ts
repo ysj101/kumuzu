@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ApplyResult } from "../src/domain/orders/applyResult.ts";
-import { unappliedReason } from "../src/runner/runs/unappliedReason.ts";
+import { unappliedReason } from "../src/runner/orders/runs/unappliedReason.ts";
 
 const AVAILABLE_NODE = { status: "available", resourceName: "n", resourceArn: "arn" } as const;
 const AVAILABLE_CONNECTION = { status: "available", subscriptionArn: "sub" } as const;
