@@ -1,0 +1,110 @@
+import { z } from "zod";
+import { elementIdSchema } from "../elementId.ts";
+
+const OCTET_VALUE_COUNT = 256;
+
+export const VPC_CIDR_BLOCK = "10.0.0.0/16";
+export const SUBNET_CIDR_BLOCKS = Array.from(
+  { length: OCTET_VALUE_COUNT },
+  (_, thirdOctet) => `10.0.${thirdOctet}.0/24`,
+);
+
+// 参加者はアドレス範囲を選ばない。kumuzu が割り当てる VPC 内の区画だけを受け入れる
+const subnetCidrBlockSchema = z
+  .string()
+  .refine((cidrBlock) => SUBNET_CIDR_BLOCKS.includes(cidrBlock), {
+    message: `サブネットのアドレス範囲は、kumuzu が ${VPC_CIDR_BLOCK} から割り当てる区画にしてください`,
+  });
+
+const boundsSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+});
+
+const vpcSchema = z.object({
+  kind: z.literal("vpc"),
+  id: elementIdSchema,
+  label: z.string(),
+  bounds: boundsSchema,
+});
+export type Vpc = z.infer<typeof vpcSchema>;
+
+const subnetSchema = z.object({
+  kind: z.literal("subnet"),
+  id: elementIdSchema,
+  label: z.string(),
+  bounds: boundsSchema,
+  vpcId: elementIdSchema,
+  cidrBlock: subnetCidrBlockSchema,
+  routesToInternet: z.boolean(),
+});
+export type Subnet = z.infer<typeof subnetSchema>;
+
+const ec2InstanceSchema = z.object({
+  kind: z.literal("ec2Instance"),
+  id: elementIdSchema,
+  label: z.string(),
+  position: z.object({ x: z.number(), y: z.number() }),
+  subnetId: elementIdSchema,
+});
+export type Ec2Instance = z.infer<typeof ec2InstanceSchema>;
+
+const configurationElementSchema = z.discriminatedUnion("kind", [
+  vpcSchema,
+  subnetSchema,
+  ec2InstanceSchema,
+]);
+export type ConfigurationElement = z.infer<typeof configurationElementSchema>;
+
+export const isSubnet = (element: ConfigurationElement): element is Subnet =>
+  element.kind === "subnet";
+
+const duplicatesOf = (values: string[]): string[] => [
+  ...new Set(values.filter((value, index) => values.indexOf(value) !== index)),
+];
+
+const membershipProblemsOf = (elements: ConfigurationElement[]): string[] => {
+  const idsOf = (kind: ConfigurationElement["kind"]) =>
+    new Set(elements.filter((element) => element.kind === kind).map((element) => element.id));
+  const vpcIds = idsOf("vpc");
+  const subnetIds = idsOf("subnet");
+  return elements.flatMap((element) => {
+    if (element.kind === "subnet" && !vpcIds.has(element.vpcId)) {
+      return [`サブネットの所属先の VPC がありません: ${element.id} → ${element.vpcId}`];
+    }
+    if (element.kind === "ec2Instance" && !subnetIds.has(element.subnetId)) {
+      return [
+        `EC2 インスタンスの所属先のサブネットがありません: ${element.id} → ${element.subnetId}`,
+      ];
+    }
+    return [];
+  });
+};
+
+// 区画はどれも同じ大きさで境目が揃っているので、重なるのは同じ区画を指すときだけ
+const overlapProblemsOf = (subnets: Subnet[]): string[] =>
+  [...new Set(subnets.map((subnet) => subnet.vpcId))].flatMap((vpcId) =>
+    duplicatesOf(
+      subnets.filter((subnet) => subnet.vpcId === vpcId).map((subnet) => subnet.cidrBlock),
+    ).map(
+      (cidrBlock) =>
+        `同じ VPC の中でサブネットのアドレス範囲が重なっています: ${vpcId} ${cidrBlock}`,
+    ),
+  );
+
+export const privateDatabaseConfigurationSchema = z
+  .object({ elements: z.array(configurationElementSchema) })
+  .superRefine(({ elements }, context) => {
+    [
+      ...duplicatesOf(elements.map((element) => element.id)).map(
+        (id) => `要素の ID が重複しています: ${id}`,
+      ),
+      ...membershipProblemsOf(elements),
+      ...overlapProblemsOf(elements.filter(isSubnet)),
+    ].forEach((message) => {
+      context.addIssue({ code: "custom", message });
+    });
+  });
+export type PrivateDatabaseConfiguration = z.infer<typeof privateDatabaseConfigurationSchema>;
