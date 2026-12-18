@@ -12,7 +12,7 @@ type Gesture = {
 };
 
 const targetAt = ({ canvas, source }: Gesture, { x, y }: Point) => {
-  // ポインターを捕捉している間、イベントの宛先は常に始点のボタンになる。
+  // ポインターを捕捉している間、イベントの宛先は常に始点の要素になる。
   const card = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-node-id]");
   return card && canvas.contains(card) && card !== source ? card : null;
 };
@@ -130,18 +130,18 @@ export const ConnectButton = ({
     };
   }, [drag]);
 
-  const begin = (event: PointerEvent<HTMLButtonElement>) => {
+  const begin = (event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0 || !event.isPrimary || gesture.current) return;
-    const button = event.currentTarget;
-    const canvas = button.closest<HTMLElement>(".canvas");
-    const source = button.closest<HTMLElement>("[data-node-id]");
+    const handle = event.currentTarget;
+    const canvas = handle.closest<HTMLElement>(".canvas");
+    const source = handle.closest<HTMLElement>("[data-node-id]");
     if (!canvas || !source) return;
-    button.setPointerCapture(event.pointerId);
+    handle.setPointerCapture(event.pointerId);
     suppressClick.current = false;
     const start = { x: event.clientX, y: event.clientY };
     gesture.current = { id: event.pointerId, source, canvas, start, pointer: start };
   };
-  const move = (event: PointerEvent<HTMLButtonElement>) => {
+  const move = (event: PointerEvent<HTMLElement>) => {
     const current = gesture.current;
     if (current?.id !== event.pointerId) return;
     current.pointer = { x: event.clientX, y: event.clientY };
@@ -153,13 +153,23 @@ export const ConnectButton = ({
       setDrag(current);
     }
   };
-  const finish = (event: PointerEvent<HTMLButtonElement>) => {
+  const finish = (event: PointerEvent<HTMLElement>) => {
     const current = gesture.current;
     if (current?.id !== event.pointerId) return;
     cancel();
     if (!suppressClick.current) return;
     const target = targetAt(current, { x: event.clientX, y: event.clientY });
     if (target?.dataset.nodeId) onDropConnection(target.dataset.nodeId);
+  };
+  const interrupt = (event: PointerEvent<HTMLElement>) => {
+    if (gesture.current?.id === event.pointerId) cancel();
+  };
+  const handlers = {
+    onPointerDown: begin,
+    onPointerMove: move,
+    onPointerUp: finish,
+    onPointerCancel: interrupt,
+    onLostPointerCapture: interrupt,
   };
   if (connectingRole === "candidate")
     return (
@@ -174,15 +184,7 @@ export const ConnectButton = ({
         className="quiet connect-handle"
         disabled={connectingRole === "source"}
         title="相手のカードへドラッグ、またはクリックして接続先を選択"
-        onPointerDown={begin}
-        onPointerMove={move}
-        onPointerUp={finish}
-        onLostPointerCapture={(event) => {
-          if (gesture.current?.id === event.pointerId) cancel();
-        }}
-        onPointerCancel={(event) => {
-          if (gesture.current?.id === event.pointerId) cancel();
-        }}
+        {...handlers}
         onClick={(event) => {
           if (event.detail === 0 || !suppressClick.current) onStartConnecting();
         }}
@@ -201,6 +203,17 @@ export const ConnectButton = ({
         </svg>
         つなぐ
       </button>
+      {connectingRole === "idle" &&
+        ["top", "right", "bottom", "left"].map((side) => (
+          <span
+            key={side}
+            className="connect-edge"
+            data-side={side}
+            aria-hidden="true"
+            title="相手のカードへドラッグして接続"
+            {...handlers}
+          />
+        ))}
       {drag && <Preview drag={drag} />}
     </>
   );

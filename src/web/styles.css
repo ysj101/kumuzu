@@ -885,3 +885,58 @@ div.fact-observed > code {
     flex-basis: 100%;
   }
 }
+
+/* 内側の余白までを接続用にし、カード内の移動・編集操作と分ける。 */
+.connect-edge {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+  -webkit-touch-callout: none;
+  --reach: 9px;
+}
+.connect-edge:is([data-side="top"], [data-side="bottom"]) {
+  inset-inline: -2px;
+  height: calc(var(--reach) + 9px);
+}
+.connect-edge:is([data-side="left"], [data-side="right"]) {
+  inset-block: -2px;
+  width: calc(var(--reach) + 9px);
+}
+.connect-edge[data-side="top"] {
+  top: calc(-1 * var(--reach));
+}
+.connect-edge[data-side="bottom"] {
+  bottom: calc(-1 * var(--reach));
+}
+.connect-edge[data-side="left"] {
+  left: calc(-1 * var(--reach));
+}
+.connect-edge[data-side="right"] {
+  right: calc(-1 * var(--reach));
+}
+.connect-edge::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: white;
+  border: 2px solid var(--integration);
+  border-radius: 50%;
+  opacity: 0;
+}
+.node-card:is(:hover, :focus-within) .connect-edge::before {
+  opacity: 1;
+}
+.connect-edge:is(:hover, :active)::before {
+  background: var(--integration);
+}
+@media (pointer: coarse) {
+  .connect-edge {
+    --reach: 16px;
+  }
+  .connect-edge::before {
+    opacity: 1;
+  }
+}
