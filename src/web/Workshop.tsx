@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-export const Brand = () => (
-  <span className="wordmark">
+export const Brand = ({ onHome }: { onHome: () => void }) => (
+  <button type="button" className="wordmark" onClick={onHome} aria-label="KUZUMU トップに戻る">
     <svg
       width="40"
       height="42"
@@ -17,7 +17,7 @@ export const Brand = () => (
       <ellipse cx="20" cy="10" rx="7" ry="3.5" fill="#fff2af" />
     </svg>
     KUZUMU
-  </span>
+  </button>
 );
 
 const palettes = {

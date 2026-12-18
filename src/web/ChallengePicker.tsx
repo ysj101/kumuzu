@@ -42,7 +42,7 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
   return (
     <main className="picker" data-runtime-state={environment.state}>
       <header className="home-header">
-        <Brand />
+        <Brand onHome={() => window.scrollTo(0, 0)} />
         <nav aria-label="ガイド">
           <button onClick={() => showGuide(false)}>デモのサービス</button>
           <button onClick={() => showGuide(true)}>

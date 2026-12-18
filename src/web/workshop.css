@@ -6,7 +6,7 @@
 }
 .home-header,
 .home-header nav,
-.home-header button,
+.home-header nav button,
 .hero .actions,
 .hero .actions button,
 .panel-heading,
@@ -24,24 +24,24 @@
 .home-header nav {
   gap: 32px;
 }
-:is(.home-header, .hero, .panel) button {
+:is(.home-header nav, .hero, .panel) button {
   background: transparent;
   border: 0;
   font-weight: 700;
   padding: 0;
 }
-.home-header button {
+.home-header nav button {
   gap: 7px;
   font-size: 15px;
 }
-.home-header button span {
+.home-header nav button span {
   border: 2px solid;
   border-radius: 100%;
   width: 21px;
   line-height: 17px;
   font: bold 15px/17px Arial;
 }
-.home-header button:hover {
+.home-header nav button:hover {
   color: var(--integration);
 }
 .hero {
@@ -308,7 +308,7 @@
   .home-header nav {
     gap: 13px;
   }
-  .home-header button {
+  .home-header nav button {
     font-size: 12px;
     gap: 4px;
   }
@@ -328,7 +328,7 @@
   }
 }
 @media (max-width: 390px) {
-  .home-header button span {
+  .home-header nav button span {
     display: none;
   }
   .home-header nav {
