@@ -45,7 +45,7 @@ https://ysj101.github.io/kumuzu/ を開くと、注文配送と世界ボス戦�
 
 前提：Node.js 24 以降、pnpm、Docker。手元で動かすときの既定は、従来どおりローカル実行部と Docker の AWS Emulator です。
 
-[mise](https://mise.jdx.dev/) を使う場合は、リポジトリ直下で `mise.toml` の内容を確認し、初回に `mise trust` と `mise install` を実行します。シェルで mise を有効にすると、Node.js と pnpm が指定の版に切り替わります。Docker は別途用意してください。
+[mise](https://mise.jdx.dev/) を使う場合は、リポジトリ直下で `mise.toml` の内容を確認し、初回に `mise trust` と `mise install` を実行します。シェルで mise を有効にすると、Node.js、pnpm、uv が指定の版に切り替わります。uv は[ブラウザ向け Python 依存の更新と検証](docs/browser-aws-distribution.md)に使います。通常の起動やビルドには不要です。Docker は別途用意してください。
 
 ```bash
 pnpm install

@@ -57,6 +57,11 @@ jobs:
           path: public/browser-aws
           key: browser-aws-${{ hashFiles('src/browserAws/distribution/manifest.json') }}
       - run: pnpm browser-aws:vendor
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+      - run: pnpm browser-aws:check-uv
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:moto
       - run: pnpm test:browser
