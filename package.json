@@ -26,7 +26,6 @@
     "test:moto": "node --test \"test/moto/test_*.ts\"",
     "test:browser": "node --test --test-concurrency=1 \"test/browser/test_*.ts\"",
     "test:static": "node --test \"test/static/test_*.ts\"",
-    "spike:browser-moto": "node spike/browser-moto/measure.ts",
     "browser-aws:vendor": "node scripts/browserAws/vendor.ts",
     "browser-aws:check-uv": "node scripts/browserAws/checkUv.ts",
     "browser-aws:resolve": "node scripts/browserAws/resolveDistribution.ts",

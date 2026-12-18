@@ -19,7 +19,6 @@
     "test",
     "scripts",
     "vite.config.ts",
-    "spike",
     "verify",
     ".cursor/skills/verify-kumuzu/scripts"
   ]

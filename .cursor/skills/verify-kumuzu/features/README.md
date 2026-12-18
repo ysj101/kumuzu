@@ -4,11 +4,10 @@
 |---|---|---|
 | [注文配送の構成](design.md) | docker | 01-connected.png |
 | [発行と観察](orders.md) | docker | 02-accepted.png、03-received.png |
-| [ブラウザ内 Moto](moto.md) | moto | result.png |
 | ブラウザ内の指定（`?mode=browser`） | browser-mode | browser-orders-preparing.png、browser-world-boss-preparing.png |
 | タブの中の実行部（/verify/browser-runner/） | browser-runner | browser-runner.png |
 | ローカルでエミュレーターに届かないときの起動案内 | docker-down | docker-down.png |
-| Worker の Moto（/verify/browser-aws/） | aws-worker | worker-starting.png、worker-probe.png、worker-reopened.png |
+| [ブラウザ内 Moto](moto.md) | aws-worker | worker-starting.png、worker-probe.png、worker-reopened.png |
 | 配布物のキャッシュと壊れたときの取り直し | distribution-cache | distribution-refetched.png |
 | 許可の取り消しと再許可（ブラウザ内の窓口） | revoke | revoke.png |
 | ブラウザ内の世界ボス戦 E1 と終了後の一局 | browser-e1 | e1-1-started.png、e1-2-confirmed-and-refreshed.png、e1-3-next-run.png |
