@@ -19,6 +19,12 @@ pnpm dev
 
 [127.0.0.1:5173](http://127.0.0.1:5173/) を開きます。終了時は `Ctrl+C` で開発サーバーを止め、`pnpm emulator:stop` を実行します。
 
+### 課題の依存関係
+
+課題固有のコードは `src/web/<課題ID>/`、`src/domain/<課題ID>/`、`src/runner/<課題ID>/` に置きます。注文配送は `orders`、世界ボス戦は `worldBoss` です。同じ課題の別層と共通部品を参照できます。複数の課題で使う処理は各層の直下に切り出します。画面の共通ディレクトリは `web/design`、`web/runtime`、`web/terminal` です。
+
+`pnpm lint` とCIで [課題の境界](scripts/challengeBoundaries.js) を検査します。新しい課題のディレクトリも自動で対象になります。別課題の実装を直接参照したり、共通部品から課題を再公開したりするとエラーになります。課題の登録は `domain/catalog.ts`、画面の切り替えは `web/App.tsx`、APIの登録は `runner/app.ts` に集約します。
+
 [仕様書](spec.md) · [ブラウザ向けPython依存の管理](docs/browser-aws-distribution.md)
 
 </details>
