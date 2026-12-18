@@ -75,6 +75,9 @@ code,
 }
 
 .wordmark {
+  border: 0;
+  background: transparent;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -643,7 +646,10 @@ button.quiet {
   padding: 6px 14px;
   border-radius: 24px;
 }
-.topbar button:hover {
+.wordmark:hover {
+  color: var(--integration);
+}
+.topbar button.quiet:hover {
   background: var(--paper);
 }
 .topbar .mode-badge {
