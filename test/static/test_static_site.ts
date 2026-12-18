@@ -115,6 +115,7 @@ const visitBothChallenges = async (context: BrowserContext, label: string): Prom
     await page.getByRole("region", { name: "結果を調べる" }).waitFor();
     await page.getByRole("button", { name: "お題を選び直す" }).click();
     await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    await page.getByRole("button", { name: "構成を自分で試す" }).click();
     await page.getByRole("button", { name: "参照の同期構成を読み込む" }).waitFor();
     await page.screenshot({ path: path.join(evidenceDirectory, `${label}.png`), fullPage: true });
     return { outside, distributionTransfers };

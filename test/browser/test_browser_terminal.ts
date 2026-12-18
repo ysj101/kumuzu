@@ -129,6 +129,7 @@ test("集計ワーカーが空のキューを待つあいだ、受信の繰り�
     const terminal = await openTerminal(scene);
     const view = worldBossPage(page);
     await view.button(/世界ボス戦/).click();
+    await view.button("構成を自分で試す").click();
     await view.startExperiment("E3");
     await page.locator("[data-worker-state=running]").waitFor();
     await page.waitForTimeout(POLLING_OBSERVED_MS);

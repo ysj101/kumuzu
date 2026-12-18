@@ -16,7 +16,11 @@ import {
   type ReleaseAttacksRequest,
 } from "../../domain/worldBoss/experimentControl.ts";
 import { setupStepsOf } from "../../domain/worldBoss/experimentGuide.ts";
-import type { MenuExperiment } from "../../domain/worldBoss/experimentMenu.ts";
+import {
+  AOI_FIRST_ATTACK_ID,
+  REN_FIRST_ATTACK_ID,
+  type MenuExperiment,
+} from "../../domain/worldBoss/experimentMenu.ts";
 import {
   holdNotificationsResponseSchema,
   notificationHoldsPathOf,
@@ -25,6 +29,7 @@ import {
   type NotificationTargetRequest,
 } from "../../domain/worldBoss/notificationControl.ts";
 import type { PlayerId } from "../../domain/worldBoss/player.ts";
+import { REFERENCE_SYNC_CONFIGURATION } from "../../domain/worldBoss/referenceConfigurations.ts";
 import { haltReasonOfRun } from "../../domain/worldBoss/procedureHalt.ts";
 import {
   WORLD_BOSS_RUNS_PATH,
@@ -261,6 +266,55 @@ const requestConfirmedRead = (run: WorldBossRun): Promise<Outcome<null>> =>
       ),
     ),
   );
+
+// 最初の一局も実際に攻撃を送る。予想は判定に渡さない。
+export const playLastHit = async (delayAoi: boolean): Promise<Outcome<PlayerId>> => {
+  const started = await requestStart({
+    initialHp: 1,
+    configuration: REFERENCE_SYNC_CONFIGURATION,
+    declaration: {},
+  });
+  if (!started.ok) return started;
+  const run = started.value;
+  const result = await requested<PlayerId>("最後の一撃", async () => {
+    const operations = [
+      ...(delayAoi ? [() => requestHold(run, AOI_FIRST_ATTACK_ID)] : []),
+      () =>
+        requestPress(run, {
+          attackId: AOI_FIRST_ATTACK_ID,
+          playerId: "aoi",
+          damage: ATTACK_DAMAGE,
+        }),
+      () =>
+        requestPress(run, {
+          attackId: REN_FIRST_ATTACK_ID,
+          playerId: "ren",
+          damage: ATTACK_DAMAGE,
+        }),
+      ...(delayAoi ? [() => requestRelease(run, [AOI_FIRST_ATTACK_ID])] : []),
+    ];
+    for (const operate of operations) {
+      const response = await operate();
+      if (!response.ok) return response;
+    }
+    const read = await requestRunner(
+      confirmedStateReadsPathOf(run.runId),
+      readConfirmedStateResponseSchema,
+      {},
+    );
+    if (read.status !== "confirmedStateRead")
+      return { ok: false, trouble: troubleOfFailure(read, AWS_LABEL[activeRuntime().mode]) };
+    const { boss, attackResults } = read.confirmed;
+    if (!boss.lastHit || attackResults.length !== 2)
+      return {
+        ok: false,
+        trouble: { category: "failed", message: "二人の攻撃を確認できませんでした。" },
+      };
+    return { ok: true, value: boss.lastHit.winnerPlayerId };
+  });
+  const ended = await requestEnd(run.runId);
+  return ended.ok ? result : ended;
+};
 
 type Operation = (active: ActiveRun, record: MatchRecord) => Promise<Outcome<null>>;
 
