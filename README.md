@@ -4,7 +4,9 @@ kumuzuは、AWSを触り始めた人のための練習アプリです。画面�
 
 **[ブラウザで試す](https://ysj101.github.io/kumuzu/)**
 
-AWSアカウントの登録やインストールは不要です。まずは「お題を開く」から、気になるお題を選んでみましょう。
+AWSアカウントの登録やインストールは不要です。「お題を選ぶ」から、気になるお題を開いてみましょう。
+
+[注文配送](https://ysj101.github.io/kumuzu/challenges/orders/)・[世界ボス戦](https://ysj101.github.io/kumuzu/challenges/world-boss/)・[世界ボス戦の設計画面](https://ysj101.github.io/kumuzu/challenges/world-boss/design/)は直接開けます。URLが示すのはお題と画面です。配置した構成や実行結果は含みません。自分で貼り付けた要件はURLに含めず、同じタブのブラウザ履歴から復元します。
 
 <details>
 <summary>開発者向けの起動手順と資料</summary>

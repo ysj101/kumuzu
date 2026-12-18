@@ -1,9 +1,27 @@
+import { copyFile, mkdir } from "node:fs/promises";
+import path from "node:path";
+import { challengePaths } from "./src/web/challengePaths.ts";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { RUNNER_ORIGIN } from "./src/runner/address.ts";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "challenge-pages",
+      apply: "build",
+      async writeBundle({ dir }, bundle) {
+        // GitHub Pages は任意のパスをルートの index.html に書き換えない。
+        if (!dir || !bundle["index.html"]) return;
+        for (const route of challengePaths) {
+          const target = path.join(dir, route);
+          await mkdir(target, { recursive: true });
+          await copyFile(path.join(dir, "index.html"), path.join(target, "index.html"));
+        }
+      },
+    },
+  ],
   server: {
     host: "127.0.0.1",
     proxy: { "/api": RUNNER_ORIGIN },

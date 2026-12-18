@@ -159,3 +159,35 @@ test("クリーンなブラウザで両お題を開け、ローカル実行部�
     await context.close();
   }
 });
+
+test("静的サイトでお題別のHTMLを配信し、直接開いて再読み込みできる", async () => {
+  assert.ok(state.browser);
+  const page = await state.browser.newPage();
+  try {
+    for (const pathName of [
+      "challenges/orders/",
+      "challenges/world-boss/",
+      "challenges/world-boss/design/",
+      "challenges/custom/",
+    ]) {
+      // preview の SPA フォールバックだけで成功しないよう実ファイルも確認する
+      assert.equal(
+        await readFile(path.join(distDirectory, pathName, "index.html"), "utf8"),
+        await readFile(path.join(distDirectory, "index.html"), "utf8"),
+      );
+    }
+    const url = state.origin + BASE + "challenges/world-boss/design/";
+    await page.goto(url);
+    const explore = page.getByRole("button", { name: "参照の同期構成を読み込む" });
+    await explore.waitFor();
+    await page.reload();
+    await explore.waitFor();
+    assert.equal(page.url(), url);
+    await page.getByRole("button", { name: "お題を選び直す" }).click();
+    assert.equal(page.url(), state.origin + BASE);
+    await page.goto(state.origin + BASE + "challenges/orders/");
+    await page.getByRole("region", { name: "結果を調べる" }).waitFor();
+  } finally {
+    await page.close();
+  }
+});
