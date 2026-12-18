@@ -1,13 +1,27 @@
 import { StepArt } from "../Workshop.tsx";
 import type { Challenge } from "../../domain/challenge.ts";
 
-export const RequirementPanel = ({ challenge }: { challenge: Challenge }) => (
+import "./requirements.css";
+
+export type RequirementPanelProps = {
+  challenge: Challenge;
+  followUp: boolean;
+  onChangeStep: (followUp: boolean) => void;
+};
+
+export const RequirementPanel = ({ challenge, followUp, onChangeStep }: RequirementPanelProps) => (
   <aside className="requirement" aria-label="お題の要件">
     <p className="eyebrow">
       <StepArt index={0} />
-      お題
+      {challenge.followUp ? (followUp ? "STEP 2 / 2" : "STEP 1 / 2") : "お題"}
     </p>
     <h1 className="requirement-title">{challenge.title}</h1>
+    {followUp && (
+      <section className="follow-up active-requirement" role="status">
+        <h2>追加要件</h2>
+        <p>{challenge.followUp}</p>
+      </section>
+    )}
     <p className="requirement-goal">{challenge.goal}</p>
     {challenge.constraints.length > 0 && (
       <>
@@ -20,10 +34,16 @@ export const RequirementPanel = ({ challenge }: { challenge: Challenge }) => (
       </>
     )}
     {challenge.followUp !== null && (
-      <details className="follow-up">
-        <summary>追加要件を開く（最初の設計を試したあとで）</summary>
-        <p>{challenge.followUp}</p>
-      </details>
+      <div className="step-controls">
+        {!followUp && <p>最初の設計を試したら、今の構成のまま次へ進めます。</p>}
+        <button
+          type="button"
+          className={followUp ? "quiet" : "primary"}
+          onClick={() => onChangeStep(!followUp)}
+        >
+          {followUp ? "← STEP 1 に戻る" : "追加要件に挑戦する →"}
+        </button>
+      </div>
     )}
     <p className="requirement-note">
       達成したかどうかは、要件を決めた人が判断します。KUZUMU
