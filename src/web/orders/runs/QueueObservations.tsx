@@ -27,14 +27,21 @@ type QueueRowProps = {
   node: DesignNode;
   observation: QueueObservation;
   busy: boolean;
+  highlight?: boolean;
   onReceive: () => void;
 };
 
-const QueueRow = ({ node, observation, busy, onReceive }: QueueRowProps) => (
+const QueueRow = ({ node, observation, busy, highlight, onReceive }: QueueRowProps) => (
   <li className="queue-row" data-node-id={node.id} data-observation={observation.state}>
     <div className="queue-row-head">
       <span className="queue-row-name">{node.label}</span>
-      <button type="button" className="quiet" disabled={busy} onClick={onReceive}>
+      <button
+        type="button"
+        className="quiet"
+        data-highlight={highlight || undefined}
+        disabled={busy}
+        onClick={onReceive}
+      >
         受信して調べる
       </button>
     </div>
@@ -46,10 +53,17 @@ type QueueObservationsProps = {
   design: Design;
   records: RunRecord[];
   busy: boolean;
+  highlight?: boolean;
   onReceive: (nodeId: string) => void;
 };
 
-export const QueueObservations = ({ design, records, busy, onReceive }: QueueObservationsProps) => {
+export const QueueObservations = ({
+  design,
+  records,
+  busy,
+  highlight,
+  onReceive,
+}: QueueObservationsProps) => {
   const queues = design.nodes.filter((node) => canReceiveFrom(node.kind));
   return (
     <section className="run-section" aria-labelledby="observe-heading">
@@ -68,6 +82,7 @@ export const QueueObservations = ({ design, records, busy, onReceive }: QueueObs
               node={node}
               observation={queueObservationOf(records, node.id)}
               busy={busy}
+              highlight={highlight}
               onReceive={() => onReceive(node.id)}
             />
           ))}

@@ -1,3 +1,4 @@
+import type { GuideStep } from "../guideProgress.ts";
 import { ConnectButton, type ConnectActions } from "../../design/ConnectButton.tsx";
 import { SERVICE_KIND_LABEL, type DesignNode } from "../../../domain/orders/design.ts";
 import type { ElementStatus } from "./elementStatus.ts";
@@ -10,6 +11,7 @@ import { useCardDrag } from "../../design/useCardDrag.ts";
 const CARD_GLYPH_SIZE_PX = 28;
 
 type NodeCardProps = ConnectActions & {
+  step?: GuideStep;
   node: DesignNode;
   status: ElementStatus;
   onRename: (label: string) => void;
@@ -19,9 +21,12 @@ type NodeCardProps = ConnectActions & {
 };
 
 export const NodeCard = (props: NodeCardProps) => {
-  const { node, status, connectingRole } = props;
+  const { node, status, connectingRole, step } = props;
   const dragHandlers = useCardDrag(node.position, props.onMove);
 
+  const highlight =
+    (step === "connect" && node.kind === "snsTopic") ||
+    (step === "target" && node.kind === "sqsQueue");
   return (
     <article
       className="node-card"
@@ -37,8 +42,8 @@ export const NodeCard = (props: NodeCardProps) => {
       </div>
       <NameField key={node.label} label={node.label} onRename={props.onRename} />
       <StatusLine status={status} availableLabel="利用可能" onRetry={props.onRetry} />
-      <div className="node-actions">
-        <ConnectButton {...props} />
+      <div className="node-actions" data-highlight={highlight || undefined}>
+        {(!step || highlight || connectingRole === "source") && <ConnectButton {...props} />}
         <button type="button" className="quiet" onClick={props.onRemove}>
           図から外す
         </button>

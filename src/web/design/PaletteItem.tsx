@@ -16,9 +16,14 @@ const placementOf = ({ canvas, pointer }: Gesture): Point | null => {
   };
 };
 
-type Props = { children: ReactNode; onAdd: (position?: Point) => void };
+type Props = {
+  disabled?: boolean;
+  highlighted?: boolean;
+  children: ReactNode;
+  onAdd: (position?: Point) => void;
+};
 
-export const PaletteItem = ({ children, onAdd }: Props) => {
+export const PaletteItem = ({ children, onAdd, disabled, highlighted }: Props) => {
   const { drag, handlers, activate } = useCanvasDrag(
     (current) => {
       const position = placementOf(current);
@@ -32,6 +37,8 @@ export const PaletteItem = ({ children, onAdd }: Props) => {
       <button
         type="button"
         className="palette-item"
+        disabled={disabled}
+        data-highlight={highlighted || undefined}
         title="構成図へドラッグして配置、またはクリックして自動配置"
         {...handlers}
         onClick={activate}

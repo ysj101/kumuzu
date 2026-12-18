@@ -3,9 +3,11 @@ import { challengeFromPastedText, type Challenge } from "../domain/challenge.ts"
 
 export type Screen =
   | { screen: "picker" }
+  | { screen: "ordersGuide" }
   | { screen: "design"; challenge: Challenge; followUp: boolean }
   | { screen: "worldBoss"; advanced: boolean };
 
+const guide = "challenges/orders/guide/";
 const boss = "challenges/world-boss/";
 const bossDesign = boss + "design/";
 const custom = "challenges/custom/";
@@ -17,6 +19,7 @@ export const challengePaths = [
   ...BUILTIN_CHALLENGES.flatMap(({ slug, followUp }) =>
     followUp ? [builtinPath(slug), builtinPath(slug, true)] : [builtinPath(slug)],
   ),
+  guide,
   boss,
   bossDesign,
   custom,
@@ -24,6 +27,8 @@ export const challengePaths = [
 
 export function pathOf(view: Screen): string {
   switch (view.screen) {
+    case "ordersGuide":
+      return guide;
     case "picker":
       return "";
     case "worldBoss":
@@ -37,6 +42,7 @@ export function screenAt(pathname: string, base: string, state: unknown): Screen
   const picker = { screen: "picker" } as const;
   if (!pathname.startsWith(base)) return picker;
   const path = pathname.slice(base.length).replace(/\/?$/, "/");
+  if (path === guide) return { screen: "ordersGuide" };
   if (path === boss || path === bossDesign)
     return { screen: "worldBoss", advanced: path === bossDesign };
   const extended = BUILTIN_CHALLENGES.find((c) => c.followUp && builtinPath(c.slug, true) === path);

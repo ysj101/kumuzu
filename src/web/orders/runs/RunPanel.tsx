@@ -2,13 +2,17 @@ import type { Design } from "../../../domain/orders/design.ts";
 import { InputForm } from "./InputForm.tsx";
 import { QueueObservations } from "./QueueObservations.tsx";
 import { RunHistoryList } from "./RunHistoryList.tsx";
-import { useRunHistory } from "./useRunHistory.ts";
+import type { GuideStep } from "../guideProgress.ts";
+import type { RunHistoryState } from "./useRunHistory.ts";
 
-type RunPanelProps = { design: Design; sampleInput: string };
+type RunPanelProps = {
+  step?: GuideStep;
+  history: RunHistoryState;
+  design: Design;
+  sampleInput: string;
+};
 
-export const RunPanel = ({ design, sampleInput }: RunPanelProps) => {
-  const history = useRunHistory();
-
+export const RunPanel = ({ design, sampleInput, step, history }: RunPanelProps) => {
   return (
     <section className="run-area design-runs" aria-label="実行と観察">
       {history.requestError !== null && (
@@ -19,13 +23,16 @@ export const RunPanel = ({ design, sampleInput }: RunPanelProps) => {
       <InputForm
         design={design}
         sampleInput={sampleInput}
-        busy={history.busy}
+        guided={!!step}
+        busy={history.busy || (!!step && step !== "publish")}
+        highlight={step === "publish"}
         onSend={(nodeId, payload) => void history.sendInput(design, nodeId, payload)}
       />
       <QueueObservations
         design={design}
         records={history.records}
-        busy={history.busy}
+        busy={history.busy || (!!step && step !== "receive")}
+        highlight={step === "receive"}
         onReceive={(nodeId) => void history.receiveFrom(design, nodeId)}
       />
       <RunHistoryList records={history.records} />
