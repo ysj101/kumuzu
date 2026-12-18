@@ -22,11 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -42,17 +42,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # 配布物は一覧（版・ハッシュ）が同じなら同じものなので、一覧の内容でキャッシュする
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6.1.0
         with:
           path: public/browser-aws
           key: browser-aws-${{ hashFiles('src/browserAws/distribution/manifest.json') }}
@@ -68,7 +68,7 @@ jobs:
       - run: pnpm build:static --base /kumuzu/
       - run: pnpm test:static
       # 失敗した場面の画面（.verify-evidence/browser-tests-*、static-site-*）を、PR のチェックから開けるようにする
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
           name: failure-screens
