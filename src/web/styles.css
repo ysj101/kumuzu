@@ -928,3 +928,33 @@ div.fact-observed > code {
     opacity: 1;
   }
 }
+
+.palette-item {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.palette-item:active {
+  cursor: grabbing;
+}
+.placement-preview {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  border: 2px dashed var(--integration);
+  border-radius: var(--radius);
+  background: rgb(242 238 255 / 90%);
+  color: var(--ink);
+  font-weight: 700;
+  z-index: 2;
+}
+.placement-preview[data-valid="false"] {
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  opacity: 0.75;
+  border-color: var(--muted);
+}

@@ -39,7 +39,9 @@ export const ConfigurationCanvas = ({
       />
       <ConfigurationPalette
         connecting={connecting}
-        onAddResource={(kind) => onChange(addResource(configuration, newElementId(), kind))}
+        onAddResource={(kind, position) =>
+          onChange(addResource(configuration, newElementId(), kind, position))
+        }
         onLoad={(loaded) => {
           connecting.cancel();
           onChange(loaded);
