@@ -46,6 +46,8 @@ test("ターミナルを開くと Moto の起動の段階が順に並び、止�
 
     await page.getByRole("button", { name: /注文を配送担当に知らせる/ }).click();
     assert.equal(await page.getByRole("button", { name: /AWS を止める/ }).count(), 0);
+    assert.equal(await page.locator(".topbar").getByText("ブラウザ内（Moto）").count(), 0);
+    await terminal.getByRole("heading", { name: "ターミナル：ブラウザ内（Moto）" }).waitFor();
     await stopMoto(page);
     await page.getByRole("alert").getByRole("button", { name: "再試行" }).click();
     await terminal.getByText("準備できました").nth(1).waitFor({ timeout: RESTART_TIMEOUT_MS });

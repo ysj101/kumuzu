@@ -33,6 +33,7 @@ before(async () => {
     throw new Error(`dist が無い。先に pnpm build:static --base ${BASE} を実行してください`);
   });
   assert.ok(index.includes(`${BASE}assets/`), `dist は ${BASE} 向けのビルドではない`);
+  assert.ok(index.includes(`href="${BASE}favicon.svg"`));
   const server = await preview({
     root: repositoryRoot,
     base: BASE,
@@ -66,6 +67,7 @@ test("サブパスの下で、ページ・Worker・WASM・標準ライブラリ�
   assert.ok(wheel);
 
   const expected: [string, RegExp][] = [
+    [`${BASE}favicon.svg`, /^image\/svg\+xml/],
     [BASE, /^text\/html/],
     [`${BASE}assets/${worker}`, /^(text|application)\/javascript/],
     [`${distribution}pyodide.asm.js`, /^(text|application)\/javascript/],
