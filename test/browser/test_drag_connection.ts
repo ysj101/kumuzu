@@ -77,7 +77,7 @@ test("世界ボス戦で端末から受付に線を引く", async () => {
     await page.getByRole("button", { name: "構成を自分で試す" }).click();
     const source = page.getByRole("article", { name: "アオイの端末" });
     const target = page.getByRole("article", { name: "受付", exact: true });
-    await source.getByRole("button", { name: "つなぐ" }).dragTo(target);
+    await source.locator('.connect-edge[data-side="right"]').dragTo(target);
     await page.locator('[data-operation="sendAttack"]').first().waitFor();
   });
 });
@@ -87,7 +87,8 @@ test("タッチで端まで引くと構成図がスクロールし、指を離�
     const { page } = scene;
     await page.setViewportSize({ width: 375, height: 812 });
     await openInBrowserMode(scene);
-    const { canvas, start, queue } = await addPair(page);
+    const { canvas, topic, queue } = await addPair(page);
+    const start = topic.locator('.connect-edge[data-side="right"]');
     await start.scrollIntoViewIfNeeded();
     const client = await page.context().newCDPSession(page);
     await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -113,5 +114,26 @@ test("タッチで端まで引くと構成図がスクロールし、指を離�
     await touch("touchEnd");
     await canvas.getByText("2 要素 / 1 接続").waitFor();
     assert.equal(await canvas.locator(".connecting-hint").count(), 0);
+  });
+});
+
+test("上下左右の枠から接続でき、カードの位置は変わらない", async () => {
+  await inBrowser("connect-edges", async (scene) => {
+    const { page } = scene;
+    await openInBrowserMode(scene);
+    const { canvas, topic, queue } = await addPair(page);
+    const position = await topic.getAttribute("style");
+    for (const side of ["top", "right", "bottom", "left"]) {
+      const edge = topic.locator(".connect-edge[data-side=" + side + "]");
+      await edge.dragTo(queue);
+      await canvas.getByText("2 要素 / 1 接続").waitFor();
+      assert.equal(await topic.getAttribute("style"), position);
+      await canvas.getByRole("button", { name: "接続を外す" }).click();
+    }
+    await topic.locator(".connect-edge").first().dragTo(topic);
+    assert.equal(
+      await canvas.locator(".connection-preview,.connecting-hint,.connection-label").count(),
+      0,
+    );
   });
 });

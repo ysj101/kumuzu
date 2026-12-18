@@ -1,24 +1,13 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import type { ConnectingRole } from "./connectingRole.ts";
 import type { Point } from "./geometry.ts";
-
-type Gesture = {
-  id: number;
-  source: HTMLElement;
-  canvas: HTMLElement;
-  start: Point;
-  pointer: Point;
-};
+import { useCanvasDrag, type Gesture } from "./useCanvasDrag.ts";
 
 const targetAt = ({ canvas, source }: Gesture, { x, y }: Point) => {
-  // ポインターを捕捉している間、イベントの宛先は常に始点のボタンになる。
+  // ポインターを捕捉している間、イベントの宛先は常に始点の要素になる。
   const card = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-node-id]");
   return card && canvas.contains(card) && card !== source ? card : null;
 };
-
-const edgeStep = (value: number, start: number, end: number) =>
-  value < start + 32 ? -8 : value > end - 32 ? 8 : 0;
 
 // 中心から相手へ引いた直線と枠の交点。仮線をカードの文字に重ねない。
 const edgeOf = (box: DOMRect, toward: Point): Point => {
@@ -49,37 +38,7 @@ const previewOf = (drag: Gesture) => {
 };
 
 const Preview = ({ drag }: { drag: Gesture }) => {
-  const [line, setLine] = useState(() => previewOf(drag));
-  useEffect(() => {
-    const viewport = drag.canvas.parentElement;
-    if (!viewport) return;
-    let frame: number;
-    let previous: Point | null = null;
-    let previousBounds: DOMRect | null = null;
-    const update = () => {
-      const bounds = viewport.getBoundingClientRect();
-      const { x, y } = drag.pointer;
-      const canvasBounds = drag.canvas.getBoundingClientRect();
-      if (
-        previous !== drag.pointer ||
-        previousBounds?.x !== canvasBounds.x ||
-        previousBounds.y !== canvasBounds.y
-      ) {
-        setLine(previewOf(drag));
-        previous = drag.pointer;
-        previousBounds = canvasBounds;
-      }
-      if (x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom) {
-        viewport.scrollBy(
-          edgeStep(x, bounds.left, bounds.right),
-          edgeStep(y, bounds.top, bounds.bottom),
-        );
-      }
-      frame = requestAnimationFrame(update);
-    };
-    frame = requestAnimationFrame(update);
-    return () => cancelAnimationFrame(frame);
-  }, [drag]);
+  const line = previewOf(drag);
   return createPortal(
     <svg className="connection-preview" aria-hidden="true">
       {line.highlight && <rect {...line.highlight} rx="12" />}
@@ -109,58 +68,10 @@ export const ConnectButton = ({
   onConnectHere,
   onDropConnection,
 }: ConnectActions) => {
-  const gesture = useRef<Gesture | null>(null);
-  const [drag, setDrag] = useState<Gesture | null>(null);
-  // ドロップ後にブラウザが発火する click で、次の接続を始めない。
-  const suppressClick = useRef(false);
-  const cancel = () => {
-    gesture.current = null;
-    setDrag(null);
-  };
-  useEffect(() => {
-    if (!drag) return;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") cancel();
-    };
-    window.addEventListener("keydown", escape);
-    window.addEventListener("blur", cancel);
-    return () => {
-      window.removeEventListener("keydown", escape);
-      window.removeEventListener("blur", cancel);
-    };
-  }, [drag]);
-
-  const begin = (event: PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0 || !event.isPrimary || gesture.current) return;
-    const button = event.currentTarget;
-    const canvas = button.closest<HTMLElement>(".canvas");
-    const source = button.closest<HTMLElement>("[data-node-id]");
-    if (!canvas || !source) return;
-    button.setPointerCapture(event.pointerId);
-    suppressClick.current = false;
-    const start = { x: event.clientX, y: event.clientY };
-    gesture.current = { id: event.pointerId, source, canvas, start, pointer: start };
-  };
-  const move = (event: PointerEvent<HTMLButtonElement>) => {
-    const current = gesture.current;
-    if (current?.id !== event.pointerId) return;
-    current.pointer = { x: event.clientX, y: event.clientY };
-    if (
-      !suppressClick.current &&
-      Math.hypot(event.clientX - current.start.x, event.clientY - current.start.y) >= 6
-    ) {
-      suppressClick.current = true;
-      setDrag(current);
-    }
-  };
-  const finish = (event: PointerEvent<HTMLButtonElement>) => {
-    const current = gesture.current;
-    if (current?.id !== event.pointerId) return;
-    cancel();
-    if (!suppressClick.current) return;
-    const target = targetAt(current, { x: event.clientX, y: event.clientY });
+  const { drag, handlers, activate } = useCanvasDrag((current) => {
+    const target = targetAt(current, current.pointer);
     if (target?.dataset.nodeId) onDropConnection(target.dataset.nodeId);
-  };
+  }, onStartConnecting);
   if (connectingRole === "candidate")
     return (
       <button type="button" className="primary" onClick={onConnectHere}>
@@ -174,18 +85,8 @@ export const ConnectButton = ({
         className="quiet connect-handle"
         disabled={connectingRole === "source"}
         title="相手のカードへドラッグ、またはクリックして接続先を選択"
-        onPointerDown={begin}
-        onPointerMove={move}
-        onPointerUp={finish}
-        onLostPointerCapture={(event) => {
-          if (gesture.current?.id === event.pointerId) cancel();
-        }}
-        onPointerCancel={(event) => {
-          if (gesture.current?.id === event.pointerId) cancel();
-        }}
-        onClick={(event) => {
-          if (event.detail === 0 || !suppressClick.current) onStartConnecting();
-        }}
+        {...handlers}
+        onClick={activate}
       >
         <svg
           width="18"
@@ -201,6 +102,17 @@ export const ConnectButton = ({
         </svg>
         つなぐ
       </button>
+      {connectingRole === "idle" &&
+        ["top", "right", "bottom", "left"].map((side) => (
+          <span
+            key={side}
+            className="connect-edge"
+            data-side={side}
+            aria-hidden="true"
+            title="相手のカードへドラッグして接続"
+            {...handlers}
+          />
+        ))}
       {drag && <Preview drag={drag} />}
     </>
   );

@@ -1,6 +1,6 @@
 import { BUILTIN_CHALLENGES, WORLD_BOSS_CHALLENGE, WORLD_BOSS_SUMMARY } from "../domain/catalog.ts";
 import { useRef, useState } from "react";
-import { challengeFromPastedText, type Challenge } from "../domain/challenge.ts";
+import type { Challenge } from "../domain/challenge.ts";
 import { useExecutionEnvironment } from "./useExecutionEnvironment.ts";
 import { ExecutionModePanel } from "./ExecutionModePanel.tsx";
 import { activeRuntime } from "./runtime/activeRuntime.ts";
@@ -9,7 +9,7 @@ import { unsupportedReasonOf } from "./runtime/challengeSupport.ts";
 import { Brand, StepArt, Workshop } from "./Workshop.tsx";
 
 const steps = [
-  ["お題を選ぶ", "収録のお題や、自分で用意した要件から始めます。"],
+  ["お題を選ぶ", "収録お題から試したいものを選びます。"],
   ["サービスをつなぐ", "AWSサービスを配置し、データの通り道を作ります。"],
   ["データを流す", "実行結果を見ながら、予想と違ったところを探します。"],
 ];
@@ -20,15 +20,12 @@ type ChallengePickerProps = {
 
 export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProps) => {
   const choices = useRef<HTMLHeadingElement>(null);
-  const requirements = useRef<HTMLTextAreaElement>(null);
   const guide = useRef<HTMLDialogElement>(null);
   const [help, setHelp] = useState(false);
   function showGuide(showHelp: boolean) {
     setHelp(showHelp);
     guide.current?.showModal();
   }
-  const [pastedText, setPastedText] = useState("");
-  const pastedChallenge = challengeFromPastedText(pastedText);
   const environment = useExecutionEnvironment();
   const { mode } = activeRuntime();
   const designUnsupported = unsupportedReasonOf(mode, "design");
@@ -61,9 +58,6 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
             <button className="start" onClick={() => choices.current?.focus()}>
               お題を選ぶ <span aria-hidden="true">→</span>
             </button>
-            <button onClick={() => requirements.current?.focus()}>
-              <span aria-hidden="true">＋</span> 自分の要件で始める
-            </button>
           </div>
         </div>
         <Workshop />
@@ -91,11 +85,14 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
           {help ? (
             <>
               <p>
-                収録お題を選ぶか、自分の要件を貼り付けて始めます。サービスを選んで配置したら、「つなぐ」から相手のカードへドラッグします。「つなぐ」→「ここへつなぐ」の順に押しても接続できます。
+                収録お題を選びます。サービスは構成図にドラッグして配置できます。クリックすると自動で配置します。カードの枠か「つなぐ」から相手のカードへドラッグします。「つなぐ」→「ここへつなぐ」の順に押しても接続できます。
               </p>
               <p>
                 注文配送のお題では、入力を流したあとに「受信して調べる」を押し、届いた注文IDを確認します。
               </p>
+              <a className="license-link" href="./licenses.html">
+                ライセンス
+              </a>
             </>
           ) : (
             <>
@@ -146,28 +143,6 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
               </button>
             </li>
           </ul>
-        </section>
-
-        <section aria-labelledby="paste-heading">
-          <h2 id="paste-heading">要件文を貼り付ける</h2>
-          <p className="hint">自分で書いた要件や、出題者・AI が用意した要件をそのまま使えます。</p>
-          <textarea
-            ref={requirements}
-            aria-labelledby="paste-heading"
-            value={pastedText}
-            onChange={(event) => setPastedText(event.target.value)}
-            rows={7}
-            placeholder="例：写真を投稿したら、縮小版を作って保存したい。"
-          />
-          <button
-            type="button"
-            className="primary"
-            disabled={pastedChallenge === undefined || designUnsupported !== null}
-            onClick={() => pastedChallenge !== undefined && onOpen(pastedChallenge)}
-          >
-            この要件で設計を始める
-          </button>
-          {designUnsupported !== null && <p className="hint">{designUnsupported}</p>}
         </section>
       </div>
     </main>

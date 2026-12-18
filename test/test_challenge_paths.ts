@@ -15,6 +15,7 @@ test("収録お題と世界ボス戦の各画面を配信先の下で一意に�
       assert.deepEqual(screenAt(base + "challenges/" + challenge.slug + "/", base, null), {
         screen: "design",
         challenge,
+        followUp: false,
       });
     }
   }
@@ -24,6 +25,7 @@ test("要件のないカスタムURLや対象外のパスではお題選択に�
   for (const path of [
     "/kumuzu/",
     "/kumuzu/challenges/custom/",
+    "/kumuzu/challenges/custom/follow-up/",
     "/kumuzu/challenges/unknown/",
     "/challenges/orders/",
   ]) {

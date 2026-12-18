@@ -69,7 +69,19 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     assert.equal(await orders.observationOf("shipping"), "unobserved");
     assert.match(await orders.receive("shipping"), new RegExp(first));
 
-    await page.getByText("追加要件を開く").click();
+    await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
+    const stepTwo = page.getByRole("heading", { name: "追加要件" });
+    await stepTwo.waitFor();
+    assert.equal(page.url(), scene.origin + "/challenges/orders/follow-up/?mode=browser");
+    assert.match(await page.getByLabel("流すデータ").inputValue(), new RegExp(first));
+    await page.goBack();
+    await orders.button("追加要件に挑戦する →").waitFor();
+    assert.equal(await stepTwo.count(), 0);
+    await page.goForward();
+    await stepTwo.waitFor();
+    await orders.button("← STEP 1 に戻る").click();
+    assert.equal(page.url(), scene.origin + "/challenges/orders/?mode=browser");
+    await orders.button("追加要件に挑戦する →").click();
     const audit = await orders.add("SQS キュー", "audit");
     await orders.connect(topic, audit, 2);
     const second = `browser-test-${Date.now()}-2`;
@@ -78,11 +90,9 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     assert.equal(await orders.observationOf("audit"), "unobserved");
     assert.match(await orders.receive("audit"), new RegExp(second));
 
-    const older = page.locator("details.run-configuration[data-same-as-current=false]").last();
-    await older.locator("summary").click();
-    assert.deepEqual(await older.locator("li").allInnerTexts(), [
-      "orders（SNS トピック） → shipping（SQS キュー）",
-    ]);
+    const history = page.getByRole("region", { name: "実行履歴" });
+    await history.getByText(first).first().waitFor();
+    assert.equal(await history.locator("details").count(), 0);
 
     await page
       .locator(".connection-label", { hasText: "audit" })

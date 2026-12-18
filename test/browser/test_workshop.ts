@@ -21,7 +21,7 @@ test("ロゴで設計画面と世界ボス戦からトップに戻れる", async
   });
 });
 
-test("狭い画面でデモと要件入力を使い、設計画面に進める", async () => {
+test("狭い画面でデモを試して収録お題から、設計画面に進める", async () => {
   await inBrowser("workshop", async (scene) => {
     const { page } = scene;
     await page.setViewportSize({ width: 375, height: 812 });
@@ -45,10 +45,10 @@ test("狭い画面でデモと要件入力を使い、設計画面に進める",
         .evaluate((el) => el === document.activeElement),
       true,
     );
-    await page.getByRole("button", { name: "自分の要件で始める" }).click();
-    await page.keyboard.type("My notification");
-    await page.getByRole("button", { name: "この要件で設計を始める" }).click();
-    await page.getByRole("heading", { name: "My notification" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "自分の要件で始める" }).count(), 0);
+    assert.equal(await page.getByRole("textbox", { name: "要件文を貼り付ける" }).count(), 0);
+    await page.getByRole("button", { name: /注文を配送担当/ }).click();
+    await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
     assert.equal(await page.evaluate(() => window.scrollY), 0);
   });
 });
@@ -75,7 +75,7 @@ test("狭い画面でもサービスと接続は構成図の中でスクロー�
   });
 });
 
-test("長い入力でも受付と受信を別々に読み取れ、実行時の構成を開ける", async () => {
+test("長い入力でも受付と受信を別々に読み取れる", async () => {
   await inBrowser("history-mobile", async (scene) => {
     const { page } = scene;
     await page.setViewportSize({ width: 375, height: 812 });
@@ -95,14 +95,14 @@ test("長い入力でも受付と受信を別々に読み取れ、実行時の�
     await result.getByText(/未確認/).waitFor();
     await result.getByRole("button", { name: "受信して調べる" }).click();
     await result.getByText(payload, { exact: true }).waitFor();
-    await history.getByText("現在と同じ構成で実行").first().click();
+    assert.equal(await history.locator("details").count(), 0);
     for (const region of [history, result]) {
       assert.ok(await region.evaluate((el) => el.scrollWidth <= el.clientWidth));
     }
   });
 });
 
-test("ブラウザの履歴でお題をたどり、モードを維持して要件をURLに載せず復元する", async () => {
+test("ブラウザの履歴でお題をたどり、以前の自由入力を履歴から復元する", async () => {
   await inBrowser("challenge-paths", async (scene) => {
     const { page, origin } = scene;
     await openInBrowserMode(scene);
@@ -119,9 +119,10 @@ test("ブラウザの履歴でお題をたどり、モードを維持して要�
     await page.getByRole("button", { name: "参照の同期構成を読み込む" }).waitFor();
     await page.getByRole("button", { name: "お題を選び直す" }).click();
     assert.equal(page.url(), origin + "/?mode=browser");
-    await page.getByRole("textbox", { name: "要件文を貼り付ける" }).fill("非公開の要件");
-    await page.getByRole("button", { name: "この要件で設計を始める" }).click();
-    assert.equal(page.url(), origin + "/challenges/custom/?mode=browser");
+    // 自由入力を提供していた時の履歴を再現する。
+    await page.evaluate(() =>
+      window.history.pushState("非公開の要件", "", "/challenges/custom/?mode=browser"),
+    );
     await page.reload();
     await page.getByRole("heading", { name: "非公開の要件" }).waitFor();
     await page.goBack();

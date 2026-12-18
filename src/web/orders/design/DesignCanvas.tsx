@@ -1,3 +1,4 @@
+import { PaletteItem } from "../../design/PaletteItem.tsx";
 import { CanvasHeading, EmptyCanvas } from "../../design/CanvasHeading.tsx";
 import { useState } from "react";
 import {
@@ -54,15 +55,13 @@ export const DesignCanvas = ({ design, application, onChange }: DesignCanvasProp
       <CanvasHeading nodes={design.nodes.length} connections={design.connections.length} />
       <div className="palette">
         {serviceKindSchema.options.map((kind) => (
-          <button
+          <PaletteItem
             key={kind}
-            type="button"
-            className="palette-item"
-            onClick={() => onChange(addNode(design, newElementId(), kind))}
+            onAdd={(position) => onChange(addNode(design, newElementId(), kind, position))}
           >
             <ServiceGlyph kind={kind} sizePx={PALETTE_GLYPH_SIZE_PX} />
             {SERVICE_KIND_LABEL[kind]}
-          </button>
+          </PaletteItem>
         ))}
         {connectingFrom !== null && (
           <p className="connecting-hint" role="status">

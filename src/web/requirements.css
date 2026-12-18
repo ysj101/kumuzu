@@ -1,0 +1,36 @@
+:where(.orders-workbench) {
+  .active-requirement {
+    border-style: solid;
+    border-left-width: 4px;
+  }
+  .active-requirement h2 {
+    color: #694611;
+    font-size: 15px;
+  }
+  .step-controls {
+    display: grid;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .step-controls p {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .step-controls button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .step-controls button.primary {
+    padding-inline: 6px;
+    border: 2px solid var(--ink);
+    box-shadow: 0 3px var(--ink);
+    font-weight: 700;
+  }
+  .step-controls button.primary:hover {
+    background: #4821c0;
+  }
+  .step-controls button.primary:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px var(--ink);
+  }
+}

@@ -263,7 +263,7 @@ async function browserOrders(page: Page) {
   if (!shippingFirst.includes(first)) throw Error("shipping に最初の注文が無い: " + shippingFirst);
   await capture(page, "orders-2-received");
 
-  await page.getByText("追加要件を開く").click();
+  await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
   const audit = await add("SQS キュー", "audit");
   await connect(topic, audit);
   await page.getByText("購読中", { exact: true }).nth(1).waitFor({ timeout: 60000 });
@@ -279,12 +279,9 @@ async function browserOrders(page: Page) {
     throw Error("両方に同じ注文 ID が無い: " + shippingSecond + " / " + auditSecond);
   await capture(page, "orders-4-both-received");
 
-  const older = page.locator("details.run-configuration[data-same-as-current=false]").last();
-  await older.locator("summary").click();
-  const olderLines = await older.locator("li").allInnerTexts();
-  await capture(page, "orders-5-past-configuration");
-  if (olderLines.some((line) => line.includes("audit")))
-    throw Error("過去の構成に audit がある: " + olderLines.join(" / "));
+  const history = page.getByRole("region", { name: "実行履歴" });
+  await history.getByText(first).first().waitFor();
+  await capture(page, "orders-5-history");
 
   await page
     .locator(".connection-label", { hasText: "audit" })
@@ -302,7 +299,7 @@ async function browserOrders(page: Page) {
   )
     throw Error("線を外した後の配送が違う: " + shippingThird + " / " + auditThird);
   if (outside.length > 0) throw Error("ページの外への要求があった: " + outside.join(", "));
-  console.log(JSON.stringify({ first, second, third, olderLines, outside: outside.length }));
+  console.log(JSON.stringify({ first, second, third, outside: outside.length }));
 }
 
 // ブラウザ内で、世界ボス戦 E1（同期・読直し、HP3 でアオイが攻撃）を流し、終了してから新しい一局を始める

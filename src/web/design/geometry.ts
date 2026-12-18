@@ -1,6 +1,6 @@
 export const NODE_WIDTH = 232;
 const ANCHOR_OFFSET_Y = 30;
-const NODE_HEIGHT_ALLOWANCE = 190;
+export const NODE_HEIGHT_ALLOWANCE = 190;
 const CANVAS_MARGIN = 64;
 
 export type Point = { x: number; y: number };

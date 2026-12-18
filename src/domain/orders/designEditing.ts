@@ -29,12 +29,14 @@ export const nextNodePosition = (design: Design, kind: ServiceKind): DesignNode[
   return { x, y: rows.find((y) => !takenRows.includes(y)) ?? LAYOUT_ORIGIN };
 };
 
-export const addNode = (design: Design, id: string, kind: ServiceKind): Design => ({
+export const addNode = (
+  design: Design,
+  id: string,
+  kind: ServiceKind,
+  position = nextNodePosition(design, kind),
+): Design => ({
   ...design,
-  nodes: [
-    ...design.nodes,
-    { id, kind, label: defaultLabelOf(design, kind), position: nextNodePosition(design, kind) },
-  ],
+  nodes: [...design.nodes, { id, kind, label: defaultLabelOf(design, kind), position }],
 });
 
 const updateNode = (design: Design, nodeId: string, change: Partial<DesignNode>): Design => ({

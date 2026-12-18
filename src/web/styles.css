@@ -122,9 +122,6 @@ button.quiet {
   gap: 32px;
   overflow-wrap: anywhere;
 }
-.catalog :is(h2, textarea) {
-  scroll-margin: 100px;
-}
 .catalog section {
   display: grid;
   gap: var(--space-3);
@@ -132,6 +129,7 @@ button.quiet {
 }
 
 .catalog h2 {
+  scroll-margin: 100px;
   font-size: 18px;
 }
 
@@ -231,15 +229,6 @@ button.quiet {
   border-radius: var(--radius);
   color: var(--muted);
   font-size: 12px;
-}
-
-.picker textarea {
-  width: 100%;
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  resize: vertical;
 }
 
 /* 設計画面 */
@@ -838,18 +827,6 @@ div.fact-observed > code {
   }
 }
 
-.site-footer {
-  text-align: center;
-  padding-bottom: 52px;
-}
-.site-footer a {
-  color: var(--muted);
-  font-size: 13px;
-  text-underline-offset: 3px;
-  display: inline-block;
-  padding: 12px;
-}
-
 .node-actions .connect-handle {
   display: inline-flex;
   align-items: center;
@@ -895,4 +872,89 @@ div.fact-observed > code {
     order: 1;
     flex-basis: 100%;
   }
+}
+
+/* 内側の余白までを接続用にし、カード内の移動・編集操作と分ける。 */
+.connect-edge {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+  -webkit-touch-callout: none;
+  --reach: 9px;
+}
+.connect-edge:is([data-side="top"], [data-side="bottom"]) {
+  inset-inline: -2px;
+  height: calc(var(--reach) + 9px);
+}
+.connect-edge:is([data-side="left"], [data-side="right"]) {
+  inset-block: -2px;
+  width: calc(var(--reach) + 9px);
+}
+.connect-edge[data-side="top"] {
+  top: calc(-1 * var(--reach));
+}
+.connect-edge[data-side="bottom"] {
+  bottom: calc(-1 * var(--reach));
+}
+.connect-edge[data-side="left"] {
+  left: calc(-1 * var(--reach));
+}
+.connect-edge[data-side="right"] {
+  right: calc(-1 * var(--reach));
+}
+.connect-edge::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: white;
+  border: 2px solid var(--integration);
+  border-radius: 50%;
+  opacity: 0;
+}
+.node-card:is(:hover, :focus-within) .connect-edge::before {
+  opacity: 1;
+}
+.connect-edge:is(:hover, :active)::before {
+  background: var(--integration);
+}
+@media (pointer: coarse) {
+  .connect-edge {
+    --reach: 16px;
+  }
+  .connect-edge::before {
+    opacity: 1;
+  }
+}
+
+.palette-item {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.palette-item:active {
+  cursor: grabbing;
+}
+.placement-preview {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  border: 2px dashed var(--integration);
+  border-radius: var(--radius);
+  background: rgb(242 238 255 / 90%);
+  color: var(--ink);
+  font-weight: 700;
+  z-index: 2;
+}
+.placement-preview[data-valid="false"] {
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  opacity: 0.75;
+  border-color: var(--muted);
 }

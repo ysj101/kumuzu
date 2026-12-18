@@ -12,11 +12,17 @@ const REQUIREMENT_NOTE =
 
 export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) => {
   const [configuration, setConfiguration] = useState(EMPTY_CONFIGURATION);
+  const [followUp, setFollowUp] = useState(false);
   return (
     <div className="workbench private-database-workbench">
       <WorkbenchHeader onLeave={onLeave} />
       <div className="workbench-columns">
-        <RequirementPanel challenge={privateDatabaseChallenge} note={REQUIREMENT_NOTE} />
+        <RequirementPanel
+          challenge={privateDatabaseChallenge}
+          followUp={followUp}
+          onChangeStep={setFollowUp}
+          note={REQUIREMENT_NOTE}
+        />
         <AreaCanvas configuration={configuration} onChange={setConfiguration} />
       </div>
     </div>

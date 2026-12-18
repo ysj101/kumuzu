@@ -22,7 +22,7 @@ export function CanvasHeading({ nodes, connections }: { nodes: number; connectio
   return (
     <div className="canvas-heading">
       <CanvasTitle />
-      {nodes > 0 && <span className="drag-hint">「つなぐ」から相手のカードへドラッグ</span>}
+      {nodes > 0 && <span className="drag-hint">枠か「つなぐ」から相手のカードへドラッグ</span>}
       <span>
         {nodes} 要素 / {connections} 接続
       </span>
@@ -55,9 +55,9 @@ export const EmptyCanvas = () => (
     </svg>
     <strong>どこにデータを流そう？</strong>
     <p>
-      上のサービスを選んで配置し、
+      上のサービスをここへドラッグして配置し、
       <br />
-      「つなぐ」から相手のカードへドラッグします。
+      枠か「つなぐ」から相手のカードへドラッグします。
     </p>
   </div>
 );

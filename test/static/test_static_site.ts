@@ -167,6 +167,7 @@ test("静的サイトでお題別のHTMLを配信し、直接開いて再読み�
   try {
     for (const pathName of [
       "challenges/orders/",
+      "challenges/orders/follow-up/",
       "challenges/world-boss/",
       "challenges/world-boss/design/",
       "challenges/custom/",
@@ -186,6 +187,8 @@ test("静的サイトでお題別のHTMLを配信し、直接開いて再読み�
     assert.equal(page.url(), url);
     await page.getByRole("button", { name: "お題を選び直す" }).click();
     assert.equal(page.url(), state.origin + BASE);
+    await page.goto(state.origin + BASE + "challenges/orders/follow-up/");
+    await page.getByRole("heading", { name: "追加要件" }).waitFor();
     await page.goto(state.origin + BASE + "challenges/orders/");
     await page.getByRole("region", { name: "結果を調べる" }).waitFor();
   } finally {
@@ -234,7 +237,9 @@ test("専用ページで配布物と原文を確認でき、AWS実行環境を�
     await page.getByRole("link", { name: /トップに戻る/ }).click();
     await page.locator("main.picker").waitFor();
     assert.equal(page.url(), state.origin + BASE);
-    await page.getByRole("contentinfo").getByRole("link", { name: "ライセンス" }).click();
+    assert.equal(await page.getByRole("link", { name: "ライセンス" }).count(), 0);
+    await page.getByRole("button", { name: "使い方" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "ライセンス" }).click();
     await page.locator(".distribution-table").getByText("moto", { exact: true }).waitFor();
     assert.equal(page.url(), state.origin + BASE + "licenses.html");
   } finally {
