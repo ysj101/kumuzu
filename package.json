@@ -28,6 +28,7 @@
     "test:static": "node --test \"test/static/test_*.ts\"",
     "spike:browser-moto": "node spike/browser-moto/measure.ts",
     "browser-aws:vendor": "node scripts/browserAws/vendor.ts",
+    "browser-aws:check-uv": "node scripts/browserAws/checkUv.ts",
     "browser-aws:resolve": "node scripts/browserAws/resolveDistribution.ts",
     "browser-aws:measure": "node scripts/browserAws/measure.ts"
   },

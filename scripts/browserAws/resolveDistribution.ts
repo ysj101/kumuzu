@@ -1,6 +1,8 @@
 // ブラウザ内の AWS が使う Python の配布物を解決し直し、版・ハッシュ・ライセンスを記録する。
 // 依存の版を上げるときだけ実行する。結果はコミットし、取得は pnpm browser-aws:vendor が行う。
 // 使い方: node scripts/browserAws/resolveDistribution.ts <配布物の版>
+import manifestJson from "../../src/browserAws/distribution/manifest.json" with { type: "json" };
+import { compileRequirements, verifyRequirements } from "./uv.ts";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -14,7 +16,6 @@ import {
   CORE_FILE_NAMES,
   LICENSES_WITHOUT_METADATA,
   PYODIDE_PACKAGES,
-  PYPI_REQUIREMENTS,
 } from "../../src/browserAws/distribution/requirements.ts";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -74,11 +75,10 @@ json.dumps([
 `;
 
 const resolve = async (distributionVersion: string): Promise<void> => {
+  const pins = compileRequirements(distributionManifestSchema.parse(manifestJson), false);
   const python = await loadPyodide();
   await python.loadPackage(["micropip", ...PYODIDE_PACKAGES]);
-  await python.runPythonAsync(
-    `import micropip\nawait micropip.install(${JSON.stringify(PYPI_REQUIREMENTS)})`,
-  );
+  await python.runPythonAsync(`import micropip\nawait micropip.install(${JSON.stringify(pins)})`);
   const frozen = lockSchema.parse(
     JSON.parse(String(python.runPython("import micropip; micropip.freeze()"))),
   );
@@ -129,6 +129,7 @@ const resolve = async (distributionVersion: string): Promise<void> => {
     lockFile: { fileName: "pyodide-lock.json", sha256: sha256Of(lockText) },
     packages: packages.sort((a, b) => a.name.localeCompare(b.name)),
   });
+  verifyRequirements(pins, manifest);
   await writeFile(path.join(distributionDirectory, "pyodide-lock.json"), lockText);
   await writeFile(
     path.join(distributionDirectory, "manifest.json"),

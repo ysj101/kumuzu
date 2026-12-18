@@ -2,11 +2,19 @@
 
 ブラウザ内の実行環境は、Moto を Pyodide（ブラウザで動く CPython）の上で動かす。そのために配る Python の配布物を、版・SHA-256・ライセンスとともに [src/browserAws/distribution/manifest.json](../src/browserAws/distribution/manifest.json) に記録し、同じオリジンの `browser-aws/<配布物の版>/` から配る。第三者の CDN や PyPI へは、ページを開いた人のブラウザからは取りに行かない。
 
+## uv と Pyodide の分担
+
+リポジトリ直下で `mise install` を実行し、mise を有効にする。依存更新時には `uv pip compile` が Pyodide の Python 版と [wasm32-pyodide2025](https://docs.astral.sh/uv/reference/cli/#uv-pip-compile--python-platform) を指定して wheel だけを解決する。既存の Pyodide 由来の純 Python パッケージは npm 同梱の lock の版に合わせる。PyPI 由来の間接依存は更新されることがあるので差分を確認する。
+
+現行の配布物では uv が 23 件を解決する。Pyodide 版 cryptography の wheel は cffi 2 以上を要求するが、実際の Pyodide には 1.17.1 が組み込まれている。このためバイナリと標準ライブラリは Pyodide の依存情報に従う。cffi が使う pycparser も Pyodide 側で入る。Pyodide の ABI（バイナリ互換性の規格）を更新するときは [uv.ts](../scripts/browserAws/uv.ts) の対象と除外一覧を見直す。
+
+版の記録先は既存の manifest と Pyodide の lock に統一する。更新時には uv の解決結果と実際のインストール結果を照合してから書き出す。既存の配布物は `pnpm browser-aws:vendor` の後に `pnpm browser-aws:check-uv` で検証できる。CI でも同じ手順で取得済みの wheel だけを使い、PyPI の全パッケージと uv の解決した版の一致を確認する。
+
 ## 仕組み
 
 | 場面 | すること |
 |---|---|
-| 依存の版を上げる | `pnpm browser-aws:resolve <新しい配布物の版>`。Node 上の Pyodide で [requirements.ts](../src/browserAws/distribution/requirements.ts) を解決し、`micropip.freeze()` の結果から一覧と `pyodide-lock.json` を作り直す。結果をコミットする |
+| 依存の版を上げる | `pnpm browser-aws:resolve <新しい配布物の版>`。uv で [requirements.ts](../src/browserAws/distribution/requirements.ts) を解決し、固定した版を Node 上の Pyodide に入れて `micropip.freeze()` の結果から一覧と `pyodide-lock.json` を作り直す。結果をコミットする |
 | 配布物を揃える | `pnpm browser-aws:vendor`。一覧のとおりに Pyodide の配布元と PyPI から取得し、SHA-256 を照合して `public/browser-aws/<配布物の版>/` に置く（Git には入れない）。起動に要る `pyodide.asm.js`・`pyodide.asm.wasm`・`python_stdlib.zip` は npm の `pyodide` から写し、これも照合する。既にハッシュの合うものは取り直さず、別の版の置き場は外す |
 | ブラウザで起動する | Worker は npm の `pyodide` を束ねたものから起動し、配布物を `browser-aws/<配布物の版>/` から読む。配布物の取得は、版ごとの Cache Storage（`kumuzu-browser-aws-<配布物の版>`）で包む。キャッシュにあればハッシュを確かめて渡し、合わなければ捨てて取り直す。取得したものもハッシュを確かめてから保存する。別の版のキャッシュは起動時に消す |
 | 測る | `pnpm dev:web` を起動してから `pnpm browser-aws:measure`。新しいブラウザ文脈での初回と、同じ文脈での再訪を各 3 回開き、準備完了までの時間・転送量・大きなファイルの再転送の回数を表にする |
