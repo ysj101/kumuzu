@@ -80,7 +80,7 @@ export const QueueObservations = ({
             <QueueRow
               key={node.id}
               node={node}
-              observation={queueObservationOf(records, node.id)}
+              observation={queueObservationOf(records, node.id, design)}
               busy={busy}
               highlight={highlight}
               onReceive={() => onReceive(node.id)}

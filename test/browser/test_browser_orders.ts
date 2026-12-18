@@ -98,12 +98,27 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
       .locator(".connection-label", { hasText: "audit" })
       .getByRole("button", { name: "接続を外す" })
       .click();
+    assert.equal(await orders.observationOf("audit"), "unobserved");
+    assert.equal(await orders.observationOf("shipping"), "observed");
+    const result = page.getByRole("region", { name: "結果を調べる" });
+    assert.equal(await result.getByText(second).count(), 1);
     const third = `browser-test-${Date.now()}-3`;
     await orders.publish(third);
     assert.match(await orders.receive("shipping"), new RegExp(third));
     const auditAfterRemoving = await orders.receive("audit");
     assert.doesNotMatch(auditAfterRemoving, new RegExp(third));
     assert.match(auditAfterRemoving, /メッセージは無かった/);
+
+    await orders.button("← STEP 1 に戻る").click();
+    await topic.getByRole("button", { name: "ordersを構成図から削除" }).click();
+    assert.equal(await orders.observationOf("shipping"), "unobserved");
+    assert.equal(await result.getByText(third).count(), 0);
+    assert.equal(await orders.observationOf("audit"), "observed");
+    assert.match(await orders.receive("shipping"), /メッセージは無かった/);
+    await shipping.getByRole("button", { name: "shippingを構成図から削除" }).click();
+    assert.equal(await result.getByText("shipping").count(), 0);
+    assert.equal(await result.getByRole("button", { name: "受信して調べる" }).count(), 1);
+    await history.locator(".run-entry[data-kind=receive]").getByText(third).first().waitFor();
   });
 });
 
@@ -134,6 +149,12 @@ test("初回ガイドでSNSからSQSへ届け、受信後は同じ構成でガ�
     await next.waitFor();
     assert.match(await page.getByRole("region", { name: "結果を調べる" }).innerText(), /A-001/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+    await orders.button("接続を外す").click();
+    assert.equal(await orders.observationOf("shipping"), "unobserved");
+    await orders.connect(topic, shipping, 1);
+    await publish.click({ timeout: APPLY_TIMEOUT_MS });
+    assert.equal(await next.count(), 0);
+    await receive.click();
     await next.click();
     await page.getByRole("heading", { name: "追加要件" }).waitFor();
     assert.equal(page.url(), origin + "/challenges/orders/follow-up/?mode=browser");

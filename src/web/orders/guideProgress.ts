@@ -65,14 +65,14 @@ export function guideStep(
   const sent = records[index];
   if (sent?.outcome.status !== "accepted") return "publish";
   const { messageId } = sent.outcome;
-  return records
-    .slice(index + 1)
-    .some(
-      (r) =>
-        r.target.nodeId === queue.id &&
-        r.outcome.status === "received" &&
-        r.outcome.messages.some((m) => m.deliveredBy?.publishedMessageId === messageId),
-    )
-    ? "complete"
-    : "receive";
+  for (const record of records.slice(index + 1)) {
+    if (record.target.nodeId !== queue.id || record.outcome.status !== "received") continue;
+    const delivery = record.outcome.messages.find(
+      (m) => m.deliveredBy?.publishedMessageId === messageId,
+    )?.deliveredBy;
+    if (!delivery) continue;
+    // 以前の接続で受信済みの注文は再受信できないので、新しい線で発行し直す。
+    return delivery.connectionId && delivery.connectionId !== line.id ? "publish" : "complete";
+  }
+  return "receive";
 }
