@@ -106,9 +106,9 @@ const visitBothChallenges = async (context: BrowserContext, label: string): Prom
   });
   try {
     await page.goto(`${state.origin}${BASE}`);
-    const panel = page.getByRole("region", { name: "実行環境" });
-    await panel.getByText("実行できます").waitFor({ timeout: READY_TIMEOUT_MS });
-    assert.equal(await panel.getByRole("button", { name: /に切り替える/ }).count(), 0);
+    await page.locator('main[data-runtime-state="ready"]').waitFor({ timeout: READY_TIMEOUT_MS });
+    assert.equal(await page.getByRole("region", { name: "実行環境" }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: /に切り替える/ }).count(), 0);
     await page.getByText("このサイトが配っているもの（ライセンス）").click();
     await page.locator(".distribution-table").getByText("moto", { exact: true }).waitFor();
     await page.getByRole("button", { name: /注文を配送担当に知らせる/ }).click();

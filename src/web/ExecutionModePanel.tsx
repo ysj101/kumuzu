@@ -10,7 +10,7 @@ import {
   EXECUTION_MODE_LABEL,
   type ExecutionMode,
 } from "./runtime/executionMode.ts";
-import { useExecutionEnvironment } from "./useExecutionEnvironment.ts";
+import { EnvironmentNotice } from "./EnvironmentNotice.tsx";
 
 const EnvironmentStatus = ({ environment }: { environment: ExecutionEnvironment }) => {
   if (environment.state === "checking") {
@@ -67,11 +67,12 @@ const SwitchConfirmation = ({
 );
 
 // お題の入口に、いまの実行環境と使えるかどうかを出し、ほかの実行環境へ切り替えられるようにする
-export const ExecutionModePanel = () => {
+export const ExecutionModePanel = ({ environment }: { environment: ExecutionEnvironment }) => {
   const { mode } = activeRuntime();
-  const environment = useExecutionEnvironment();
   const [target, setTarget] = useState<ExecutionMode | null>(null);
   const others = executionModeChoices().filter((choice) => choice !== mode);
+
+  if (others.length === 0) return <EnvironmentNotice environment={environment} />;
 
   return (
     <section aria-labelledby="mode-heading" className="mode-panel">
@@ -80,14 +81,7 @@ export const ExecutionModePanel = () => {
         <strong>{EXECUTION_MODE_LABEL[mode]}</strong>
         <EnvironmentStatus environment={environment} />
       </p>
-      {mode === "browser" && (
-        <p className="hint" data-lifetime="tab">
-          このタブの中だけで動きます。描いた構成、ブラウザ内の AWS
-          のリソース、実行の記録は、再読み込み・タブを閉じる・実行環境の切り替えで消え、別のタブとは共有しません。サーバーには何も送りません（初回は
-          Python と Moto の取得に少し時間がかかり、2 回目からはブラウザに残したものを使います）。
-        </p>
-      )}
-      {others.length > 0 && target === null && (
+      {target === null && (
         <div className="mode-choices">
           {others.map((other) => (
             <button key={other} type="button" onClick={() => setTarget(other)}>
