@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "
 import type { Point } from "../design/geometry.ts";
 import type { ElementKind } from "./placement.ts";
 
-export type DragSubject = { action: "place"; kind: ElementKind } | { action: "move"; id: string };
+export type DragSubject =
+  | { action: "place"; kind: ElementKind }
+  | { action: "move"; id: string }
+  | { action: "resize"; id: string };
 
 // 座標は構成図の左上を原点にする。ドラッグ中に構成図がスクロールしても、ずれを含めて測れる
 export type AreaDrag = { subject: DragSubject; start: Point; pointer: Point };
@@ -91,9 +94,11 @@ export const useAreaDrag = (
       if (current === null) return;
       cancel();
       const client = clientPointOf(event);
-      // 構成図の外で離したときは、やめたものとして扱う
+      // 置く・動かすは、構成図の外で離したときにやめたものとして扱う。
+      // 大きさは上下限で止まるので、外まで引いて離しても、止まった大きさにする
       const viewport = canvas.current?.parentElement?.getBoundingClientRect();
-      if (current.dragging && isInside(viewport, client)) {
+      const kept = subject.action === "resize" || isInside(viewport, client);
+      if (current.dragging && kept) {
         onDrop({ subject, start: current.start, pointer: toCanvas(client) });
       }
     },

@@ -6,15 +6,16 @@ import type { Point } from "../design/geometry.ts";
 import type { Bounds } from "../design/innermostFrame.ts";
 import type { AreaFrame, ElementKind } from "./placement.ts";
 
-type Size = { width: number; height: number };
-type FrameLayout = { size: Size; headerHeight: number; padding: number };
+export type Size = { width: number; height: number };
+type FrameLayout = { size: Size; headerHeight: number; padding: number; minWidth: number };
 
 export const INSTANCE_CARD_SIZE: Size = { width: 192, height: 128 };
 
-// 中に置く枠やカードが二つ横に並び、見出しの下に収まる大きさ
+// size は中に置く枠やカードが二つ横に並び、見出しの下に収まる大きさ。
+// minWidth は「ここに置く」まで出た見出しが折り返さず、名前の欄も読める幅
 export const FRAME_LAYOUT: Record<AreaFrame["kind"], FrameLayout> = {
-  vpc: { size: { width: 896, height: 340 }, headerHeight: 56, padding: 16 },
-  subnet: { size: { width: 424, height: 252 }, headerHeight: 84, padding: 12 },
+  vpc: { size: { width: 896, height: 340 }, headerHeight: 56, padding: 16, minWidth: 448 },
+  subnet: { size: { width: 424, height: 252 }, headerHeight: 84, padding: 12, minWidth: 320 },
 };
 
 const SLOT_GAP = 16;
