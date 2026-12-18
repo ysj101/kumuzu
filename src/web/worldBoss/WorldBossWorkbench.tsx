@@ -35,9 +35,16 @@ const recordOf = (records: RunRecord[] | null, runId: RunId | null): RunRecord |
   records?.find(({ run }) => run.runId === runId);
 
 // 左からお題と宣言、構成、実行と観察。実行と観察の列は、区画（run-section）を縦に足していく
-export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
+export const WorldBossWorkbench = ({
+  onLeave,
+  advanced,
+  onExplore,
+}: {
+  onLeave: () => void;
+  advanced: boolean;
+  onExplore: () => void;
+}) => {
   const environment = useExecutionEnvironment();
-  const [advanced, setAdvanced] = useState(false);
   const [configuration, setConfiguration] = useState<WorldBossConfiguration>(INITIAL_CONFIGURATION);
   const [declaration, setDeclaration] = useState(EMPTY_DECLARATION);
   const [pair, setPair] = useState<ComparedPair>(NOTHING_COMPARED);
@@ -84,7 +91,7 @@ export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
         session={worldBossRun}
         onExplore={(chosen) => {
           setConfiguration(chosen);
-          setAdvanced(true);
+          onExplore();
         }}
       />
     );

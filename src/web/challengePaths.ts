@@ -1,0 +1,44 @@
+import { BUILTIN_CHALLENGES } from "../domain/catalog.ts";
+import { challengeFromPastedText, type Challenge } from "../domain/challenge.ts";
+
+export type Screen =
+  | { screen: "picker" }
+  | { screen: "design"; challenge: Challenge }
+  | { screen: "worldBoss"; advanced: boolean };
+
+const boss = "challenges/world-boss/";
+const bossDesign = boss + "design/";
+const custom = "challenges/custom/";
+const builtinPath = (slug: string) => `challenges/${slug}/`;
+
+// 静的ビルドでも同じ一覧から、直接開けるディレクトリを用意する。
+export const challengePaths = [
+  ...BUILTIN_CHALLENGES.map((c) => builtinPath(c.slug)),
+  boss,
+  bossDesign,
+  custom,
+];
+
+export function pathOf(view: Screen): string {
+  switch (view.screen) {
+    case "picker":
+      return "";
+    case "worldBoss":
+      return view.advanced ? bossDesign : boss;
+    case "design":
+      return view.challenge.slug ? builtinPath(view.challenge.slug) : custom;
+  }
+}
+
+export function screenAt(pathname: string, base: string, state: unknown): Screen {
+  const picker = { screen: "picker" } as const;
+  if (!pathname.startsWith(base)) return picker;
+  const path = pathname.slice(base.length).replace(/\/?$/, "/");
+  if (path === boss || path === bossDesign)
+    return { screen: "worldBoss", advanced: path === bossDesign };
+  const challenge =
+    path === custom && typeof state === "string"
+      ? challengeFromPastedText(state)
+      : BUILTIN_CHALLENGES.find((c) => builtinPath(c.slug) === path);
+  return challenge ? { screen: "design", challenge } : picker;
+}
