@@ -6,6 +6,7 @@ import {
 } from "../domain/challenge.ts";
 import { WORLD_BOSS_CHALLENGE } from "../domain/worldBoss/challenge.ts";
 import { DistributionNotice } from "./DistributionNotice.tsx";
+import { useExecutionEnvironment } from "./useExecutionEnvironment.ts";
 import { ExecutionModePanel } from "./ExecutionModePanel.tsx";
 import { activeRuntime } from "./runtime/activeRuntime.ts";
 import { unsupportedReasonOf } from "./runtime/challengeSupport.ts";
@@ -18,22 +19,20 @@ type ChallengePickerProps = {
 export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProps) => {
   const [pastedText, setPastedText] = useState("");
   const pastedChallenge = challengeFromPastedText(pastedText);
+  const environment = useExecutionEnvironment();
   const { mode } = activeRuntime();
   const designUnsupported = unsupportedReasonOf(mode, "design");
   const worldBossUnsupported = unsupportedReasonOf(mode, "worldBoss");
 
   return (
-    <main className="picker">
+    <main className="picker" data-runtime-state={environment.state}>
       <header className="picker-header">
         <p className="wordmark">kumuzu</p>
         <h1>お題を開く</h1>
-        <p>
-          お題を読み、AWS
-          のサービスを置いてつなぎ、データを流して確かめます。構成は下の実行環境で動きます。
-        </p>
+        <p>AWS のサービスをつないで、送ったデータがどこに届くかを確かめましょう。</p>
       </header>
 
-      <ExecutionModePanel />
+      <ExecutionModePanel environment={environment} />
 
       <section aria-labelledby="builtin-heading">
         <h2 id="builtin-heading">収録お題</h2>
