@@ -7,13 +7,24 @@ type InputFormProps = {
   design: Design;
   sampleInput: string;
   busy: boolean;
+  guided?: boolean;
+  highlight?: boolean;
   onSend: (nodeId: string, payload: string) => void;
 };
 
-export const InputForm = ({ design, sampleInput, busy, onSend }: InputFormProps) => {
+export const InputForm = ({
+  design,
+  sampleInput,
+  busy,
+  onSend,
+  guided,
+  highlight,
+}: InputFormProps) => {
   const [selectedNodeId, setSelectedNodeId] = useState("");
   const [payload, setPayload] = useState(sampleInput);
-  const target = design.nodes.find((node) => node.id === selectedNodeId) ?? design.nodes[0];
+  const target = guided
+    ? design.nodes.find((n) => n.kind === "snsTopic")
+    : (design.nodes.find((node) => node.id === selectedNodeId) ?? design.nodes[0]);
 
   return (
     <section className="run-section" aria-labelledby="input-heading">
@@ -27,7 +38,11 @@ export const InputForm = ({ design, sampleInput, busy, onSend }: InputFormProps)
         <>
           <label className="field">
             <span>入力先</span>
-            <select value={target.id} onChange={(event) => setSelectedNodeId(event.target.value)}>
+            <select
+              disabled={guided}
+              value={target.id}
+              onChange={(event) => setSelectedNodeId(event.target.value)}
+            >
               {design.nodes.map((node) => (
                 <option key={node.id} value={node.id}>
                   {node.label}（{SERVICE_KIND_LABEL[node.kind]}）
@@ -47,6 +62,7 @@ export const InputForm = ({ design, sampleInput, busy, onSend }: InputFormProps)
           <button
             type="button"
             className="primary"
+            data-highlight={highlight || undefined}
             disabled={busy || payload === ""}
             onClick={() => onSend(target.id, payload)}
           >

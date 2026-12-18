@@ -15,10 +15,15 @@ const steps = [
 ];
 type ChallengePickerProps = {
   onOpen: (challenge: Challenge) => void;
+  onStartGuide: () => void;
   onOpenWorldBoss: () => void;
 };
 
-export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProps) => {
+export const ChallengePicker = ({
+  onOpen,
+  onOpenWorldBoss,
+  onStartGuide,
+}: ChallengePickerProps) => {
   const choices = useRef<HTMLHeadingElement>(null);
   const guide = useRef<HTMLDialogElement>(null);
   const [help, setHelp] = useState(false);
@@ -55,7 +60,10 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
             データを流そう。どこに届くか、予想できる？
           </p>
           <div className="actions">
-            <button className="start" onClick={() => choices.current?.focus()}>
+            <button className="start" onClick={onStartGuide} disabled={designUnsupported !== null}>
+              ガイドで注文を届ける <span aria-hidden="true">→</span>
+            </button>
+            <button onClick={() => choices.current?.focus()}>
               お題を選ぶ <span aria-hidden="true">→</span>
             </button>
           </div>
