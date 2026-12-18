@@ -1,5 +1,4 @@
 import type { Design } from "../../../domain/orders/design.ts";
-import { snapshotDesign } from "../../../domain/orders/designSnapshot.ts";
 import { InputForm } from "./InputForm.tsx";
 import { QueueObservations } from "./QueueObservations.tsx";
 import { RunHistoryList } from "./RunHistoryList.tsx";
@@ -29,7 +28,7 @@ export const RunPanel = ({ design, sampleInput }: RunPanelProps) => {
         busy={history.busy}
         onReceive={(nodeId) => void history.receiveFrom(design, nodeId)}
       />
-      <RunHistoryList records={history.records} current={snapshotDesign(design)} />
+      <RunHistoryList records={history.records} />
     </section>
   );
 };

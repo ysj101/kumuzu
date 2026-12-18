@@ -75,7 +75,7 @@ test("狭い画面でもサービスと接続は構成図の中でスクロー�
   });
 });
 
-test("長い入力でも受付と受信を別々に読み取れ、実行時の構成を開ける", async () => {
+test("長い入力でも受付と受信を別々に読み取れる", async () => {
   await inBrowser("history-mobile", async (scene) => {
     const { page } = scene;
     await page.setViewportSize({ width: 375, height: 812 });
@@ -95,7 +95,7 @@ test("長い入力でも受付と受信を別々に読み取れ、実行時の�
     await result.getByText(/未確認/).waitFor();
     await result.getByRole("button", { name: "受信して調べる" }).click();
     await result.getByText(payload, { exact: true }).waitFor();
-    await history.getByText("現在と同じ構成で実行").first().click();
+    assert.equal(await history.locator("details").count(), 0);
     for (const region of [history, result]) {
       assert.ok(await region.evaluate((el) => el.scrollWidth <= el.clientWidth));
     }

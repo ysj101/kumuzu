@@ -78,11 +78,9 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     assert.equal(await orders.observationOf("audit"), "unobserved");
     assert.match(await orders.receive("audit"), new RegExp(second));
 
-    const older = page.locator("details.run-configuration[data-same-as-current=false]").last();
-    await older.locator("summary").click();
-    assert.deepEqual(await older.locator("li").allInnerTexts(), [
-      "orders（SNS トピック） → shipping（SQS キュー）",
-    ]);
+    const history = page.getByRole("region", { name: "実行履歴" });
+    await history.getByText(first).first().waitFor();
+    assert.equal(await history.locator("details").count(), 0);
 
     await page
       .locator(".connection-label", { hasText: "audit" })
