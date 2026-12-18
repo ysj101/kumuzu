@@ -84,3 +84,31 @@ test("長い入力でも受付と受信を別々に読み取れ、実行時の�
     }
   });
 });
+
+test("ブラウザの履歴でお題をたどり、モードを維持して要件をURLに載せず復元する", async () => {
+  await inBrowser("challenge-paths", async (scene) => {
+    const { page, origin } = scene;
+    await openInBrowserMode(scene);
+    await page.getByRole("button", { name: /注文を配送担当/ }).click();
+    assert.equal(page.url(), origin + "/challenges/orders/?mode=browser");
+    await page.goBack();
+    await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    assert.equal(page.url(), origin + "/challenges/world-boss/?mode=browser");
+    await page.getByRole("button", { name: "構成を自分で試す" }).click();
+    assert.equal(page.url(), origin + "/challenges/world-boss/design/?mode=browser");
+    await page.goBack();
+    await page.getByRole("button", { name: "構成を自分で試す" }).waitFor();
+    await page.goForward();
+    await page.getByRole("button", { name: "参照の同期構成を読み込む" }).waitFor();
+    await page.getByRole("button", { name: "お題を選び直す" }).click();
+    assert.equal(page.url(), origin + "/?mode=browser");
+    await page.getByRole("textbox", { name: "要件文を貼り付ける" }).fill("非公開の要件");
+    await page.getByRole("button", { name: "この要件で設計を始める" }).click();
+    assert.equal(page.url(), origin + "/challenges/custom/?mode=browser");
+    await page.reload();
+    await page.getByRole("heading", { name: "非公開の要件" }).waitFor();
+    await page.goBack();
+    await page.goForward();
+    await page.getByRole("heading", { name: "非公開の要件" }).waitFor();
+  });
+});
