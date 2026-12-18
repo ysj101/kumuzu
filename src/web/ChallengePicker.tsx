@@ -130,9 +130,6 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
                 >
                   <span className="challenge-row-title">{challenge.title}</span>
                   <span className="challenge-row-goal">{challenge.goal}</span>
-                  {challenge.followUp !== null && (
-                    <span className="challenge-row-tag">追加要件あり</span>
-                  )}
                   {designUnsupported !== null && (
                     <span className="challenge-row-unsupported">{designUnsupported}</span>
                   )}

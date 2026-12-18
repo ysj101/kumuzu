@@ -231,14 +231,6 @@ button.quiet {
   font-size: 12px;
 }
 
-.challenge-row-tag {
-  padding: 0 var(--space-2);
-  border: 1px dashed var(--unconfirmed);
-  border-radius: var(--radius);
-  color: var(--unconfirmed);
-  font-size: 12px;
-}
-
 .picker textarea {
   width: 100%;
   padding: var(--space-3);
