@@ -1,15 +1,21 @@
-import { StepArt } from "../Workshop.tsx";
-import type { Challenge } from "../../domain/challenge.ts";
+import { StepArt } from "./Workshop.tsx";
+import type { Challenge } from "../domain/challenge.ts";
 
 import "./requirements.css";
 
 export type RequirementPanelProps = {
-  challenge: Challenge;
+  challenge: Pick<Challenge, "title" | "goal" | "constraints" | "followUp">;
   followUp: boolean;
   onChangeStep: (followUp: boolean) => void;
+  note: string;
 };
 
-export const RequirementPanel = ({ challenge, followUp, onChangeStep }: RequirementPanelProps) => (
+export const RequirementPanel = ({
+  challenge,
+  followUp,
+  onChangeStep,
+  note,
+}: RequirementPanelProps) => (
   <aside className="requirement" aria-label="お題の要件">
     <p className="eyebrow">
       <StepArt index={0} />
@@ -45,9 +51,6 @@ export const RequirementPanel = ({ challenge, followUp, onChangeStep }: Requirem
         </button>
       </div>
     )}
-    <p className="requirement-note">
-      達成したかどうかは、要件を決めた人が判断します。KUZUMU
-      が示すのは、構成・流した入力・観察した結果です。
-    </p>
+    <p className="requirement-note">{note}</p>
   </aside>
 );

@@ -1,10 +1,11 @@
 import { useState } from "react";
+import type { Challenge } from "../../domain/challenge.ts";
 import { EMPTY_DESIGN, type Design } from "../../domain/orders/design.ts";
 import { DesignCanvas } from "./design/DesignCanvas.tsx";
 import { useAppliedDesign } from "./design/useAppliedDesign.ts";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import { WorkbenchHeader } from "../WorkbenchHeader.tsx";
-import { RequirementPanel, type RequirementPanelProps } from "./RequirementPanel.tsx";
+import { RequirementPanel, type RequirementPanelProps } from "../RequirementPanel.tsx";
 import { RunPanel } from "./runs/RunPanel.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 
@@ -13,7 +14,14 @@ import { useRunHistory } from "./runs/useRunHistory.ts";
 import { guideStep } from "./guideProgress.ts";
 import { OrderGuide } from "./OrderGuide.tsx";
 
-type WorkbenchProps = RequirementPanelProps & { guided: boolean; onLeave: () => void };
+const REQUIREMENT_NOTE =
+  "達成したかどうかは、要件を決めた人が判断します。KUZUMU が示すのは、構成・流した入力・観察した結果です。";
+
+type WorkbenchProps = Omit<RequirementPanelProps, "challenge" | "note"> & {
+  challenge: Challenge;
+  guided: boolean;
+  onLeave: () => void;
+};
 
 export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) => {
   const environment = useExecutionEnvironment();
@@ -31,7 +39,7 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
         {step ? (
           <OrderGuide step={step} onChangeStep={requirements.onChangeStep} />
         ) : (
-          <RequirementPanel {...requirements} />
+          <RequirementPanel {...requirements} note={REQUIREMENT_NOTE} />
         )}
         <DesignCanvas
           step={step}
