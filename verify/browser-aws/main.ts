@@ -5,7 +5,7 @@ import {
   ListQueuesCommand,
   SQSClient,
 } from "@aws-sdk/client-sqs";
-import { probe } from "../../spike/browser-moto/probe.ts";
+import { probe } from "./probe.ts";
 import { STARTUP_STAGE_LABEL, type AwsService } from "../../src/browserAws/awsWorkerProtocol.ts";
 import {
   startAwsWorker,

@@ -6,7 +6,7 @@
 
 ### 1. [#48] AWS Emulator と Moto のブラウザ適性を測り、verify-kumuzu を用意する
 
-- 仕様参照: spec.md §3・6、docs/browser-wasm-spike.md、spike/browser-moto/、.cursor/skills/verify-kumuzu/
+- 仕様参照: spec.md §3・6、docs/browser-wasm-spike.md、.cursor/skills/verify-kumuzu/
 - 範囲: この worktree の RPM 調査、SDK 検証、起動計測、Docker 注文配送と Moto の画面操作、Issue 計画。製品 UI への接続は含めない。
 - 完了条件: 検証ページで 19 コマンドの結果、条件失敗、許可取消後の配送差分が読める。cold/warm 各 3 回の記録と注文 ID 受信の画像が残る。
 - 依存: なし
@@ -27,14 +27,14 @@
 
 ### 4. [#51] Moto と SDK ハンドラを専用 Web Worker で起動する
 
-- 仕様参照: docs/browser-wasm-spike.md「再現」、spike/browser-moto/{main.ts,bridge.py,probe.ts}
+- 仕様参照: docs/browser-wasm-spike.md「再現」、src/browserAws/bridge.py、verify/browser-aws/{main.ts,probe.ts}
 - 範囲: 3 サービスを一つの Worker に置き、要求 ID、応答、例外、起動段階、破棄を扱う。架空の署名を使い AWS 通信を行わない。製品のシナリオは扱わない。
 - 完了条件: 検証ページで起動中も操作でき、Worker 経由で 27 件の検査と Policy 差分を見られる。破棄して開き直すと旧キューが残らない。
 - 依存: 1（#48）
 
 ### 5. [#52] Pyodide と wheel を固定して再取得を減らす
 
-- 仕様参照: docs/browser-wasm-spike.md「計測」、spike/browser-moto/measure.ts
+- 仕様参照: docs/browser-wasm-spike.md「計測」、scripts/browserAws/measure.ts
 - 範囲: 必要な配布物の版・ハッシュ・ライセンスを確認し、同一オリジンで提供する。版別キャッシュと破損時の再取得を実装する。全画面のオフライン対応は含めない。
 - 完了条件: 初回と再訪の時間・転送量を各 3 回比較できる。再訪で同じ大型 wheel の再転送がなく、配布物の版を変えると新しい版で起動する。
 - 依存: 4（#51）

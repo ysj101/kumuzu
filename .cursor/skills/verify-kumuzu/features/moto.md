@@ -1,17 +1,11 @@
 # ブラウザ内 Moto
 
-## Sub-features
+`pnpm browser-aws:vendor` と `pnpm dev:web` のあと、別端末で以下を実行する。
 
-Pyodide 起動、インストール、WSGI 初期化、SDK 互換性、追加のポリシー検査。
+```sh
+node .cursor/skills/verify-kumuzu/scripts/drive.ts aws-worker
+```
 
-## How to get to it (user POV)
+http://127.0.0.1:5173/verify/browser-aws/ で起動中の操作、API 検査、開き直した後にキューが残らないことを確認する。出力の passed と count が一致し、amazonaws.com への通信が 0 件であることを確認する。既知の差分は notes に出る。
 
-専用 Vite の http://127.0.0.1:5199/spike/browser-moto/ を開く。自動実行され、時間とコマンドごとの結果が並ぶ。
-
-## Driving it with Playwright
-
-drive.ts moto は body の data-result または data-error を最大 180 秒待ち、全画面を保存する。27 件のチェックと Policy 行を読む。数値比較は計測コマンドの JSON を使う。
-
-## Gotchas
-
-初回は外部配布物を取得する。更新すると状態が消える。Policy 解除後の配送は既知差分で、27 件の API 検査とは別に表示する。製品のお題画面はまだ Docker 版のみ。
+起動時間と転送量は `pnpm browser-aws:measure` で初回と再訪を各 3 回計測する。

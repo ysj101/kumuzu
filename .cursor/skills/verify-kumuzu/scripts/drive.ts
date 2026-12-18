@@ -5,7 +5,6 @@ import { chromium, type Locator, type Page } from "playwright";
 const mode = process.argv[2];
 const modes = [
   "docker",
-  "moto",
   "browser-mode",
   "browser-runner",
   "docker-down",
@@ -62,16 +61,6 @@ async function order(page: Page) {
   await button("受信して調べる").click();
   await result.getByText(payload, { exact: true }).waitFor();
   await capture(page, "03-received");
-}
-
-async function moto(page: Page) {
-  await page.goto("http://127.0.0.1:5199/spike/browser-moto/");
-  await page.waitForSelector("body[data-result],body[data-error]", { timeout: 180000 });
-  await capture(page, "result");
-  const result = await page.locator("body").getAttribute("data-result");
-  if (!result || JSON.parse(result).failed || JSON.parse(result).count < 19)
-    throw Error(await page.locator("pre").innerText());
-  console.log(result);
 }
 
 // ?mode=browser では、/api にもローカル実行部にも送らずに準備中を示す
@@ -635,7 +624,6 @@ const scenarios: Record<string, (page: Page) => Promise<void>> = {
   "distribution-cache": distributionCache,
   "aws-worker": awsWorker,
   docker: order,
-  moto,
   "browser-mode": browserMode,
   "browser-runner": browserRunner,
   "docker-down": dockerDown,

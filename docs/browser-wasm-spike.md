@@ -6,21 +6,26 @@
 
 ## 再現
 
-Node 24.19.0、pnpm 10.30.2、Vite 8.3.8、計測時は Playwright 1.66.0、headless Chromium 159.0.8154.6（手元の headless shell 1255 を CHROME で指定）。SDK は SQS/SNS 3.1183.0、DynamoDB 3.1184.0。ネットワークの速度制限なし。再実行用には同じ Chromium 1255 を既定で選ぶ Playwright 1.65.2 を固定した。
+以下の計測値は試作時の記録。現行版は Web Worker とローカル配布物を使うため、計測条件が異なる。
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm exec playwright install chromium  # 手元の実行ファイルを CHROME で指定する場合は不要
-pnpm spike:browser-moto
-# 画面だけを開く場合（上の計測終了後）
-pnpm spike:browser-moto --serve
-# http://127.0.0.1:5199/spike/browser-moto/
+pnpm exec playwright install chromium
+pnpm browser-aws:vendor
+pnpm dev:web
+# 別端末で実行
+node .cursor/skills/verify-kumuzu/scripts/drive.ts aws-worker
+pnpm browser-aws:measure
 ```
 
-- [measure.ts](../spike/browser-moto/measure.ts) は独立した Vite dev server と依存キャッシュを使う。本体のエントリや /api プロキシは不要。計測時は終了時に両プロセスを閉じ、--serve は Ctrl+C で終了する。PNG と JSON は gitignore 対象の `.verify-evidence/<時刻>/` に残る。今回の採用分は 1797116252563。途中で他の Vite とキャッシュが競合し 504 Outdated Optimize Dep になった予備測定は除外し、分離後に全組を取り直した。
+### 試作時の条件
+
+Node 24.19.0、pnpm 10.30.2、Vite 8.3.8、計測時は Playwright 1.66.0、headless Chromium 159.0.8154.6（手元の headless shell 1255 を CHROME で指定）。SDK は SQS/SNS 3.1183.0、DynamoDB 3.1184.0。ネットワークの速度制限なし。再実行用には同じ Chromium 1255 を既定で選ぶ Playwright 1.65.2 を固定した。
+
+- `measure.ts` は独立した Vite dev server と依存キャッシュを使う。本体のエントリや /api プロキシは不要。計測時は終了時に両プロセスを閉じ、--serve は Ctrl+C で終了する。PNG と JSON は gitignore 対象の `.verify-evidence/<時刻>/` に残る。今回の採用分は 1797116252563。途中で他の Vite とキャッシュが競合し 504 Outdated Optimize Dep になった予備測定は除外し、分離後に全組を取り直した。
 - devDependency の playwright は実ブラウザ操作と CDP 計測用。pyodide 0.29.3 は CDN 上の同版ローダーを TypeScript で検査するために使う。本体の実行依存の追加はない。
-- [main.ts](../spike/browser-moto/main.ts) で jsDelivr から CPython 3.13 WASM を起動。[Pyodide のパッケージ読み込み](https://pyodide.org/en/stable/usage/loading-packages.html) に従い cryptography、ssl、PyYAML、MarkupSafe 等は配布済み WASM を使い、micropip で Moto 5.2.7、Flask、flask-cors、py-partiql-parser 0.6.3、docker を導入。docker は DynamoDB 関連の Python パッケージで、デーモンへの接続は不要。PyPI 側の推移依存は未固定でネット接続が必要。
-- 初回は `moto/moto_server/werkzeug_app.py` の import で `ModuleNotFoundError: No module named 'flask_cors'`。flask-cors を追加して解決。[Moto の WSGI 実装](https://github.com/getmoto/moto/blob/5.2.7/moto/moto_server/werkzeug_app.py) の create_backend_app をサービスごとに一度生成し、[bridge.py](../spike/browser-moto/bridge.py) の Werkzeug Client.open で呼ぶ。Python HTTP サーバや TCP ソケットは起動しない。
+- `main.ts` で jsDelivr から CPython 3.13 WASM を起動。[Pyodide のパッケージ読み込み](https://pyodide.org/en/stable/usage/loading-packages.html) に従い cryptography、ssl、PyYAML、MarkupSafe 等は配布済み WASM を使い、micropip で Moto 5.2.7、Flask、flask-cors、py-partiql-parser 0.6.3、docker を導入。docker は DynamoDB 関連の Python パッケージで、デーモンへの接続は不要。PyPI 側の推移依存は未固定でネット接続が必要。
+- 初回は `moto/moto_server/werkzeug_app.py` の import で `ModuleNotFoundError: No module named 'flask_cors'`。flask-cors を追加して解決。[Moto の WSGI 実装](https://github.com/getmoto/moto/blob/5.2.7/moto/moto_server/werkzeug_app.py) の create_backend_app をサービスごとに一度生成し、`bridge.py` の Werkzeug Client.open で呼ぶ。Python HTTP サーバや TCP ソケットは起動しない。
 - SDK の requestHandler.handle が署名済みリクエストのメソッド、ホスト、パス、ヘッダー、本文を JSON 経由で渡し、HTTP ステータス、ヘッダー、UTF-8 バイト列を返す。サービスのホスト名は WSGI 内の解釈用。署名値の生成には実行時の乱数だけを使い、AWS へのネットワーク送信はない。汎用のストリームや URL クエリの転送は未実装。
 
 ## 計測
@@ -56,7 +61,7 @@ docker run --rm --entrypoint cat kumuzu-aws-emulator /usr/bin/aws-emulator | hea
 
 ## SDK と互換性
 
-[src/runner/emulatorGateway.ts](../src/runner/emulatorGateway.ts) と [emulatorWorldBossStore.ts](../src/runner/worldBoss/emulatorWorldBossStore.ts) が全発行箇所。scripts 配下は起動管理や検証で既存処理を使い、独自の SDK コマンドはない。既存の [世界ボス戦の事前調査](world-boss-emulator-verification.md) にある単独の UpdateItem は現行 runner では使わない。[probe.ts](../spike/browser-moto/probe.ts) の合格は記載した入力での結果を指す。
+[src/runner/emulatorGateway.ts](../src/runner/emulatorGateway.ts) と [emulatorWorldBossStore.ts](../src/runner/worldBoss/emulatorWorldBossStore.ts) が全発行箇所。scripts 配下は起動管理や検証で既存処理を使い、独自の SDK コマンドはない。既存の [世界ボス戦の事前調査](world-boss-emulator-verification.md) にある単独の UpdateItem は現行 runner では使わない。[probe.ts](../verify/browser-aws/probe.ts) の合格は記載した入力での結果を指す。
 
 | サービス・コマンド | 現行の入力・意味 | Chromium の確認結果 |
 |---|---|---|
