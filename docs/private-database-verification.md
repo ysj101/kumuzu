@@ -1,0 +1,83 @@
+# EC2 の実機確認（注文データベースをインターネットから隠す）
+
+Issue #131 の記録。お題「注文データベースをインターネットから隠す」（#130）が使う EC2 の操作が、ブラウザ版の Moto とローカルの AWS Emulator で動くかを確かめた。
+
+確認日は 2026-12-19。確認した版は次のとおり。
+
+- AWS Emulator 1.0.1046（2026-12-04 公開、コミット `b781565bf7905b502dfd7e495b136ef677cac3cc`）。手元のイメージの版は `docker run --rm --entrypoint aws-emulator kumuzu-aws-emulator -v` で表示できる
+- ブラウザ版の Moto は配布物 `pyodide-0.29.3-moto-5.2.7-r1`（Moto 5.2.7）
+- SDK は `@aws-sdk/client-ec2` 3.1192.0
+
+## 確認方法
+
+```bash
+pnpm browser-aws:vendor        # 配布物が無いときだけ必要
+pnpm test:moto                 # ブラウザ版の Moto
+pnpm emulator:start
+pnpm test:integration          # AWS Emulator
+```
+
+EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` と `node --test test/integration/test_emulator_ec2.ts`。
+
+二つの実行環境に、同じ契約テスト（`test/ec2_contract.ts`）を通す。
+
+- ブラウザ版の Moto（`test/moto/test_moto_ec2.ts`）は、ブラウザの Worker と同じ配布物と同じ受け渡し口（`src/browserAws/bridge.py`）を Node の Pyodide に読み込み、SDK の送信を `browserAwsClientConfig("ec2", …)` で渡す（`test/moto/node_moto.ts`）
+- AWS Emulator（`test/integration/test_emulator_ec2.ts`）は、`pnpm emulator:start` のコンテナに、エミュレーターが書き出した認証情報と証明書で署名して送る。起動していなければ `pnpm emulator:start` を案内して失敗する
+
+試験はそれぞれ自分の VPC を作り、終わったら中身ごと消す。インスタンスを終了して `terminated` になるまで待ち、経路表の関連付けを外して経路表を消し、インターネットゲートウェイを外して消し、サブネット、VPC の順に消す。試験を流したあとのエミュレーターには、既定の VPC とそのインターネットゲートウェイだけが残ることを確かめた。
+
+試験のほかに、同じ SDK で各操作を一度ずつ呼んで応答を見た。下の表で「試験なし」と書いた行は、その一度の観察だけによる。
+
+## ブラウザ版の受け渡し
+
+- 変更前の `bridge.py` は SQS・SNS・DynamoDB の三つしか用意しておらず、`ec2` を渡すと `KeyError: 'ec2'` で失敗した。受け渡しのサービス一覧（`src/browserAws/awsWorkerProtocol.ts` の `awsServiceSchema`）も三つに限っていた。どちらにも `ec2` を加えた
+- Moto の EC2 は、配布物に wheel を足さずに Pyodide の上で読み込めた
+- EC2 は SNS と同じ Query プロトコル（フォーム形式の本文に `Action`）なので、`src/browserAws/sdkRequestHandler.ts` の受け渡しは変えずに通った
+- EC2 の読み込みは重い。起動時に読み込むと、EC2 を使わない既存のお題まで起動が遅くなる。そこで `bridge.py` は、SQS・SNS・DynamoDB を今までどおり起動時に用意し、EC2 は最初の呼び出しで用意する。既存のお題の起動の重さは変わらない。EC2 を使うお題では、最初の EC2 の呼び出しだけが読み込みのぶん遅い
+
+## 観察したこと
+
+| 操作 | ブラウザ版の Moto | AWS Emulator | 試験 |
+|---|---|---|---|
+| `CreateVpc`（`10.0.0.0/16`） | 成功。`State` は `available` | 成功。`State` は `pending`。そのまま続けてサブネットを作れる | あり |
+| `CreateSubnet`（VPC の範囲内） | 成功 | 成功 | あり |
+| `CreateSubnet`（VPC の範囲外、`192.168.0.0/24`） | `InvalidSubnet.Range` で断られる | 同じ | あり |
+| `CreateSubnet`（既存のサブネットと重なる範囲） | `InvalidSubnet.Conflict` で断られる | 同じ | 試験なし |
+| `DescribeSubnets`（`vpc-id` で絞る） | その VPC のサブネットだけを返す | 同じ | あり |
+| `CreateInternetGateway` → `AttachInternetGateway` | 成功。`DescribeInternetGateways` の `Attachments` にその VPC が入る | 同じ | あり |
+| `CreateRouteTable` | 成功。VPC の範囲を `local` へ送る経路を最初から持つ | 同じ | あり |
+| `CreateRoute`（`0.0.0.0/0` → インターネットゲートウェイ） | 成功 | 同じ | あり |
+| `AssociateRouteTable` | 成功。`AssociationId` が返る | 同じ | あり |
+| `DescribeRouteTables`（`association.subnet-id` で絞る） | 関連付けたサブネットでは、その経路表（`local` と `0.0.0.0/0` → インターネットゲートウェイ）を返す。関連付けていないサブネットでは空 | 同じ | あり |
+| `DescribeRouteTables`（`vpc-id` で絞る） | メイン経路表（`Main` が真、サブネットの関連付けなし、`local` の経路だけ）と、作った経路表を返す | 同じ | 試験なし |
+| `DisassociateRouteTable` | 成功。以後、そのサブネットで絞っても空 | 同じ | あり |
+| `DescribeImages`（所有者 `amazon`） | Moto が持つ一覧を返す（先頭は Windows Server） | エミュレーターが持つ一覧を返す（先頭は Amazon Linux）。ID は Moto と違う | あり（試験は先頭の ID で起動する） |
+| `RunInstances`（サブネットを指定） | 成功。応答の `State` は `pending`、プライベートアドレスはサブネットの範囲内 | 同じ | あり |
+| `RunInstances`（存在しないマシンイメージの ID） | 成功 | 成功 | 試験なし |
+| 起動直後の `DescribeInstances` | `SubnetId` と `VpcId` は指定どおり。`State` は `running` | `SubnetId` と `VpcId` は指定どおり。`State` は `pending` | あり（所属だけ） |
+| `TerminateInstances` | 成功。直後の `DescribeInstances` で `terminated` | 成功。直後は `shutting-down`。問い合わせを繰り返すと `terminated` になる | あり（`terminated` になるまで待つ） |
+| 終了したインスタンスの `DescribeInstances` | `SubnetId` と `VpcId` を残す。`subnet-id` で絞ると返る | `SubnetId` と `VpcId` が空になる。`subnet-id` で絞っても返らない | 試験なし |
+| `CreateTags`（VPC・サブネット・インターネットゲートウェイ・経路表・インスタンス） | 成功 | 同じ | あり |
+| タグで絞った `DescribeVpcs`・`DescribeSubnets`・`DescribeInternetGateways`・`DescribeRouteTables`・`DescribeInstances` | それぞれ、タグを付けた要素だけを返す。タグの無いサブネットは返らない | 同じ | あり |
+| `CreateVpc` の `TagSpecifications` | 成功。応答にタグが入る | 同じ | 試験なし |
+| 終了していないインスタンスがあるサブネットの `DeleteSubnet` | 成功（サブネットが消える） | `DependencyViolation` で断られる | 試験なし |
+| サブネットが残っている VPC の `DeleteVpc` | `DependencyViolation` で断られる | 同じ | 試験なし |
+| 既定の VPC | `172.31.0.0/16` の既定の VPC がある | 同じ | 試験なし |
+| 要素の ID | 乱数の 16 進 | 0 で埋めた 16 進（例 `vpc-000000000000000df`）。作るたびに値が増えていた | 試験なし |
+
+## 二つの実行環境の差と、お題にとっての意味
+
+- **AWS Emulator は EC2 を扱える。** 上の操作はすべて両方で通った。お題はブラウザ版とローカルの両方で出せる
+- **状態が変わる速さが違う。** エミュレーターは VPC を `pending`、起動直後のインスタンスを `pending`、終了直後を `shutting-down` で返す。Moto はすぐに `available`・`running`・`terminated` を返す。反映（#134）は、VPC が `pending` のままでも続けてよい（両方でサブネットを作れた）。片付けはインスタンスが `terminated` になるまで待つ
+- **終了したインスタンスの所属が違う。** Moto は終了後も所属を返し、エミュレーターは消す。読み戻し（#135）で終了したインスタンスを状態で除かないと、Moto でだけ終了したサーバーがサブネットに残って見える。状態で絞る `instance-state-name` は確かめていない
+- **消す順序の厳しさが違う。** エミュレーターは、終了していないインスタンスのあるサブネットを消させない。Moto は消す。Moto で通る後始末がエミュレーターで落ちることがあるので、後始末の順序はエミュレーターで確かめる
+- **マシンイメージの一覧が違う。** 両方に共通の ID は無い。どちらも存在しない ID で起動できた。`DescribeImages` で選ぶか、固定の ID を使うかは #134 で決める
+- **インターネットへの経路の読み方は同じ。** サブネットで絞った `DescribeRouteTables` に `0.0.0.0/0` → インターネットゲートウェイの経路があれば、そのサブネットはインターネットへ出られる。空なら明示の関連付けが無い。AWS の仕様では、そのサブネットはメイン経路表を使う。ここで確かめたのは、メイン経路表が `local` の経路だけを持つことまで。kumuzu がメイン経路表に経路を足さない限り、空は「経路なし」と読める
+
+## 確認していないこと
+
+- 本物のブラウザの Worker での EC2 の呼び出し。試験は、同じ配布物と `bridge.py` を Node の Pyodide に読み込んで行った。Worker 側の変更はサービス一覧に `ec2` を加えたことだけ
+- ターミナルの 1 行表示での EC2 の見え方（コードからは、操作名は本文の `Action` から出て、対象は空になると読める。推測）
+- 誤った署名での EC2 の呼び出しの拒否
+- 状態で絞る `DescribeInstances`（`instance-state-name`）
+- Linux と Windows での AWS Emulator の起動（macOS でだけ実行した）

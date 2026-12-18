@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { EC2Client } from "@aws-sdk/client-ec2";
 import { SNSClient } from "@aws-sdk/client-sns";
 import { SQSClient } from "@aws-sdk/client-sqs";
 import { loadPyodide } from "pyodide";
@@ -65,6 +66,10 @@ export const rawMotoGateway = (): MessagingGateway =>
       sns: new SNSClient(browserAwsClientConfig("sns", sendToMoto)),
     }),
   });
+
+// ブラウザ版と同じ受け渡しで、Moto の EC2 を操作する
+export const motoEc2Client = async (): Promise<EC2Client> =>
+  new EC2Client(browserAwsClientConfig("ec2", sendToMoto));
 
 // ブラウザ版（src/browserAws/browserAws.ts）と同じ組み立ての窓口
 export const browserMotoGateway = (): MessagingGateway =>

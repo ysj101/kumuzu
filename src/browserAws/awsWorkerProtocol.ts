@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const awsServiceSchema = z.enum(["sqs", "sns", "dynamodb"]);
+export const awsServiceSchema = z.enum(["sqs", "sns", "dynamodb", "ec2"]);
 export type AwsService = z.infer<typeof awsServiceSchema>;
 
 export const startupStageSchema = z.enum(["loadingPython", "installingPackages", "startingMoto"]);
