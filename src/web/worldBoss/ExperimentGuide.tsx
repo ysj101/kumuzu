@@ -43,7 +43,7 @@ export const ExperimentGuide = ({ experiment, record, execution }: ExperimentGui
               <span className="guide-mark">{STEP_MARK[state]}</span>
               <span>
                 {step.instruction}
-                {step.automatic && step.done && "（実験を選んだときに済ませました）"}
+                {step.automatic && step.done && "（開始時に自動で設定）"}
                 {step.inapplicableReason !== null && (
                   <span className="guide-skipped">
                     適用不能なので行いません：{step.inapplicableReason}

@@ -30,8 +30,7 @@ export type MenuExperiment = {
 export const E1_NORMAL_EXPERIMENT: MenuExperiment = {
   id: "E1",
   title: "正常系",
-  question:
-    "アオイが 1 回攻撃したあと、DB の確定HP と、アオイとレンの端末の表示HP はそれぞれいくつになるか。",
+  question: "アオイが1回攻撃すると、DBと2人の端末のHPはどうなる？",
   procedure: {
     initialHp: 3,
     steps: [
@@ -47,8 +46,7 @@ export const E1_NORMAL_EXPERIMENT: MenuExperiment = {
 export const E2_LAST_HIT_EXPERIMENT: MenuExperiment = {
   id: "E2",
   title: "最後の一撃",
-  question:
-    "残りHP 1 のボスを、アオイ、レンの順に押す。実験装置がアオイの攻撃だけを受付の手前で止めると、「最後の一撃」は誰のものになるか。",
+  question: "アオイ、レンの順に攻撃。アオイの攻撃だけ受付前で止めると、誰が勝つ？",
   procedure: {
     initialHp: 1,
     steps: [
@@ -67,8 +65,7 @@ export const E2_LAST_HIT_EXPERIMENT: MenuExperiment = {
 export const E3_WORKER_STOP_EXPERIMENT: MenuExperiment = {
   id: "E3",
   title: "集計停止",
-  question:
-    "集計ワーカーを止めているあいだにアオイが攻撃すると、アオイの端末には何が表示され、DB の確定HP はいくつになるか。再開すると、どう変わるか。",
+  question: "集計を止めてアオイが攻撃。再開の前後で端末の表示と確定HPはどう変わる？",
   procedure: {
     initialHp: 3,
     steps: [
@@ -90,8 +87,7 @@ export const E3_WORKER_STOP_EXPERIMENT: MenuExperiment = {
 export const E4_DELAYED_DISPLAY_EXPERIMENT: MenuExperiment = {
   id: "E4",
   title: "片側の表示遅延",
-  question:
-    "残りHP 1 のボスをレンが討伐する。実験装置がアオイへの通知だけを保留すると、DB、レンの端末、アオイの端末は、それぞれ何を示すか。",
+  question: "レンが討伐。アオイへの通知だけ遅らせると、DBと2人の端末のHPはどうなる？",
   procedure: {
     initialHp: 1,
     steps: [

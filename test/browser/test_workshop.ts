@@ -116,7 +116,7 @@ test("ブラウザの履歴でお題をたどり、以前の自由入力を履�
     await page.goBack();
     await page.getByRole("button", { name: "構成を自分で試す" }).waitFor();
     await page.goForward();
-    await page.getByRole("button", { name: "参照の同期構成を読み込む" }).waitFor();
+    await page.getByRole("combobox", { name: "実験メニュー" }).waitFor();
     await page.getByRole("button", { name: "お題を選び直す" }).click();
     assert.equal(page.url(), origin + "/?mode=browser");
     // 自由入力を提供していた時の履歴を再現する。

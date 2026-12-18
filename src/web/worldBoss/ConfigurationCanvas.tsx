@@ -23,6 +23,35 @@ type ConfigurationCanvasProps = {
   onChange: (configuration: WorldBossConfiguration) => void;
 };
 
+function nextStep(configuration: WorldBossConfiguration, problem?: ConfigurationProblem) {
+  if (!problem) return "実験を選ぼう";
+  const node = configuration.nodes.find((item) => item.id === problem.nodeId);
+  if (
+    problem.kind === "missingConnection" &&
+    (node?.kind === "aoiTerminal" || node?.kind === "renTerminal") &&
+    !configuration.connections.some(
+      (line) => line.sourceNodeId === node.id && line.operation === "sendAttack",
+    )
+  ) {
+    return `${node.label}を受付につなごう`;
+  }
+  if (
+    problem.kind === "missingConnection" &&
+    node?.kind === "reception" &&
+    !configuration.connections.some(
+      (line) =>
+        line.operation === "storeAcceptedAttack" ||
+        line.operation === "receiveStoredAttack" ||
+        line.operation === "updateHpConditionally",
+    )
+  ) {
+    return configuration.nodes.some((item) => item.kind === "dynamoDbTable")
+      ? "受付をDynamoDB テーブルにつなごう"
+      : "DynamoDB テーブルを置こう";
+  }
+  return problem.message;
+}
+
 export const ConfigurationCanvas = ({
   configuration,
   problems,
@@ -34,6 +63,11 @@ export const ConfigurationCanvas = ({
   return (
     <section className="design-area" aria-label="構成">
       <CanvasHeading
+        hint={
+          connecting.sourceNodeId || connecting.choice || connecting.refusal
+            ? null
+            : nextStep(configuration, problems[0])
+        }
         nodes={configuration.nodes.length}
         connections={configuration.connections.length}
       />
@@ -44,6 +78,7 @@ export const ConfigurationCanvas = ({
         }
         onLoad={(loaded) => {
           connecting.cancel();
+          connecting.dismissRefusal();
           onChange(loaded);
         }}
       />
@@ -84,7 +119,7 @@ export const ConfigurationCanvas = ({
             <ComponentCard
               key={node.id}
               node={node}
-              problems={problems.filter((problem) => problem.nodeId === node.id)}
+
               connectingRole={connectingRoleOf(connecting.sourceNodeId, node.id)}
               onRename={(label) => onChange(renameResource(configuration, node.id, label))}
               onMove={(position) => onChange(moveComponent(configuration, node.id, position))}

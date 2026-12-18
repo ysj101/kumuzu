@@ -5,33 +5,10 @@
   background: var(--paper);
 }
 
-:where(.world-boss-workbench) .component-card[data-origin="local"][data-state="failed"] {
-  border-color: var(--failed);
-}
-
 :where(.world-boss-workbench) .local-title {
   color: var(--ink);
   font-size: 14px;
   font-weight: 700;
-}
-
-:where(.world-boss-workbench) .local-note {
-  justify-self: start;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--muted);
-  border-radius: var(--radius);
-  color: var(--muted);
-  font-size: 12px;
-}
-
-:where(.world-boss-workbench) .storage-note {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-:where(.world-boss-workbench) .storage-note code {
-  color: var(--ink);
 }
 
 :where(.world-boss-workbench) .text-glyph {
@@ -49,21 +26,6 @@
 
 :where(.world-boss-workbench) .text-glyph[data-origin="aws"] {
   border-style: dashed;
-}
-
-:where(.world-boss-workbench) .component-problems,
-:where(.world-boss-workbench) .problem-list {
-  display: grid;
-  gap: var(--space-1);
-  color: var(--failed);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-:where(.world-boss-workbench) .component-problems li,
-:where(.world-boss-workbench) .problem-list li {
-  padding-left: var(--space-2);
-  border-left: 2px solid var(--failed);
 }
 
 /* 共通の札の幅と並びを上書きするため、クラスを重ねて優先度を上げる */
@@ -232,34 +194,9 @@
   gap: var(--space-2);
 }
 
-:where(.world-boss-workbench) .start-choices {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-3);
-  align-items: start;
-}
-
-:where(.world-boss-workbench) .experiment-list {
-  display: contents;
-}
-
-:where(.world-boss-workbench) .experiment-list li {
-  display: grid;
-  gap: var(--space-1);
-  justify-items: start;
-}
-
-:where(.world-boss-workbench) .experiment-list .hint,
 :where(.world-boss-workbench) .match-board .hint {
   font-size: 12px;
   line-height: 1.5;
-}
-
-:where(.world-boss-workbench) .manual-start {
-  display: grid;
-  gap: var(--space-1);
-  justify-items: start;
 }
 
 :where(.world-boss-workbench) .run-details {
@@ -777,5 +714,96 @@
 @media (max-width: 960px) {
   :where(.world-boss-workbench) .rerun-controls {
     grid-template-columns: 1fr;
+  }
+}
+
+.world-boss-columns .requirement-title,
+.boss-start-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.world-boss-columns .requirement-title svg {
+  width: 32px;
+  height: 32px;
+}
+.world-boss-columns .requirement ul {
+  padding-left: 1.3em;
+  list-style: disc;
+  line-height: 1.8;
+}
+.world-boss-columns .requirement details {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
+}
+.world-boss-columns .requirement summary,
+.boss-examples summary,
+.boss-problems summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  padding-block: 4px;
+}
+.world-boss-columns .requirement details,
+.boss-examples,
+.boss-start-row {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.boss-start-row select,
+.boss-start-row input {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-2);
+}
+.boss-start-row input {
+  width: 6em;
+}
+.boss-examples[open] {
+  flex-basis: 100%;
+}
+.boss-examples button {
+  margin: var(--space-1) var(--space-1) 0 0;
+}
+.boss-problems button {
+  text-align: left;
+  white-space: normal;
+  margin-block: 2px;
+}
+.world-boss-columns .component-card:focus {
+  outline: 3px solid var(--integration);
+  outline-offset: 3px;
+}
+.world-boss-columns .canvas-heading .drag-hint {
+  color: var(--integration);
+  font-weight: 700;
+  font-size: 14px;
+}
+.world-boss-columns .canvas-heading .drag-hint:empty {
+  display: none;
+}
+@media (max-width: 960px) {
+  .world-boss-columns .requirement {
+    padding: 12px 16px;
+    gap: 4px;
+  }
+  .world-boss-columns .requirement details {
+    padding-top: 0;
+  }
+  .world-boss-columns .palette {
+    padding: 8px;
+    gap: 6px;
+  }
+  .world-boss-columns .palette-item {
+    padding: 5px;
+    gap: 5px;
+  }
+  .world-boss-columns .palette-item :is(img, svg, .text-glyph) {
+    width: 28px !important;
+    height: 28px !important;
   }
 }

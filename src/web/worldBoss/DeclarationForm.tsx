@@ -9,10 +9,7 @@ type DeclarationFormProps = {
 };
 
 export const DeclarationForm = ({ draft, onChange }: DeclarationFormProps) => (
-  <section className="declaration" aria-labelledby="declaration-heading">
-    <h2 id="declaration-heading" className="requirement-heading">
-      設計者の宣言（実験の前に書く）
-    </h2>
+  <div className="declaration">
     {DECLARATION_ITEMS.map((item) => (
       <label key={item} className="field">
         <span>{DECLARATION_PROMPT[item]}</span>
@@ -24,8 +21,6 @@ export const DeclarationForm = ({ draft, onChange }: DeclarationFormProps) => (
         />
       </label>
     ))}
-    <p className="requirement-note">
-      採点には使いません。実行を始めるときと、入力を流し直すときに、その時点の宣言を実行に付けて保存します。書かなかった項目は未記入として残ります。実行の一覧と比較で見られます。
-    </p>
-  </section>
+    <p className="requirement-note">実行・再実行時のメモを保存し、履歴で比較できます。</p>
+  </div>
 );

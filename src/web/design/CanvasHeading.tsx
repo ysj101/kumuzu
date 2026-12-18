@@ -18,11 +18,25 @@ export const CanvasTitle = () => (
   </h2>
 );
 
-export function CanvasHeading({ nodes, connections }: { nodes: number; connections: number }) {
+export function CanvasHeading({
+  nodes,
+  connections,
+  hint,
+}: {
+  nodes: number;
+  connections: number;
+  hint?: string | null;
+}) {
   return (
     <div className="canvas-heading">
       <CanvasTitle />
-      {nodes > 0 && <span className="drag-hint">枠か「つなぐ」から相手のカードへドラッグ</span>}
+      {hint !== undefined ? (
+        <span className="drag-hint" role="status">
+          {hint}
+        </span>
+      ) : (
+        nodes > 0 && <span className="drag-hint">枠か「つなぐ」から相手のカードへドラッグ</span>
+      )}
       <span>
         {nodes} 要素 / {connections} 接続
       </span>

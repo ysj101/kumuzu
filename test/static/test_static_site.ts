@@ -130,7 +130,7 @@ const visitBothChallenges = async (context: BrowserContext, label: string): Prom
       /HP 1・勝者未確定[\s\S]*HP 0・勝者 アオイ/,
     );
     await page.getByRole("button", { name: "構成を自分で試す" }).click();
-    await page.getByRole("button", { name: "参照の同期構成を読み込む" }).waitFor();
+    await page.getByRole("combobox", { name: "実験メニュー" }).waitFor();
     await page.screenshot({ path: path.join(evidenceDirectory, `${label}.png`), fullPage: true });
     return { outside, distributionTransfers };
   } catch (error) {
@@ -180,7 +180,7 @@ test("静的サイトでお題別のHTMLを配信し、直接開いて再読み�
     }
     const url = state.origin + BASE + "challenges/world-boss/design/";
     await page.goto(url);
-    const explore = page.getByRole("button", { name: "参照の同期構成を読み込む" });
+    const explore = page.getByRole("combobox", { name: "実験メニュー" });
     await explore.waitFor();
     await page.reload();
     await explore.waitFor();

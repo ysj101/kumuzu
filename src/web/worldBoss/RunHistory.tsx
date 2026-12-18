@@ -194,6 +194,7 @@ const HEADINGS = [
 export const RunHistory = (props: RunHistoryProps) => {
   const { records, activeRunId, drawnSummary, busy, pair, rerunReport, onSelect, onRerun } = props;
   const [target, setTarget] = useState<RerunTarget>(DRAWN_TARGET);
+  if (records?.length === 0 && !rerunReport) return null;
   const rerunLabel =
     target === DRAWN_TARGET
       ? "この実行の入力を、いまの図の構成で流し直す"
@@ -206,11 +207,6 @@ export const RunHistory = (props: RunHistoryProps) => {
       </h2>
       {rerunReport !== null && <RerunResult report={rerunReport} />}
       {records === null && <UnreadRuns busy={busy} onReload={props.onReload} />}
-      {records !== null && records.length === 0 && (
-        <p className="hint">
-          この画面を開いてから始めた実行が、ここに並びます。図を編集してから「流し直す」と、同じ入力と制御条件を別の構成で試せます。
-        </p>
-      )}
       {records !== null && records.length > 0 && (
         <>
           <div className="rerun-controls">
