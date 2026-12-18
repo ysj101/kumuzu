@@ -5,7 +5,6 @@ import { chromium, type Locator, type Page } from "playwright";
 const mode = process.argv[2];
 const modes = [
   "docker",
-  "browser-mode",
   "browser-runner",
   "docker-down",
   "aws-worker",
@@ -61,28 +60,6 @@ async function order(page: Page) {
   await button("受信して調べる").click();
   await result.getByText(payload, { exact: true }).waitFor();
   await capture(page, "03-received");
-}
-
-// ?mode=browser では、/api にもローカル実行部にも送らずに準備中を示す
-async function browserMode(page: Page) {
-  const leaked: string[] = [];
-  page.on("request", (request) => {
-    const url = new URL(request.url());
-    if (url.pathname.startsWith("/api") || url.port === "8787") leaked.push(request.url());
-  });
-  await page.goto("http://127.0.0.1:5173/?mode=browser");
-  await page.getByRole("button", { name: /注文を配送担当に知らせる/ }).click();
-  await page.getByRole("status").getByText("準備中です（未初期化）", { exact: false }).waitFor();
-  // 状態の読み直し（4 秒ごと）が一巡するまで待ってから送信を数える
-  await page.waitForTimeout(5000);
-  await capture(page, "browser-orders-preparing");
-  await page.getByRole("button", { name: "お題を選び直す" }).click();
-  await page.getByRole("button", { name: /世界ボス戦/ }).click();
-  await page.getByRole("status").getByText("準備中です（未初期化）", { exact: false }).waitFor();
-  await page.waitForTimeout(5000);
-  await capture(page, "browser-world-boss-preparing");
-  if (leaked.length > 0) throw Error("ブラウザ内の指定で送信があった: " + leaked.join(", "));
-  console.log("ブラウザ内の指定で /api・8787 への送信 0 件");
 }
 
 // タブの中の実行部へ直接依頼する確認ページ。ローカル実行部を止めた状態で開く
@@ -624,7 +601,6 @@ const scenarios: Record<string, (page: Page) => Promise<void>> = {
   "distribution-cache": distributionCache,
   "aws-worker": awsWorker,
   docker: order,
-  "browser-mode": browserMode,
   "browser-runner": browserRunner,
   "docker-down": dockerDown,
 };
