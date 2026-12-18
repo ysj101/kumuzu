@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EMPTY_DESIGN } from "../src/domain/design.ts";
-import { describeConfiguration } from "../src/domain/describeConfiguration.ts";
-import { snapshotDesign } from "../src/domain/designSnapshot.ts";
+import { EMPTY_DESIGN } from "../src/domain/orders/design.ts";
+import { describeConfiguration } from "../src/domain/orders/describeConfiguration.ts";
+import { snapshotDesign } from "../src/domain/orders/designSnapshot.ts";
 import { FAN_OUT_DESIGN, SHIPPING_QUEUE } from "./design_fixtures.ts";
 
 test("接続は「始点 → 終点」の行になる", () => {

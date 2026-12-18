@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resourceNameOf } from "../src/domain/resourceName.ts";
+import { resourceNameOf } from "../src/domain/orders/resourceName.ts";
 import { nodeOf } from "./design_fixtures.ts";
 
 const AWS_NAME_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;

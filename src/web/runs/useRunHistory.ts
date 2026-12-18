@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Design } from "../../domain/design.ts";
+import type { Design } from "../../domain/orders/design.ts";
 import {
   runHistorySchema,
   runRecordSchema,
   type InputRequest,
   type ReceiveRequest,
   type RunRecord,
-} from "../../domain/runRecord.ts";
+} from "../../domain/orders/runRecord.ts";
 import { requestRunner } from "../runnerClient.ts";
 
 export type RunHistoryState = {

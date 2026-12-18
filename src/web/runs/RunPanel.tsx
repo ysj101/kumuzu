@@ -1,5 +1,5 @@
-import type { Design } from "../../domain/design.ts";
-import { snapshotDesign } from "../../domain/designSnapshot.ts";
+import type { Design } from "../../domain/orders/design.ts";
+import { snapshotDesign } from "../../domain/orders/designSnapshot.ts";
 import { InputForm } from "./InputForm.tsx";
 import { QueueObservations } from "./QueueObservations.tsx";
 import { RunHistoryList } from "./RunHistoryList.tsx";

@@ -1,4 +1,4 @@
-import { SERVICE_KIND_LABEL, type DesignNode } from "../../domain/design.ts";
+import { SERVICE_KIND_LABEL, type DesignNode } from "../../domain/orders/design.ts";
 import type { ElementStatus } from "./elementStatus.ts";
 import { NODE_WIDTH } from "./geometry.ts";
 import { NameField } from "./NameField.tsx";

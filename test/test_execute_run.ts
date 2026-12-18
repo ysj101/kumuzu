@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Design } from "../src/domain/design.ts";
-import { isSameConfiguration, snapshotDesign } from "../src/domain/designSnapshot.ts";
-import type { RunRecord } from "../src/domain/runRecord.ts";
+import type { Design } from "../src/domain/orders/design.ts";
+import { isSameConfiguration, snapshotDesign } from "../src/domain/orders/designSnapshot.ts";
+import type { RunRecord } from "../src/domain/orders/runRecord.ts";
 import type { MessagingGateway } from "../src/runner/messagingGateway.ts";
 import {
   executeInput,

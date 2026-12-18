@@ -1,8 +1,8 @@
-import type { Design, DesignNode } from "../../domain/design.ts";
-import { snapshotDesign } from "../../domain/designSnapshot.ts";
-import { inputOperationOf } from "../../domain/nodeOperations.ts";
-import { resourceNameOf } from "../../domain/resourceName.ts";
-import type { InputRecord, ReceiveRecord, RunRecord } from "../../domain/runRecord.ts";
+import type { Design, DesignNode } from "../../domain/orders/design.ts";
+import { snapshotDesign } from "../../domain/orders/designSnapshot.ts";
+import { inputOperationOf } from "../../domain/orders/nodeOperations.ts";
+import { resourceNameOf } from "../../domain/orders/resourceName.ts";
+import type { InputRecord, ReceiveRecord, RunRecord } from "../../domain/orders/runRecord.ts";
 import { describeError } from "../describeError.ts";
 import type { MessagingGateway } from "../messagingGateway.ts";
 import { applyDesign } from "../provisioning/applyDesign.ts";

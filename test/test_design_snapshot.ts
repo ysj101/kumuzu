@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EMPTY_DESIGN, type Design } from "../src/domain/design.ts";
-import { isSameConfiguration, snapshotDesign } from "../src/domain/designSnapshot.ts";
+import { EMPTY_DESIGN, type Design } from "../src/domain/orders/design.ts";
+import { isSameConfiguration, snapshotDesign } from "../src/domain/orders/designSnapshot.ts";
 import { AUDIT_QUEUE, FAN_OUT_DESIGN, ORDERS_TOPIC, SHIPPING_QUEUE } from "./design_fixtures.ts";
 
 const changed = (change: (design: Design) => Design): boolean =>

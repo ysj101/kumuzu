@@ -1,10 +1,6 @@
+import { BUILTIN_CHALLENGES, WORLD_BOSS_CHALLENGE, WORLD_BOSS_SUMMARY } from "../domain/catalog.ts";
 import { useRef, useState } from "react";
-import {
-  BUILTIN_CHALLENGES,
-  challengeFromPastedText,
-  type Challenge,
-} from "../domain/challenge.ts";
-import { WORLD_BOSS_CHALLENGE } from "../domain/worldBoss/challenge.ts";
+import { challengeFromPastedText, type Challenge } from "../domain/challenge.ts";
 import { DistributionNotice } from "./DistributionNotice.tsx";
 import { useExecutionEnvironment } from "./useExecutionEnvironment.ts";
 import { ExecutionModePanel } from "./ExecutionModePanel.tsx";
@@ -144,9 +140,7 @@ export const ChallengePicker = ({ onOpen, onOpenWorldBoss }: ChallengePickerProp
                 onClick={onOpenWorldBoss}
               >
                 <span className="challenge-row-title">{WORLD_BOSS_CHALLENGE.title}</span>
-                <span className="challenge-row-goal">
-                  HPの計算が止まっている間も、攻撃を受け付けるには？
-                </span>
+                <span className="challenge-row-goal">{WORLD_BOSS_SUMMARY}</span>
                 {worldBossUnsupported !== null && (
                   <span className="challenge-row-unsupported">{worldBossUnsupported}</span>
                 )}

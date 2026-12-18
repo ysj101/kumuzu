@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isAlreadyConnected, judgeConnection } from "../src/domain/connectionRules.ts";
-import { EMPTY_DESIGN, type Design } from "../src/domain/design.ts";
+import { isAlreadyConnected, judgeConnection } from "../src/domain/orders/connectionRules.ts";
+import { EMPTY_DESIGN, type Design } from "../src/domain/orders/design.ts";
 import {
   AUDIT_QUEUE,
   FAN_OUT_DESIGN,

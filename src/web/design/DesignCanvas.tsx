@@ -1,6 +1,6 @@
 import { CanvasHeading, EmptyCanvas } from "./CanvasHeading.tsx";
 import { useState } from "react";
-import { SERVICE_KIND_LABEL, serviceKindSchema, type Design } from "../../domain/design.ts";
+import { SERVICE_KIND_LABEL, serviceKindSchema, type Design } from "../../domain/orders/design.ts";
 import {
   addNode,
   connectNodes,
@@ -8,7 +8,7 @@ import {
   removeConnection,
   removeNode,
   renameNode,
-} from "../../domain/designEditing.ts";
+} from "../../domain/orders/designEditing.ts";
 import { ConnectionArrowMarker } from "./ConnectionArrow.tsx";
 import { ConnectionLabel, ConnectionStroke } from "./ConnectionLine.tsx";
 import { connectionStatusOf, nodeStatusOf } from "./elementStatus.ts";

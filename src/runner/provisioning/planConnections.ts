@@ -1,5 +1,5 @@
-import { judgeConnection } from "../../domain/connectionRules.ts";
-import { findNode, type Design, type DesignConnection } from "../../domain/design.ts";
+import { judgeConnection } from "../../domain/orders/connectionRules.ts";
+import { findNode, type Design, type DesignConnection } from "../../domain/orders/design.ts";
 import type { QueueRef, SubscriptionRef } from "../messagingGateway.ts";
 import type { NodeProvisions, ProvisionedResource } from "./nodeProvision.ts";
 

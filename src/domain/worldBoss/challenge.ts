@@ -42,3 +42,5 @@ export const WORLD_BOSS_CHALLENGE: WorldBossChallenge = {
   players: [...playerIdSchema.options],
   attackDamage: ATTACK_DAMAGE,
 };
+
+export const WORLD_BOSS_SUMMARY = "HPの計算が止まっている間も、攻撃を受け付けるには？";

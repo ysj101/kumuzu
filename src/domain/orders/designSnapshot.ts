@@ -1,5 +1,6 @@
+import { elementIdSchema } from "../elementId.ts";
 import { z } from "zod";
-import { elementIdSchema, serviceKindSchema, type Design } from "./design.ts";
+import { serviceKindSchema, type Design } from "./design.ts";
 import { resourceNameOf } from "./resourceName.ts";
 
 export const designSnapshotSchema = z.object({

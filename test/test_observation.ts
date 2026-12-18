@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { queueObservationOf } from "../src/domain/observation.ts";
+import { queueObservationOf } from "../src/domain/orders/observation.ts";
 import { AUDIT_QUEUE, ORDERS_TOPIC, SHIPPING_QUEUE } from "./design_fixtures.ts";
 import {
   acceptedInput,

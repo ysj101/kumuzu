@@ -1,7 +1,7 @@
-import { snapshotDesign } from "../src/domain/designSnapshot.ts";
-import type { InputRecord, ReceiveRecord, RunRecord } from "../src/domain/runRecord.ts";
-import type { DesignNode } from "../src/domain/design.ts";
-import { resourceNameOf } from "../src/domain/resourceName.ts";
+import { snapshotDesign } from "../src/domain/orders/designSnapshot.ts";
+import type { InputRecord, ReceiveRecord, RunRecord } from "../src/domain/orders/runRecord.ts";
+import type { DesignNode } from "../src/domain/orders/design.ts";
+import { resourceNameOf } from "../src/domain/orders/resourceName.ts";
 import { FAN_OUT_DESIGN } from "./design_fixtures.ts";
 
 const baseOf = (

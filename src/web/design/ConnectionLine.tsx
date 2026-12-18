@@ -1,5 +1,5 @@
-import { judgeConnection } from "../../domain/connectionRules.ts";
-import { findNode, type Design, type DesignConnection } from "../../domain/design.ts";
+import { judgeConnection } from "../../domain/orders/connectionRules.ts";
+import { findNode, type Design, type DesignConnection } from "../../domain/orders/design.ts";
 import { ArrowStroke } from "./ConnectionArrow.tsx";
 import type { ElementStatus } from "./elementStatus.ts";
 import { anchorOf, midpointOf, type Point } from "./geometry.ts";

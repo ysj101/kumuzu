@@ -1,8 +1,8 @@
 import { RunIcon } from "./RunIcon.tsx";
-import type { Design, DesignNode } from "../../domain/design.ts";
-import { canReceiveFrom } from "../../domain/nodeOperations.ts";
-import { queueObservationOf, type QueueObservation } from "../../domain/observation.ts";
-import type { RunRecord } from "../../domain/runRecord.ts";
+import type { Design, DesignNode } from "../../domain/orders/design.ts";
+import { canReceiveFrom } from "../../domain/orders/nodeOperations.ts";
+import { queueObservationOf, type QueueObservation } from "../../domain/orders/observation.ts";
+import type { RunRecord } from "../../domain/orders/runRecord.ts";
 import { formatTime } from "./formatTime.ts";
 
 const ObservedFact = ({ observation }: { observation: QueueObservation }) => {

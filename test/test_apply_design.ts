@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { z } from "zod";
-import type { ApplyResult } from "../src/domain/applyResult.ts";
-import { EMPTY_DESIGN, type Design } from "../src/domain/design.ts";
+import type { ApplyResult } from "../src/domain/orders/applyResult.ts";
+import { EMPTY_DESIGN, type Design } from "../src/domain/orders/design.ts";
 import type { MessagingGateway } from "../src/runner/messagingGateway.ts";
 import { applyDesign } from "../src/runner/provisioning/applyDesign.ts";
 import {

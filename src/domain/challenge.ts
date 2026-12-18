@@ -1,4 +1,5 @@
 export type Challenge = {
+  slug?: string;
   title: string;
   goal: string;
   constraints: string[];
@@ -9,20 +10,6 @@ export type Challenge = {
 
 const DEFAULT_SAMPLE_INPUT = '{"orderId":"A-001"}';
 const PASTED_TITLE_MAX_LENGTH = 40;
-
-export const BUILTIN_CHALLENGES: Challenge[] = [
-  {
-    title: "注文を配送担当に知らせる",
-    goal: "注文を受け付けたら、配送担当に知らせてください。",
-    constraints: [
-      "注文は注文 ID 付きのイベントとして 1 件ずつ流れてくる",
-      "配送担当は、自分の都合のよいときに注文を受け取る",
-    ],
-    followUp:
-      "同じ注文を監査担当にも渡したい。監査側の処理を止めている間も、配送側は注文を受け取りたい。",
-    sampleInput: DEFAULT_SAMPLE_INPUT,
-  },
-];
 
 const titleOf = (requirementText: string): string => {
   const firstLine = requirementText.split(/\r?\n/).find((line) => line.trim() !== "") ?? "";

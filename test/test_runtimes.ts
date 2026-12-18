@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { z } from "zod";
-import { applyResultSchema } from "../src/domain/applyResult.ts";
+import { applyResultSchema } from "../src/domain/orders/applyResult.ts";
 import { emulatorStatusSchema } from "../src/domain/emulatorStatus.ts";
-import { runHistorySchema } from "../src/domain/runRecord.ts";
+import { runHistorySchema } from "../src/domain/orders/runRecord.ts";
 import { runnerHealthSchema } from "../src/domain/runnerHealth.ts";
 import { runRecordsResponseSchema } from "../src/domain/worldBoss/runRecords.ts";
 import { createBrowserRuntime } from "../src/web/runtime/browserRuntime.ts";

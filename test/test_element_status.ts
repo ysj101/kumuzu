@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ApplyResult } from "../src/domain/applyResult.ts";
-import { moveNode, removeConnection } from "../src/domain/designEditing.ts";
+import type { ApplyResult } from "../src/domain/orders/applyResult.ts";
+import { moveNode, removeConnection } from "../src/domain/orders/designEditing.ts";
 import {
   configurationKeyOf,
   connectionStatusOf,

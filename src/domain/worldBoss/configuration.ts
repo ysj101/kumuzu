@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { elementIdSchema } from "../design.ts";
+import { elementIdSchema } from "../elementId.ts";
 import {
   COMPONENT_KIND_LABEL,
   CONNECTION_OPERATION_LABEL,
