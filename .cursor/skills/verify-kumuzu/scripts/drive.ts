@@ -263,7 +263,7 @@ async function browserOrders(page: Page) {
   if (!shippingFirst.includes(first)) throw Error("shipping に最初の注文が無い: " + shippingFirst);
   await capture(page, "orders-2-received");
 
-  await page.getByText("追加要件を開く").click();
+  await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
   const audit = await add("SQS キュー", "audit");
   await connect(topic, audit);
   await page.getByText("購読中", { exact: true }).nth(1).waitFor({ timeout: 60000 });

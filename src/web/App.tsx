@@ -24,7 +24,7 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
   return opened.screen === "picker" ? (
     <>
       <ChallengePicker
-        onOpen={(challenge) => onOpen({ screen: "design", challenge })}
+        onOpen={(challenge) => onOpen({ screen: "design", challenge, followUp: false })}
         onOpenWorldBoss={() => onOpen({ screen: "worldBoss", advanced: false })}
       />
       <footer className="site-footer">
@@ -32,7 +32,12 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
       </footer>
     </>
   ) : (
-    <Workbench challenge={opened.challenge} onLeave={leave} />
+    <Workbench
+      challenge={opened.challenge}
+      onLeave={leave}
+      followUp={opened.followUp}
+      onChangeStep={(followUp) => onOpen({ ...opened, followUp })}
+    />
   );
 };
 
