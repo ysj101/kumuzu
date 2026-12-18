@@ -4,6 +4,23 @@ import { inBrowser, openInBrowserMode, useBrowserSession } from "./browser_harne
 
 useBrowserSession();
 
+test("ロゴで設計画面と世界ボス戦からトップに戻れる", async () => {
+  await inBrowser("brand-home", async (scene) => {
+    const { page } = scene;
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openInBrowserMode(scene);
+    const home = page.getByRole("button", { name: "KUZUMU トップに戻る" });
+    for (const name of [/注文を配送担当/, /世界ボス戦/]) {
+      await page.getByRole("button", { name }).click();
+      await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
+      await home.press("Enter");
+      await page.getByRole("heading", { name: "収録お題" }).waitFor();
+      assert.equal(await page.evaluate(() => window.scrollY), 0);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+    }
+  });
+});
+
 test("狭い画面でデモと要件入力を使い、設計画面に進める", async () => {
   await inBrowser("workshop", async (scene) => {
     const { page } = scene;
