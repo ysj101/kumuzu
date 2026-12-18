@@ -83,10 +83,6 @@
   .run-entry-operation {
     font-weight: 700;
   }
-  .run-entry .run-configuration {
-    border-top: 1px dashed var(--line);
-    padding-top: 6px;
-  }
 
   .queue-list,
   .run-list {
@@ -146,24 +142,5 @@
   .run-entry-head time {
     font-family: var(--font-data);
     color: var(--muted);
-  }
-
-  .run-configuration {
-    font-size: 12px;
-  }
-
-  .run-configuration summary {
-    color: var(--muted);
-    cursor: pointer;
-  }
-
-  .run-configuration[data-same-as-current="false"] summary {
-    color: var(--unconfirmed);
-    font-weight: 600;
-  }
-
-  .run-configuration ul {
-    padding-left: var(--space-3);
-    border-left: 3px solid #ffcd43;
   }
 }
