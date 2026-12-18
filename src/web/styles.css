@@ -233,10 +233,22 @@ button.quiet {
 
 /* 設計画面 */
 
-.workbench {
-  min-height: 100vh;
+/* ターミナルは画面の下段を使い、上段の残りを作業領域にする。 */
+.app-layout {
+  height: 100dvh;
   display: grid;
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app-content {
+  overflow: auto;
+}
+
+.workbench {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
 }
 
 .topbar {
@@ -275,6 +287,9 @@ button.quiet {
 
 .workbench-columns {
   grid-row: 3;
+  container-type: size;
+  grid-auto-rows: max-content;
+  overflow: auto;
   display: grid;
   grid-template-columns: clamp(238px, 19vw, 300px) minmax(0, 1fr) clamp(312px, 25vw, 390px);
   align-items: start;
@@ -284,7 +299,7 @@ button.quiet {
   overflow-wrap: anywhere;
   position: sticky;
   top: 0;
-  max-height: 100vh;
+  max-height: 100cqh;
   overflow-y: auto;
   padding: var(--space-6) var(--space-4);
   display: grid;
@@ -350,7 +365,7 @@ button.quiet {
 
 .design-area,
 .run-area {
-  min-height: calc(100vh - 44px);
+  min-height: 0;
   border-left: 1px solid var(--line);
 }
 
@@ -358,12 +373,29 @@ button.quiet {
   background: var(--surface);
 }
 
+@media (min-width: 961px) {
+  .orders-workbench .workbench-columns {
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .orders-workbench .requirement {
+    align-content: start;
+  }
+  .orders-workbench .design-area {
+    overflow: auto;
+  }
+  .orders-workbench .canvas-scroll {
+    min-height: 120px;
+  }
+}
+
 @media (max-width: 960px) {
   .workbench-columns {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .requirement {
+  .requirement,
+  .workbench-columns .run-area {
     position: static;
     max-height: none;
   }
@@ -765,7 +797,7 @@ button.quiet {
 .run-area {
   position: sticky;
   top: 0;
-  max-height: 100vh;
+  max-height: 100cqh;
   overflow-y: auto;
 }
 

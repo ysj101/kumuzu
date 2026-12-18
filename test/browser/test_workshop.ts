@@ -15,7 +15,7 @@ test("ロゴで設計画面と世界ボス戦からトップに戻れる", async
       await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
       await home.press("Enter");
       await page.getByRole("heading", { name: "収録お題" }).waitFor();
-      assert.equal(await page.evaluate(() => window.scrollY), 0);
+      assert.equal(await page.locator(".app-content").evaluate((el) => el.scrollTop), 0);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
     }
   });
@@ -50,6 +50,7 @@ test("狭い画面でデモを試して収録お題から、設計画面に進�
     await page.getByRole("button", { name: /注文を配送担当/ }).click();
     await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
     assert.equal(await page.evaluate(() => window.scrollY), 0);
+    assert.equal(await page.locator(".app-content").evaluate((el) => el.scrollTop), 0);
   });
 });
 
