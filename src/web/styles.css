@@ -671,6 +671,9 @@ button.quiet {
 }
 .canvas-heading {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  container-type: inline-size;
   align-items: center;
   justify-content: space-between;
   padding: 16px 18px 0;
@@ -845,4 +848,51 @@ div.fact-observed > code {
   text-underline-offset: 3px;
   display: inline-block;
   padding: 12px;
+}
+
+.node-actions .connect-handle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.node-actions .connect-handle svg {
+  pointer-events: none;
+}
+.node-actions .connect-handle:not(:disabled):hover {
+  background: #ede7ff;
+  border-color: var(--integration);
+}
+.connection-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+  color: var(--integration);
+  fill: currentColor;
+}
+.connection-preview line,
+.connection-preview rect {
+  stroke: currentColor;
+  stroke-width: 3;
+}
+.connection-preview line {
+  stroke-dasharray: 7 4;
+}
+.connection-preview rect {
+  fill: currentColor;
+  fill-opacity: 0.08;
+}
+
+@container (max-width: 485px) {
+  .canvas-heading .drag-hint {
+    order: 1;
+    flex-basis: 100%;
+  }
 }

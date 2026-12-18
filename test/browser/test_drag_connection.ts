@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Locator, Page } from "playwright";
+import { inBrowser, openInBrowserMode, useBrowserSession } from "./browser_harness.ts";
+
+useBrowserSession();
+
+const center = async (element: Locator) => {
+  const bounds = await element.boundingBox();
+  assert.ok(bounds);
+  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+};
+
+const addPair = async (page: Page) => {
+  await page.getByRole("button", { name: /注文を配送担当/ }).click();
+  const canvas = page.getByRole("region", { name: "構成" });
+  await canvas.getByRole("button", { name: "SNS トピック" }).click();
+  await canvas.getByRole("button", { name: "SQS キュー" }).click();
+  const topic = canvas.getByRole("article", { name: /SNS/ });
+  const queue = canvas.getByRole("article", { name: /SQS/ });
+  await queue.getByText(/利用可能/).waitFor();
+  return { canvas, topic, queue, start: topic.getByRole("button", { name: "つなぐ" }) };
+};
+
+test("接続ドラッグの中止・移動・逆方向・重複とキーボード操作", async () => {
+  await inBrowser("drag-orders", async (scene) => {
+    const { page } = scene;
+    await openInBrowserMode(scene);
+    const { canvas, topic, queue, start } = await addPair(page);
+    const position = await topic.getAttribute("style");
+    const target = await center(queue);
+    await start.hover();
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 10 });
+    await canvas.locator(".connection-preview rect").waitFor();
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await start.dragTo(topic.locator(".node-handle"));
+    await start.dragTo(canvas.locator(".canvas"), { targetPosition: { x: 300, y: 15 } });
+    assert.equal(
+      await canvas.locator(".connection-preview,.connecting-hint,.connection-label").count(),
+      0,
+    );
+    assert.equal(await topic.getAttribute("style"), position);
+    const title = topic.locator(".node-handle");
+    await title.hover();
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y);
+    await page.mouse.up();
+    assert.notEqual(await topic.getAttribute("style"), position);
+    assert.equal(await canvas.locator(".connection-label").count(), 0);
+    // 移動で重なるカードを戻す代わりに、新しいお題で向きと重複を確認する
+    await page.getByRole("button", { name: "お題を選び直す" }).click();
+    const next = await addPair(page);
+    await next.queue.getByRole("button", { name: "つなぐ" }).dragTo(next.topic);
+    await canvas
+      .getByRole("alert")
+      .getByText(/自動で転送/)
+      .waitFor();
+    await next.start.press("Enter");
+    await next.queue.getByRole("button", { name: "ここへつなぐ" }).press("Enter");
+    await canvas.getByText("2 要素 / 1 接続").waitFor();
+    await next.start.dragTo(next.queue);
+    await canvas
+      .getByRole("alert")
+      .getByText(/すでに接続/)
+      .waitFor();
+    assert.equal(await canvas.locator(".connection-label").count(), 1);
+  });
+});
+
+test("世界ボス戦で端末から受付に線を引く", async () => {
+  await inBrowser("drag-boss", async (scene) => {
+    const { page } = scene;
+    await openInBrowserMode(scene);
+    await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    await page.getByRole("button", { name: "構成を自分で試す" }).click();
+    const source = page.getByRole("article", { name: "アオイの端末" });
+    const target = page.getByRole("article", { name: "受付", exact: true });
+    await source.getByRole("button", { name: "つなぐ" }).dragTo(target);
+    await page.locator('[data-operation="sendAttack"]').first().waitFor();
+  });
+});
+
+test("タッチで端まで引くと構成図がスクロールし、指を離したカードに接続する", async () => {
+  await inBrowser("drag-touch", async (scene) => {
+    const { page } = scene;
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openInBrowserMode(scene);
+    const { canvas, start, queue } = await addPair(page);
+    await start.scrollIntoViewIfNeeded();
+    const client = await page.context().newCDPSession(page);
+    await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const origin = await center(start);
+    const edge = { x: 365, y: origin.y };
+    const touch = (
+      type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+      point?: { x: number; y: number },
+    ) => client.send("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] });
+    await touch("touchStart", origin);
+    await touch("touchMove", { x: origin.x + 50, y: origin.y });
+    await canvas.locator(".connection-preview").waitFor();
+    await touch("touchCancel");
+    await canvas.locator(".connection-preview").waitFor({ state: "detached" });
+    await touch("touchStart", origin);
+    await touch("touchMove", edge);
+    await page.waitForFunction(() => {
+      const el = document.querySelector(".canvas-scroll");
+      return el && el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+    });
+    await touch("touchMove", await center(queue));
+    await canvas.locator(".connection-preview rect").waitFor();
+    await touch("touchEnd");
+    await canvas.getByText("2 要素 / 1 接続").waitFor();
+    assert.equal(await canvas.locator(".connecting-hint").count(), 0);
+  });
+});

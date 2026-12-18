@@ -61,7 +61,8 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     await orders.button(/注文を配送担当に知らせる/).click();
     const topic = await orders.add("SNS トピック", "orders");
     const shipping = await orders.add("SQS キュー", "shipping");
-    await orders.connect(topic, shipping, 1);
+    await topic.getByRole("button", { name: "つなぐ" }).dragTo(shipping);
+    await page.getByText("購読中").first().waitFor({ timeout: APPLY_TIMEOUT_MS });
 
     const first = `browser-test-${Date.now()}-1`;
     await orders.publish(first);

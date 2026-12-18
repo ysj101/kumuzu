@@ -89,6 +89,7 @@ export const ConfigurationCanvas = ({
               onRemove={() => onChange(removeResource(configuration, node.id))}
               onStartConnecting={() => connecting.begin(node.id)}
               onConnectHere={() => connecting.connectTo(node.id)}
+              onDropConnection={(target) => connecting.connectTo(target, node.id)}
             />
           ))}
         </div>
