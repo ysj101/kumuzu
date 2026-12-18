@@ -16,4 +16,4 @@
 
 - `pnpm test` の `test_execution_mode`・`test_execution_environment`・`test_runtimes`
 - `node .cursor/skills/verify-kumuzu/scripts/drive.ts docker`（従来の起動で注文を流す）
-- `node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-mode`（準備中の表示と、`/api`・ローカル実行部への送信が無いこと）
+- `pnpm test:browser`（ブラウザ内の実行で /api・ローカル実行部への送信がないこと）

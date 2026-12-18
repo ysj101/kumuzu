@@ -32,7 +32,6 @@ pnpm dev:web
 
 ```sh
 node .cursor/skills/verify-kumuzu/scripts/drive.ts docker
-node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-mode
 node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-runner   # pnpm dev:web だけを起動して実行
 node .cursor/skills/verify-kumuzu/scripts/drive.ts docker-down      # エミュレーターに届かない実行部で実行
 node .cursor/skills/verify-kumuzu/scripts/drive.ts aws-worker       # pnpm browser-aws:vendor と pnpm dev:web のあとで実行
