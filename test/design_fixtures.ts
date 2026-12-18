@@ -1,4 +1,4 @@
-import type { Design, DesignNode, ServiceKind } from "../src/domain/design.ts";
+import type { Design, DesignNode, ServiceKind } from "../src/domain/orders/design.ts";
 
 export const nodeOf = (id: string, kind: ServiceKind, label: string): DesignNode => ({
   id,

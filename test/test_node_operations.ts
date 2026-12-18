@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canReceiveFrom, inputOperationOf } from "../src/domain/nodeOperations.ts";
+import { canReceiveFrom, inputOperationOf } from "../src/domain/orders/nodeOperations.ts";
 
 test("入力の操作はサービス種別で決まる", () => {
   assert.equal(inputOperationOf("sqsQueue"), "sendMessage");

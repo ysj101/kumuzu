@@ -1,6 +1,7 @@
+import { BUILTIN_CHALLENGES } from "../src/domain/catalog.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BUILTIN_CHALLENGES, challengeFromPastedText } from "../src/domain/challenge.ts";
+import { challengeFromPastedText } from "../src/domain/challenge.ts";
 
 test("貼り付けた要件文は、全文を目的に、最初の行を題にしたお題になる", () => {
   const challenge = challengeFromPastedText("写真を投稿できるようにする\n\n投稿後に縮小版を作る");

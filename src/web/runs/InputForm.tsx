@@ -1,7 +1,7 @@
 import { RunIcon } from "./RunIcon.tsx";
 import { useState } from "react";
-import { SERVICE_KIND_LABEL, type Design } from "../../domain/design.ts";
-import { INPUT_OPERATION_LABEL, inputOperationOf } from "../../domain/nodeOperations.ts";
+import { SERVICE_KIND_LABEL, type Design } from "../../domain/orders/design.ts";
+import { INPUT_OPERATION_LABEL, inputOperationOf } from "../../domain/orders/nodeOperations.ts";
 
 type InputFormProps = {
   design: Design;

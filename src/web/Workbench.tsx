@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Challenge } from "../domain/challenge.ts";
-import { EMPTY_DESIGN, type Design } from "../domain/design.ts";
+import { EMPTY_DESIGN, type Design } from "../domain/orders/design.ts";
 import { DesignCanvas } from "./design/DesignCanvas.tsx";
 import { useAppliedDesign } from "./design/useAppliedDesign.ts";
 import { EnvironmentNotice } from "./EnvironmentNotice.tsx";

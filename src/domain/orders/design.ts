@@ -1,3 +1,4 @@
+import { elementIdSchema } from "../elementId.ts";
 import { z } from "zod";
 
 export const serviceKindSchema = z.enum(["sqsQueue", "snsTopic"]);
@@ -7,9 +8,6 @@ export const SERVICE_KIND_LABEL: Record<ServiceKind, string> = {
   sqsQueue: "SQS キュー",
   snsTopic: "SNS トピック",
 };
-
-// リソース名にそのまま埋め込むので、AWS の命名規則に収まる文字と長さに限る
-export const elementIdSchema = z.string().regex(/^[a-z0-9]{4,16}$/);
 
 export const designNodeSchema = z.object({
   id: elementIdSchema,

@@ -1,4 +1,4 @@
-import type { ServiceKind } from "../../domain/design.ts";
+import type { ServiceKind } from "../../domain/orders/design.ts";
 import snsTopicIconUrl from "./icons/Arch_Amazon-Simple-Notification-Service_48.svg";
 import sqsQueueIconUrl from "./icons/Arch_Amazon-Simple-Queue-Service_48.svg";
 

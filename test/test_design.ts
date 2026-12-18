@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { designSchema, EMPTY_DESIGN, findNode } from "../src/domain/design.ts";
+import { designSchema, EMPTY_DESIGN, findNode } from "../src/domain/orders/design.ts";
 import { FAN_OUT_DESIGN, nodeOf, ORDERS_TOPIC, SHIPPING_QUEUE } from "./design_fixtures.ts";
 
 test("designSchema は空の構成と配信の構成を受け入れる", () => {

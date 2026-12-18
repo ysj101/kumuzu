@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ReceivedObservation } from "../../domain/runRecord.ts";
+import type { ReceivedObservation } from "../../domain/orders/runRecord.ts";
 import type { ReceivedMessage } from "../messagingGateway.ts";
 
 const notificationSchema = z.object({

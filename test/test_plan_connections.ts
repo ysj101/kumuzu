@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Design } from "../src/domain/design.ts";
+import type { Design } from "../src/domain/orders/design.ts";
 import type { NodeProvision } from "../src/runner/provisioning/nodeProvision.ts";
 import {
   planConnections,
