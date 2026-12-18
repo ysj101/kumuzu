@@ -1,14 +1,19 @@
-import type { ServiceKind } from "../../domain/orders/design.ts";
 import snsTopicIconUrl from "./icons/Arch_Amazon-Simple-Notification-Service_48.svg";
 import sqsQueueIconUrl from "./icons/Arch_Amazon-Simple-Queue-Service_48.svg";
 
-const SERVICE_ICON_URL: Record<ServiceKind, string> = {
+const SERVICE_ICON_URL = {
   sqsQueue: sqsQueueIconUrl,
   snsTopic: snsTopicIconUrl,
 };
 
 // 隣にサービス名の文字があるので alt は空。draggable を切らないと、絵の上から始めたドラッグが画像の持ち出しになる
-export const ServiceGlyph = ({ kind, sizePx }: { kind: ServiceKind; sizePx: number }) => (
+export const ServiceGlyph = ({
+  kind,
+  sizePx,
+}: {
+  kind: keyof typeof SERVICE_ICON_URL;
+  sizePx: number;
+}) => (
   <img
     className="service-glyph"
     src={SERVICE_ICON_URL[kind]}

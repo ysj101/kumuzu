@@ -90,7 +90,7 @@ export const WorldBossWorkbench = ({ onLeave }: { onLeave: () => void }) => {
     );
 
   return (
-    <div className="workbench">
+    <div className="workbench world-boss-workbench">
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
       <div className="workbench-columns world-boss-columns">

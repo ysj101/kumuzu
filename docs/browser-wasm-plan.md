@@ -55,7 +55,7 @@
 
 ### 8. [#55] 注文配送をブラウザ内で完結させる
 
-- 仕様参照: spec.md §5・7、docs/poc-acceptance.md、src/runner/provisioning/、src/runner/runs/、src/web/runs/
+- 仕様参照: spec.md §5・7、docs/poc-acceptance.md、src/runner/orders/provisioning/、src/runner/orders/runs/、src/web/orders/runs/
 - 範囲: ブラウザモードに applyDesign、入力・受信、構成付き履歴を接続する。既存キャンバスを利用し、変更時と実行直前の再反映を維持する。永続保存は追加しない。
 - 完了条件: Docker なしで注文を発行し、未確認から受信済みへの変化を見られる。監査キュー追加後に両方で同じ ID を確認でき、過去の構成を開ける。線を外すと以後は届かない。
 - 依存: 6（#53）、7（#54）

@@ -1,6 +1,10 @@
-import { CanvasHeading, EmptyCanvas } from "./CanvasHeading.tsx";
+import { CanvasHeading, EmptyCanvas } from "../../design/CanvasHeading.tsx";
 import { useState } from "react";
-import { SERVICE_KIND_LABEL, serviceKindSchema, type Design } from "../../domain/orders/design.ts";
+import {
+  SERVICE_KIND_LABEL,
+  serviceKindSchema,
+  type Design,
+} from "../../../domain/orders/design.ts";
 import {
   addNode,
   connectNodes,
@@ -8,14 +12,15 @@ import {
   removeConnection,
   removeNode,
   renameNode,
-} from "../../domain/orders/designEditing.ts";
-import { ConnectionArrowMarker } from "./ConnectionArrow.tsx";
+} from "../../../domain/orders/designEditing.ts";
+import { ConnectionArrowMarker } from "../../design/ConnectionArrow.tsx";
 import { ConnectionLabel, ConnectionStroke } from "./ConnectionLine.tsx";
 import { connectionStatusOf, nodeStatusOf } from "./elementStatus.ts";
-import { canvasSizeOf } from "./geometry.ts";
-import { newElementId } from "./newElementId.ts";
-import { NodeCard, type ConnectingRole } from "./NodeCard.tsx";
-import { ServiceGlyph } from "./ServiceGlyph.tsx";
+import { canvasSizeOf } from "../../design/geometry.ts";
+import { newElementId } from "../../design/newElementId.ts";
+import { connectingRoleOf } from "../../design/connectingRole.ts";
+import { NodeCard } from "./NodeCard.tsx";
+import { ServiceGlyph } from "../../design/ServiceGlyph.tsx";
 import type { DesignApplication } from "./useAppliedDesign.ts";
 
 const PALETTE_GLYPH_SIZE_PX = 48;
@@ -24,13 +29,6 @@ type DesignCanvasProps = {
   design: Design;
   application: DesignApplication;
   onChange: (design: Design) => void;
-};
-
-const connectingRoleOf = (sourceNodeId: string | null, nodeId: string): ConnectingRole => {
-  if (sourceNodeId === null) {
-    return "idle";
-  }
-  return sourceNodeId === nodeId ? "source" : "candidate";
 };
 
 export const DesignCanvas = ({ design, application, onChange }: DesignCanvasProps) => {

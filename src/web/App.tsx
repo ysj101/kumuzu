@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import type { Challenge } from "../domain/challenge.ts";
 import { ChallengePicker } from "./ChallengePicker.tsx";
 import { AwsTerminal } from "./terminal/AwsTerminal.tsx";
-import { Workbench } from "./Workbench.tsx";
+import { Workbench } from "./orders/Workbench.tsx";
 import { WorldBossWorkbench } from "./worldBoss/WorldBossWorkbench.tsx";
 
 type Opened =

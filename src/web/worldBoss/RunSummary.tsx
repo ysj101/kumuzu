@@ -1,4 +1,4 @@
-import { RunIcon } from "../runs/RunIcon.tsx";
+import { RunIcon } from "../RunIcon.tsx";
 import { COMPONENT_KIND_LABEL } from "../../domain/worldBoss/component.ts";
 import { resolveConfiguration } from "../../domain/worldBoss/configurationResolution.ts";
 import {

@@ -7,7 +7,7 @@ import {
   connectionStatusOf,
   nodeStatusOf,
   type AppliedDesign,
-} from "../src/web/design/elementStatus.ts";
+} from "../src/web/orders/design/elementStatus.ts";
 import { FAN_OUT_DESIGN } from "./design_fixtures.ts";
 
 const KEY = configurationKeyOf(FAN_OUT_DESIGN);

@@ -1,4 +1,4 @@
-import { RunIcon } from "../runs/RunIcon.tsx";
+import { RunIcon } from "../RunIcon.tsx";
 import { useState } from "react";
 import type { RunId } from "../../domain/worldBoss/attack.ts";
 import type { ReferenceConfiguration } from "../../domain/worldBoss/experimentExpectation.ts";

@@ -8,7 +8,7 @@ import type { ConfigurationProblem } from "../../domain/worldBoss/configurationR
 import { WORLD_BOSS_TABLE_NAME } from "../../domain/worldBoss/storageBinding.ts";
 import { NODE_WIDTH } from "../design/geometry.ts";
 import { NameField } from "../design/NameField.tsx";
-import type { ConnectingRole } from "../design/NodeCard.tsx";
+import type { ConnectingRole } from "../design/connectingRole.ts";
 import { useCardDrag } from "../design/useCardDrag.ts";
 import { ComponentGlyph } from "./ComponentGlyph.tsx";
 

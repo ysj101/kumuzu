@@ -1,8 +1,8 @@
-import { judgeConnection } from "../../domain/orders/connectionRules.ts";
-import { findNode, type Design, type DesignConnection } from "../../domain/orders/design.ts";
-import { ArrowStroke } from "./ConnectionArrow.tsx";
+import { judgeConnection } from "../../../domain/orders/connectionRules.ts";
+import { findNode, type Design, type DesignConnection } from "../../../domain/orders/design.ts";
+import { ArrowStroke } from "../../design/ConnectionArrow.tsx";
 import type { ElementStatus } from "./elementStatus.ts";
-import { anchorOf, midpointOf, type Point } from "./geometry.ts";
+import { anchorOf, midpointOf, type Point } from "../../design/geometry.ts";
 import { StatusLine } from "./StatusLine.tsx";
 
 type Ends = { from: Point; to: Point };

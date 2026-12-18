@@ -1,14 +1,13 @@
-import { SERVICE_KIND_LABEL, type DesignNode } from "../../domain/orders/design.ts";
+import type { ConnectingRole } from "../../design/connectingRole.ts";
+import { SERVICE_KIND_LABEL, type DesignNode } from "../../../domain/orders/design.ts";
 import type { ElementStatus } from "./elementStatus.ts";
-import { NODE_WIDTH } from "./geometry.ts";
-import { NameField } from "./NameField.tsx";
-import { ServiceGlyph } from "./ServiceGlyph.tsx";
+import { NODE_WIDTH } from "../../design/geometry.ts";
+import { NameField } from "../../design/NameField.tsx";
+import { ServiceGlyph } from "../../design/ServiceGlyph.tsx";
 import { StatusLine } from "./StatusLine.tsx";
-import { useCardDrag } from "./useCardDrag.ts";
+import { useCardDrag } from "../../design/useCardDrag.ts";
 
 const CARD_GLYPH_SIZE_PX = 28;
-
-export type ConnectingRole = "idle" | "source" | "candidate";
 
 type NodeCardProps = {
   node: DesignNode;
