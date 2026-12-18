@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import type { Challenge } from "../domain/challenge.ts";
 import { ChallengePicker } from "./ChallengePicker.tsx";
 import { AwsTerminal } from "./terminal/AwsTerminal.tsx";
@@ -28,6 +28,9 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
 
 export const App = () => {
   const [opened, setOpened] = useState<Opened>(PICKER);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [opened]);
   const [terminalOpen, setTerminalOpen] = useState(false);
 
   return (

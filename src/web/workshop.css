@@ -1,0 +1,348 @@
+/* ブロック工房 */
+.picker {
+  max-width: 1440px;
+  margin: auto;
+  padding: 0 5.5% 48px;
+}
+.home-header,
+.home-header nav,
+.home-header button,
+.hero .actions,
+.hero .actions button,
+.panel-heading,
+.steps li {
+  display: flex;
+  align-items: center;
+}
+.home-header,
+.panel-heading {
+  justify-content: space-between;
+}
+.home-header {
+  height: 96px;
+}
+.home-header nav {
+  gap: 32px;
+}
+:is(.home-header, .hero, .panel) button {
+  background: transparent;
+  border: 0;
+  font-weight: 700;
+  padding: 0;
+}
+.home-header button {
+  gap: 7px;
+  font-size: 15px;
+}
+.home-header button span {
+  border: 2px solid;
+  border-radius: 100%;
+  width: 21px;
+  line-height: 17px;
+  font: bold 15px/17px Arial;
+}
+.home-header button:hover {
+  color: var(--integration);
+}
+.hero {
+  display: grid;
+  grid-template-columns: 49% 51%;
+  align-items: center;
+  padding: clamp(18px, 3vw, 54px) 0 clamp(38px, 4vw, 70px);
+}
+.hero .intro h1 {
+  font-size: clamp(42px, 4.78vw, 73px);
+  font-weight: 900;
+  line-height: 1.36;
+  letter-spacing: -0.06em;
+}
+.hero .intro h1 span {
+  position: relative;
+  isolation: isolate;
+}
+.hero .intro h1 span:before {
+  content: "";
+  position: absolute;
+  inset: 71% 4% 3% 0;
+  background: #ffdc51;
+  z-index: -1;
+  transform: rotate(-1deg);
+  clip-path: polygon(0 17%, 99% 0, 97% 32%, 100% 82%, 1% 100%);
+}
+.hero .intro p {
+  font-size: clamp(15px, 1.27vw, 19px);
+  line-height: 1.95;
+  color: #45435a;
+  margin: 26px 0 35px;
+}
+.hero .actions {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.picker .hero .actions button {
+  padding: 0 clamp(15px, 1.55vw, 28px);
+  height: 59px;
+  gap: 10px;
+  background: white;
+  font-size: clamp(14px, 1.12vw, 17px);
+  border: 2px solid var(--ink);
+  border-radius: 13px;
+  box-shadow: 0 4px var(--ink);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.picker .hero .actions .start {
+  background: #5937e8;
+  color: white;
+  padding-inline: clamp(24px, 2.2vw, 38px);
+  font-size: clamp(16px, 1.25vw, 19px);
+  gap: 21px;
+}
+.hero .actions span {
+  font: 700 21px Arial;
+}
+.hero .actions .start span {
+  font-size: 26px;
+}
+.picker .hero .actions button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 7px var(--ink);
+}
+.picker .hero .actions button:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px var(--ink);
+}
+.workshop {
+  margin: 0;
+  position: relative;
+  text-align: center;
+  background-image: radial-gradient(#d5cfbf 1px, transparent 1.3px);
+  background-size: 22px 22px;
+  border-radius: 42%;
+}
+.workshop figcaption {
+  position: absolute;
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+}
+.workshop svg {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+.demo {
+  width: 100%;
+  display: block;
+}
+.demo span {
+  display: inline-block;
+  border-bottom: 1px dashed;
+  font-size: 13px;
+  color: #59526d;
+}
+.demo:hover span {
+  color: var(--integration);
+}
+.switch {
+  transition: transform 0.15s;
+}
+.demo:hover .switch {
+  transform: translateY(-6px);
+}
+.demo:active .switch {
+  transform: translateY(6px);
+}
+@keyframes jump {
+  50% {
+    transform: translateY(-18px);
+  }
+}
+@keyframes send {
+  0% {
+    transform: translate(94px, -55px) scale(0.96);
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-79px, 46px);
+    opacity: 0;
+  }
+}
+@keyframes blink {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .playing .sender {
+    animation: jump 0.36s ease-out;
+  }
+  .playing .eyes {
+    animation: blink 0.28s;
+  }
+  .playing .packet {
+    animation: send 0.84s 0.12s ease-in-out backwards;
+  }
+  .playing .receiver {
+    animation: jump 0.34s 0.89s;
+  }
+}
+.steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  padding: 30px 0;
+  background: #fffef9;
+  border: 2px solid;
+  border-radius: 24px;
+  box-shadow: 0 5px #272241;
+}
+.steps li {
+  gap: 1.2vw;
+  padding: 0 2.1vw;
+}
+.steps li + li {
+  border-left: 2px dashed #d4ceda;
+}
+.steps svg {
+  width: clamp(60px, 6vw, 92px);
+  flex: none;
+}
+.steps h2 {
+  font-size: clamp(16px, 1.4vw, 21px);
+}
+.steps p {
+  font-size: 14px;
+  margin-top: 4px;
+  color: #514f64;
+}
+.picker dialog {
+  padding: 0;
+  border: 2px solid;
+  border-radius: 22px;
+  color: var(--ink);
+  background: var(--paper);
+  width: min(94vw, 540px);
+  box-shadow: 0 6px var(--ink);
+}
+.picker dialog::backdrop {
+  background: #201b44a6;
+}
+.panel {
+  padding: clamp(20px, 4vw, 36px);
+  display: grid;
+  gap: 16px;
+  font-size: 15px;
+}
+.panel h2 {
+  font-size: 23px;
+}
+.panel-heading button {
+  font: 28px/1 Arial;
+  width: 32px;
+}
+@media (max-width: 1010px) {
+  .picker {
+    padding-inline: 4%;
+  }
+  .wide-break {
+    display: none;
+  }
+  .hero .intro p {
+    max-width: 95%;
+  }
+  .hero .actions {
+    gap: 10px;
+  }
+  .picker .hero .actions button {
+    height: 51px;
+    padding-inline: 12px;
+    gap: 6px;
+  }
+  .steps li {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+@media (max-width: 875px) {
+  .hero {
+    grid-template-columns: 1fr;
+    text-align: center;
+    gap: 26px;
+  }
+  .hero .intro h1 {
+    font-size: clamp(36px, 9.3vw, 56px);
+  }
+  .hero .intro p {
+    max-width: 24em;
+    margin: 18px auto 22px;
+    text-wrap: balance;
+  }
+  .hero .actions {
+    justify-content: center;
+  }
+  .workshop {
+    width: min(100%, 485px);
+    margin: auto;
+  }
+  .home-header {
+    height: 74px;
+  }
+  .wordmark {
+    font-size: 21px;
+    gap: 5px;
+  }
+  .wordmark svg {
+    width: 30px;
+  }
+  .home-header nav {
+    gap: 13px;
+  }
+  .home-header button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .steps {
+    grid-template-columns: 1fr;
+    padding: 0 20px;
+  }
+  .steps li {
+    flex-direction: row;
+    text-align: left;
+    padding: 15px 0;
+    gap: 20px;
+  }
+  .steps li + li {
+    border-left: 0;
+    border-top: 2px dashed #d4ceda;
+  }
+}
+@media (max-width: 390px) {
+  .home-header button span {
+    display: none;
+  }
+  .home-header nav {
+    gap: 8px;
+  }
+  .picker .hero .actions button {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .hero .actions .start span {
+    font-size: 18px;
+  }
+}
+@media (max-width: 370px) {
+  .hero .actions {
+    display: grid;
+  }
+  .picker .hero .actions button {
+    justify-content: center;
+  }
+}
