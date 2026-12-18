@@ -4,7 +4,6 @@ import type { EmulatorHealth } from "../emulator/health.ts";
 import { createRunnerApp } from "./app.ts";
 import type { AwsBackend } from "./awsBackend.ts";
 import type { MessagingGateway } from "./messagingGateway.ts";
-import { createRunHistory } from "./runs/runHistory.ts";
 import { createAsyncPath, repeatingCycles } from "./worldBoss/asyncPath.ts";
 import { createExperimentRig } from "./worldBoss/experimentRig.ts";
 import { createObservationRecorder } from "./worldBoss/observationRecorder.ts";
@@ -49,6 +48,6 @@ export const composeRunnerApp = (host: RunnerHost): Hono =>
     backend: host.backend,
     checkEmulatorHealth: host.checkHealth,
     gateway: host.gateway,
-    history: createRunHistory(host.now),
+    now: host.now,
     worldBoss: composeWorldBossDependencies(host),
   });

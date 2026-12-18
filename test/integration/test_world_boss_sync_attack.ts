@@ -8,7 +8,6 @@ import type { SubmitAttackRequest } from "../../src/domain/worldBoss/attackSubmi
 import { checkEmulatorHealth } from "../../src/emulator/health.ts";
 import { emulatorFiles } from "../../src/emulator/location.ts";
 import { createRunnerApp } from "../../src/runner/app.ts";
-import { createRunHistory } from "../../src/runner/runs/runHistory.ts";
 import { createEmulatorWorldBossStore } from "../../src/runner/worldBoss/emulatorWorldBossStore.ts";
 import { createExperimentRig } from "../../src/runner/worldBoss/experimentRig.ts";
 import { createObservationRecorder } from "../../src/runner/worldBoss/observationRecorder.ts";
@@ -46,7 +45,7 @@ const emulatorApp = (): Hono =>
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: checkHealth,
     gateway: createMemoryGateway(),
-    history: createRunHistory(() => new Date()),
+    now: () => new Date(),
     worldBoss: {
       backend: LOCAL_EMULATOR_BACKEND,
       checkEmulatorHealth: checkHealth,

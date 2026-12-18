@@ -24,7 +24,6 @@ import {
   type RerunResponse,
 } from "../src/domain/worldBoss/runRecords.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
-import { createRunHistory } from "../src/runner/runs/runHistory.ts";
 import { listRunRecords } from "../src/runner/worldBoss/experimentRig.ts";
 import { armHold } from "../src/runner/worldBoss/holdGate.ts";
 import { holdNotifications } from "../src/runner/worldBoss/notificationHold.ts";
@@ -282,7 +281,7 @@ const rerunApp = (): Hono =>
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),
-    history: createRunHistory(() => new Date(FIXED_NOW)),
+    now: () => new Date(FIXED_NOW),
     worldBoss: worldBossDependencies(),
   });
 

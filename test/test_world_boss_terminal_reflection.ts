@@ -22,7 +22,6 @@ import type { TerminalDisplay } from "../src/domain/worldBoss/terminalDisplay.ts
 import { terminalReadingOf } from "../src/domain/worldBoss/terminalDisplayLog.ts";
 import { initialTerminalDisplayOf } from "../src/domain/worldBoss/terminalDisplayProgress.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
-import { createRunHistory } from "../src/runner/runs/runHistory.ts";
 import { armHold } from "../src/runner/worldBoss/holdGate.ts";
 import { endRun, type WorldBossDependencies } from "../src/runner/worldBoss/runManager.ts";
 import {
@@ -266,7 +265,7 @@ const appOf = (worldBoss: WorldBossDependencies): Hono =>
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),
-    history: createRunHistory(() => new Date(FIXED_NOW)),
+    now: () => new Date(FIXED_NOW),
     worldBoss,
   });
 

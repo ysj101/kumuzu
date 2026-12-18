@@ -8,8 +8,8 @@ import {
   executeInput,
   executeReceive,
   type RunDependencies,
-} from "../src/runner/runs/executeRun.ts";
-import { createRunHistory } from "../src/runner/runs/runHistory.ts";
+} from "../src/runner/orders/runs/executeRun.ts";
+import { createRunHistory } from "../src/runner/orders/runs/runHistory.ts";
 import {
   AUDIT_QUEUE,
   FAN_OUT_DESIGN,

@@ -1,4 +1,4 @@
-import type { RunRecord } from "../../domain/orders/runRecord.ts";
+import type { RunRecord } from "../../../domain/orders/runRecord.ts";
 
 export type RunHistory = {
   nextRecordHeader: () => Pick<RunRecord, "id" | "at">;

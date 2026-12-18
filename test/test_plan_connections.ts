@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Design } from "../src/domain/orders/design.ts";
-import type { NodeProvision } from "../src/runner/provisioning/nodeProvision.ts";
+import type { NodeProvision } from "../src/runner/orders/provisioning/nodeProvision.ts";
 import {
   planConnections,
   staleSubscriptions,
   topicArnsAllowedOn,
-} from "../src/runner/provisioning/planConnections.ts";
+} from "../src/runner/orders/provisioning/planConnections.ts";
 import { AUDIT_QUEUE, FAN_OUT_DESIGN, ORDERS_TOPIC, SHIPPING_QUEUE } from "./design_fixtures.ts";
 
 const queueProvision = (name: string): NodeProvision => ({
