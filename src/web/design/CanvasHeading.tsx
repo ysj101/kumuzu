@@ -1,3 +1,23 @@
+export const CanvasTitle = () => (
+  <h2>
+    <svg
+      aria-hidden="true"
+      width="25"
+      height="25"
+      viewBox="0 0 26 26"
+      fill="#b8a5ff"
+      stroke="currentColor"
+      strokeWidth="1.8"
+    >
+      <path d="M7 13h6V6h6m-6 7v7h6" fill="none" />
+      <circle cx="5" cy="13" r="4" />
+      <circle cx="21" cy="6" r="4" fill="#ffd95b" />
+      <circle cx="21" cy="20" r="4" fill="#69dfbe" />
+    </svg>
+    構成図
+  </h2>
+);
+
 export function CanvasHeading({
   nodes,
   connections,
@@ -9,23 +29,7 @@ export function CanvasHeading({
 }) {
   return (
     <div className="canvas-heading">
-      <h2>
-        <svg
-          aria-hidden="true"
-          width="25"
-          height="25"
-          viewBox="0 0 26 26"
-          fill="#b8a5ff"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <path d="M7 13h6V6h6m-6 7v7h6" fill="none" />
-          <circle cx="5" cy="13" r="4" />
-          <circle cx="21" cy="6" r="4" fill="#ffd95b" />
-          <circle cx="21" cy="20" r="4" fill="#69dfbe" />
-        </svg>
-        構成図
-      </h2>
+      <CanvasTitle />
       {hint !== undefined ? (
         <span className="drag-hint" role="status">
           {hint}
