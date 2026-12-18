@@ -142,6 +142,10 @@
   font-size: 13px;
   color: #59526d;
 }
+/* 再生後も案内の高さを保ち、下のお題が動かないようにする */
+.demo .played {
+  visibility: hidden;
+}
 .demo:hover span {
   color: var(--integration);
 }
