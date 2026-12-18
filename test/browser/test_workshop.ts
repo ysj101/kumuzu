@@ -10,8 +10,17 @@ test("狭い画面でデモと要件入力を使い、設計画面に進める",
     await page.setViewportSize({ width: 375, height: 812 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openInBrowserMode(scene);
-    await page.getByRole("button", { name: /デモ再生/ }).click();
-    await page.getByText("もう一度流す").waitFor();
+    const demo = page.getByRole("button", { name: /デモ再生/ });
+    const hint = demo.getByText("デモでメッセージを流す");
+    await hint.waitFor();
+    const height = await demo.evaluate((el) => el.getBoundingClientRect().height);
+    await demo.click();
+    await hint.waitFor({ state: "hidden" });
+    assert.doesNotMatch(await demo.innerText(), /もう一度流す/);
+    assert.equal(await demo.evaluate((el) => el.getBoundingClientRect().height), height);
+    await demo.click();
+    await page.getByText(/デモ 2回目/).waitFor({ state: "attached" });
+    assert.doesNotMatch(await demo.innerText(), /もう一度流す/);
     await page.getByRole("button", { name: "お題を選ぶ" }).click();
     assert.equal(
       await page

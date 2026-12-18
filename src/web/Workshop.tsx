@@ -182,7 +182,7 @@ export function Workshop() {
           <path d="M46 151 58 177 78 168 66 142Z" fill="#bca3ff" strokeWidth="3" />
           <path d="M477 405v34m-17-17h34M137 397v22m-11-11h22" />
         </svg>
-        <span>{run ? "もう一度流す" : "デモでメッセージを流す"}</span>
+        <span className={run ? "played" : undefined}>デモでメッセージを流す</span>
       </button>
       <figcaption aria-live="polite">
         {run > 0 && `デモ ${run}回目。SNSから2つのキューに同じメッセージを配信する例です。`}
