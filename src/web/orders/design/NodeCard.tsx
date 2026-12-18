@@ -1,4 +1,4 @@
-import type { ConnectingRole } from "../../design/connectingRole.ts";
+import { ConnectButton, type ConnectActions } from "../../design/ConnectButton.tsx";
 import { SERVICE_KIND_LABEL, type DesignNode } from "../../../domain/orders/design.ts";
 import type { ElementStatus } from "./elementStatus.ts";
 import { NODE_WIDTH } from "../../design/geometry.ts";
@@ -9,15 +9,12 @@ import { useCardDrag } from "../../design/useCardDrag.ts";
 
 const CARD_GLYPH_SIZE_PX = 28;
 
-type NodeCardProps = {
+type NodeCardProps = ConnectActions & {
   node: DesignNode;
   status: ElementStatus;
-  connectingRole: ConnectingRole;
   onRename: (label: string) => void;
   onMove: (position: DesignNode["position"]) => void;
   onRemove: () => void;
-  onStartConnecting: () => void;
-  onConnectHere: () => void;
   onRetry: () => void;
 };
 
@@ -41,20 +38,7 @@ export const NodeCard = (props: NodeCardProps) => {
       <NameField key={node.label} label={node.label} onRename={props.onRename} />
       <StatusLine status={status} availableLabel="利用可能" onRetry={props.onRetry} />
       <div className="node-actions">
-        {connectingRole === "candidate" ? (
-          <button type="button" className="primary" onClick={props.onConnectHere}>
-            ここへつなぐ
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="quiet"
-            disabled={connectingRole === "source"}
-            onClick={props.onStartConnecting}
-          >
-            つなぐ
-          </button>
-        )}
+        <ConnectButton {...props} />
         <button type="button" className="quiet" onClick={props.onRemove}>
           図から外す
         </button>

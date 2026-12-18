@@ -8,21 +8,18 @@ import type { ConfigurationProblem } from "../../domain/worldBoss/configurationR
 import { WORLD_BOSS_TABLE_NAME } from "../../domain/worldBoss/storageBinding.ts";
 import { NODE_WIDTH } from "../design/geometry.ts";
 import { NameField } from "../design/NameField.tsx";
-import type { ConnectingRole } from "../design/connectingRole.ts";
+import { ConnectButton, type ConnectActions } from "../design/ConnectButton.tsx";
 import { useCardDrag } from "../design/useCardDrag.ts";
 import { ComponentGlyph } from "./ComponentGlyph.tsx";
 
 const CARD_GLYPH_SIZE_PX = 28;
 
-type ComponentCardProps = {
+type ComponentCardProps = ConnectActions & {
   node: ConfigurationNode;
   problems: ConfigurationProblem[];
-  connectingRole: ConnectingRole;
   onRename: (label: string) => void;
   onMove: (position: ConfigurationNode["position"]) => void;
   onRemove: () => void;
-  onStartConnecting: () => void;
-  onConnectHere: () => void;
 };
 
 const ComponentIdentity = ({ node, onRename }: Pick<ComponentCardProps, "node" | "onRename">) => {
@@ -72,20 +69,7 @@ export const ComponentCard = (props: ComponentCardProps) => {
         </ul>
       )}
       <div className="node-actions">
-        {connectingRole === "candidate" ? (
-          <button type="button" className="primary" onClick={props.onConnectHere}>
-            ここへつなぐ
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="quiet"
-            disabled={connectingRole === "source"}
-            onClick={props.onStartConnecting}
-          >
-            つなぐ
-          </button>
-        )}
+        <ConnectButton {...props} />
         {!local && (
           <button type="button" className="quiet" onClick={props.onRemove}>
             図から外す

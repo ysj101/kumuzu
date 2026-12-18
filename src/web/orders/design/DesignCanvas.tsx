@@ -37,11 +37,11 @@ export const DesignCanvas = ({ design, application, onChange }: DesignCanvasProp
   const { applied, configurationKey, retry } = application;
   const size = canvasSizeOf(design);
 
-  const connectTo = (targetNodeId: string) => {
-    if (connectingFrom === null) {
+  const connectTo = (targetNodeId: string, source = connectingFrom) => {
+    if (source === null) {
       return;
     }
-    const attempt = connectNodes(design, newElementId(), connectingFrom, targetNodeId);
+    const attempt = connectNodes(design, newElementId(), source, targetNodeId);
     setConnectingFrom(null);
     setRefusal(attempt.connected ? null : attempt.reason);
     if (attempt.connected) {
@@ -124,6 +124,7 @@ export const DesignCanvas = ({ design, application, onChange }: DesignCanvasProp
                 setConnectingFrom(node.id);
               }}
               onConnectHere={() => connectTo(node.id)}
+              onDropConnection={(target) => connectTo(target, node.id)}
               onRetry={retry}
             />
           ))}

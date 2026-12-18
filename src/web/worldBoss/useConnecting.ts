@@ -17,7 +17,7 @@ export type Connecting = {
   choice: OperationChoice | null;
   refusal: string | null;
   begin: (sourceNodeId: string) => void;
-  connectTo: (targetNodeId: string) => void;
+  connectTo: (targetNodeId: string, source?: string) => void;
   choose: (operation: ConnectionOperation) => void;
   cancel: () => void;
   dismissRefusal: () => void;
@@ -43,11 +43,13 @@ export const useConnecting = (
     }
   };
 
-  const connectTo = (targetNodeId: string) => {
-    if (sourceNodeId === null) {
+  const connectTo = (targetNodeId: string, source = sourceNodeId) => {
+    setChoice(null);
+    setRefusal(null);
+    if (source === null) {
       return;
     }
-    const judgement = judgeConfigurationConnection(configuration.nodes, sourceNodeId, targetNodeId);
+    const judgement = judgeConfigurationConnection(configuration.nodes, source, targetNodeId);
     setSourceNodeId(null);
     if (!judgement.allowed) {
       setRefusal(judgement.reason);
@@ -55,10 +57,10 @@ export const useConnecting = (
     }
     const [onlyOperation, ...otherOperations] = judgement.operations;
     if (onlyOperation !== undefined && otherOperations.length === 0) {
-      connect(sourceNodeId, targetNodeId, onlyOperation);
+      connect(source, targetNodeId, onlyOperation);
       return;
     }
-    setChoice({ sourceNodeId, targetNodeId, operations: judgement.operations });
+    setChoice({ sourceNodeId: source, targetNodeId, operations: judgement.operations });
   };
 
   return {
