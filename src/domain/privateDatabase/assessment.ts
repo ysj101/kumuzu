@@ -1,0 +1,127 @@
+import type { Assessment } from "../assessment.ts";
+import type { PrivateDatabaseConfiguration } from "./configuration.ts";
+import type { PrivateDatabaseReadBack, ServerReadBack } from "./readBack.ts";
+import { databaseRoleProblem, type DatabaseRoles } from "./roles.ts";
+
+export type DatabaseObservation =
+  | { status: "observed"; result: PrivateDatabaseReadBack }
+  | { status: "unobserved"; reason: string };
+
+const serverOf = (
+  result: PrivateDatabaseReadBack,
+  id: string | null,
+): ServerReadBack | undefined =>
+  id !== null && Object.hasOwn(result.servers, id) ? result.servers[id] : undefined;
+
+const observationProblem = (
+  configuration: PrivateDatabaseConfiguration,
+  roles: DatabaseRoles,
+  result: PrivateDatabaseReadBack,
+): string | null => {
+  if (result.applied.steps.some(({ outcome }) => outcome !== "done"))
+    return "反映の手順が完了していません";
+  for (const element of configuration.elements) {
+    const applied = Object.hasOwn(result.applied.elements, element.id)
+      ? result.applied.elements[element.id]
+      : undefined;
+    if (applied?.status !== "available")
+      return "現在の構成の反映が失敗したか、結果が不足しています";
+  }
+  for (const id of [roles.webId, roles.databaseId]) {
+    const server = serverOf(result, id);
+    if (server === undefined) return "読み戻しに指定した EC2 がありません";
+    if (server.status === "unread") return `読み戻せませんでした：${server.reason}`;
+    const instance = configuration.elements.find((element) => element.id === id);
+    if (instance?.kind !== "ec2Instance") return "指定した EC2 がありません";
+    const subnet = configuration.elements.find((element) => element.id === instance.subnetId);
+    if (
+      subnet?.kind !== "subnet" ||
+      !configuration.elements.some(
+        (element) => element.kind === "vpc" && element.id === subnet.vpcId,
+      )
+    )
+      return "指定した EC2 の所属先がありません";
+    if (server.subnet.elementId !== instance.subnetId)
+      return "読み戻した所属が現在の構成と一致しません";
+    const applied = result.applied.elements[instance.id];
+    if (applied?.status !== "available" || applied.resourceId !== server.instanceResourceId)
+      return "読み戻した EC2 が反映結果と一致しません";
+  }
+  const web = serverOf(result, roles.webId);
+  const database = serverOf(result, roles.databaseId);
+  if (
+    web?.status === "located" &&
+    database?.status === "located" &&
+    web.instanceResourceId === database.instanceResourceId
+  )
+    return "Web と DB が同じ EC2 リソースを指しています";
+  return null;
+};
+
+export const assessPrivateDatabase = (
+  configuration: PrivateDatabaseConfiguration,
+  roles: DatabaseRoles,
+  observation: DatabaseObservation,
+): Assessment[] => {
+  const roleProblem = databaseRoleProblem(configuration, roles);
+  const problem =
+    roleProblem ??
+    (observation.status === "unobserved"
+      ? observation.reason
+      : observationProblem(configuration, roles, observation.result));
+  const routeRequirements = [
+    {
+      id: "database-web-route",
+      title: "Web の有効な公開経路（経路のみ）",
+      role: roles.webId,
+      expected: true,
+    },
+    {
+      id: "database-private-route",
+      title: "DB に有効な公開経路がない（経路のみ）",
+      role: roles.databaseId,
+      expected: false,
+    },
+  ];
+  const routes: Assessment[] = routeRequirements.map(({ id, title, role, expected }) => {
+    if (problem !== null || observation.status !== "observed")
+      return {
+        id,
+        title,
+        status: roleProblem === null ? "unobserved" : "unmet",
+        reason: problem ?? "現在の構成は未確認です",
+        nextAction:
+          roleProblem === null
+            ? "現在の構成で「調べる」を実行してください"
+            : "異なる有効な EC2 を Web と DB に指定してください",
+      };
+    const server = serverOf(observation.result, role);
+    if (server?.status !== "located")
+      return { id, title, status: "unobserved", reason: "所属と経路が未確認です" };
+    const route = server.internetRoute;
+    const active = route.state === "active";
+    return {
+      id,
+      title,
+      status: active === expected ? "achieved" : "unmet",
+      reason:
+        `EC2 ${role} / ${server.instanceResourceId}、サブネット ${server.subnet.elementId}、経路表 ${server.routeTable.resourceId}（${server.routeTable.association}）：` +
+        (route.state === "absent"
+          ? "0.0.0.0/0 の経路なし"
+          : `0.0.0.0/0 → ${route.internetGatewayResourceId} は ${route.state}`) +
+        (active === expected
+          ? "。経路条件のみ達成。実通信は未検証です。"
+          : expected
+            ? "。Web の有効な公開経路が不足しています。"
+            : "。DB に有効な公開経路があります。"),
+      ...(active === expected
+        ? {}
+        : {
+            nextAction: expected
+              ? "Web の所属と有効な既定経路を確認し、調べ直してください"
+              : "DB の公開経路を取り除き、調べ直してください",
+          }),
+    };
+  });
+  return routes;
+};
