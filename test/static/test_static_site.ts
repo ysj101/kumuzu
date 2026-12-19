@@ -14,6 +14,7 @@ import {
   pointIn,
   publishWebAndConnectDatabase,
   assertTrafficProgress,
+  assertAutomaticChecks,
   readBack,
   readBackPanelOf,
   serverFactIn,
@@ -327,6 +328,7 @@ test("静的配信版で、Web を公開しデータベースを公開しない�
     const canvas = await openChallengeFromPicker(page);
     const panel = readBackPanelOf(page);
     const { web } = await publishWebAndConnectDatabase(page, canvas);
+    await assertAutomaticChecks(page, panel);
 
     const toWeb = await verdictIn(
       await checkReachability(panel, { from: "インターネット", to: "server-1", port: "HTTPS 443" }),
@@ -337,7 +339,6 @@ test("静的配信版で、Web を公開しデータベースを公開しない�
     );
     await shot("private-database-4-reachable");
 
-    await assertTrafficProgress(page, 1);
     const toDatabase = await verdictIn(
       await checkReachability(panel, {
         from: "インターネット",
@@ -352,7 +353,6 @@ test("静的配信版で、Web を公開しデータベースを公開しない�
     assert.match(toDatabase.stages.join("\n"), /0\.0\.0\.0\/0 の経路がありません/);
     await shot("private-database-5-unreachable");
 
-    await assertTrafficProgress(page, 2);
     const webToDatabase = await verdictIn(
       await checkReachability(panel, { from: "server-1", to: "server-2", port: "PostgreSQL 5432" }),
     );
@@ -360,11 +360,12 @@ test("静的配信版で、Web を公開しデータベースを公開しない�
       { route: webToDatabase.route, status: webToDatabase.status },
       { route: "server-1 → server-2:5432", status: "届く" },
     );
-    await assertTrafficProgress(page, 3);
+    await assertTrafficProgress(page, ["達成", "達成", "達成"]);
     await shot("private-database-6-server-to-server");
     await web.getByRole("checkbox", { name: "パブリック IP" }).uncheck();
-    await assertTrafficProgress(page, 0);
-    assert.deepEqual(await verdictIn(entryOf(panel, 3)), webToDatabase);
+    await entryOf(panel, 5).waitFor();
+    await assertTrafficProgress(page, ["未達成", "達成", "達成"]);
+    assert.deepEqual(await verdictIn(entryOf(panel, 4)), webToDatabase);
     assert.deepEqual(outside, []);
   } catch (error) {
     await shot("private-database-reachability-failure");

@@ -115,7 +115,10 @@ export const publishWebAndConnectDatabase = async (page: Page, canvas: AreaCanva
   return placed;
 };
 
-export const assertTrafficProgress = async (page: Page, completed: 0 | 1 | 2 | 3) => {
+export const assertTrafficProgress = async (
+  page: Page,
+  expected: readonly [string, string, string],
+) => {
   const panel = page.getByRole("region", { name: "要件ごとの達成状況" });
   const titles = [
     "インターネット → Web:443 に届く",
@@ -123,13 +126,31 @@ export const assertTrafficProgress = async (page: Page, completed: 0 | 1 | 2 | 3
     "Web → DB:5432 に届く",
   ];
   for (const [index, title] of titles.entries()) {
-    const status = index < completed ? "達成" : "未確認";
+    const status = expected[index];
+    if (!status) throw new Error("判定の期待値がありません");
     await panel
       .getByRole("listitem")
       .filter({ has: page.getByText(title, { exact: true }) })
       .getByText(status, { exact: true })
       .waitFor();
   }
+};
+
+// 手動の確認操作をする前に、同じ読み戻しに3組がそろうことを確認する。
+export const assertAutomaticChecks = async (page: Page, panel: Locator) => {
+  await assertTrafficProgress(page, ["達成", "達成", "達成"]);
+  const batch = entryOf(panel, 1).locator(".reachability-verdict");
+  assert.deepEqual(await batch.locator(".reachability-status").allInnerTexts(), [
+    "届く",
+    "届かない",
+    "届く",
+  ]);
+  assert.deepEqual(await batch.locator(".reachability-route").allInnerTexts(), [
+    "インターネット → server-1:443",
+    "インターネット → server-2:5432",
+    "server-1 → server-2:5432",
+  ]);
+  assert.equal(await panel.locator(".read-back-entry").count(), 1);
 };
 
 export const readBackPanelOf = (page: Page): Locator =>

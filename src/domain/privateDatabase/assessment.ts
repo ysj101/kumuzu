@@ -1,9 +1,19 @@
 import { CHALLENGE_PORTS } from "./challenge.ts";
-import type { ReachabilityVerdict } from "./reachability.ts";
+import type { ReachabilityQuery, ReachabilityVerdict } from "./reachability.ts";
 import type { Assessment } from "../assessment.ts";
 import type { PrivateDatabaseConfiguration } from "./configuration.ts";
 import type { PrivateDatabaseReadBack, ServerReadBack } from "./readBack.ts";
 import { databaseRoleProblem, type DatabaseRoles } from "./roles.ts";
+
+// 接続の有無にかかわらず、課題で確認する3組を同じ読み戻しで判定する。
+export function databaseQueries({ webId, databaseId }: DatabaseRoles): ReachabilityQuery[] {
+  if (!webId || !databaseId || webId === databaseId) return [];
+  return [
+    { from: { kind: "internet" }, to: webId, port: CHALLENGE_PORTS.web },
+    { from: { kind: "internet" }, to: databaseId, port: CHALLENGE_PORTS.database },
+    { from: { kind: "ec2Instance", id: webId }, to: databaseId, port: CHALLENGE_PORTS.database },
+  ];
+}
 
 export type DatabaseObservation =
   | { status: "observed"; result: PrivateDatabaseReadBack; verdicts: ReachabilityVerdict[] }
@@ -175,7 +185,7 @@ export const assessPrivateDatabase = (
           "。実通信は未検証です。",
         nextAction:
           roleProblem === null
-            ? "「届くかを確かめる」でこの組を確認してください"
+            ? "自動確認が終わらない場合は「調べる」で再確認してください"
             : "Web と DB の接続と判定対象を確認してください",
       };
     const reachable = result.status === "reachable";
