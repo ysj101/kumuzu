@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { RunId } from "../../domain/worldBoss/attack.ts";
 import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
-import { INITIAL_CONFIGURATION } from "../../domain/worldBoss/configurationEditing.ts";
+import { EMPTY_BATTLE_DESIGN, forExecution } from "./designDraft.ts";
 import {
   EXECUTION_MODE_LABEL,
   resolveConfiguration,
@@ -38,18 +38,20 @@ const recordOf = (records: RunRecord[] | null, runId: RunId | null): RunRecord |
 export const WorldBossWorkbench = ({
   onLeave,
   advanced,
+  onExample,
   onExplore,
 }: {
   onLeave: () => void;
   advanced: boolean;
+  onExample: () => void;
   onExplore: () => void;
 }) => {
   const environment = useExecutionEnvironment();
-  const [configuration, setConfiguration] = useState<WorldBossConfiguration>(INITIAL_CONFIGURATION);
+  const [configuration, setConfiguration] = useState<WorldBossConfiguration>(EMPTY_BATTLE_DESIGN);
   const [declaration, setDeclaration] = useState(EMPTY_DECLARATION);
   const [pair, setPair] = useState<ComparedPair>(NOTHING_COMPARED);
   const worldBossRun = useWorldBossRun();
-  const snapshot = snapshotConfiguration(configuration);
+  const snapshot = snapshotConfiguration(forExecution(configuration));
   const resolution = resolveConfiguration(snapshot);
   const problems = resolution.status === "unresolved" ? resolution.problems : [];
   const execution = resolution.status === "resolved" ? resolution.execution : null;
@@ -67,7 +69,12 @@ export const WorldBossWorkbench = ({
     const reference = experiment === null ? null : referenceToLoadFor(experiment, execution);
     const chosen = reference === null ? configuration : REFERENCE_CONFIGURATIONS[reference];
     setConfiguration(chosen);
-    void worldBossRun.start(initialHp, chosen, runDeclarationOf(declaration), experiment);
+    void worldBossRun.start(
+      initialHp,
+      forExecution(chosen),
+      runDeclarationOf(declaration),
+      experiment,
+    );
   };
 
   // 流し直したら、元の実行と新しい実行を比較に並べる
@@ -75,7 +82,7 @@ export const WorldBossWorkbench = ({
     const chosen = target === "drawn" ? configuration : REFERENCE_CONFIGURATIONS[target];
     setConfiguration(chosen);
     const report = await worldBossRun.rerun(sourceRunId, {
-      configuration: chosen,
+      configuration: forExecution(chosen),
       declaration: runDeclarationOf(declaration),
     });
     if (report !== null) {
@@ -89,10 +96,7 @@ export const WorldBossWorkbench = ({
         environment={environment}
         onLeave={onLeave}
         session={worldBossRun}
-        onExplore={(chosen) => {
-          setConfiguration(chosen);
-          onExplore();
-        }}
+        onExplore={onExplore}
       />
     );
 
@@ -101,7 +105,7 @@ export const WorldBossWorkbench = ({
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
       <div className="workbench-columns world-boss-columns">
-        <WorldBossBrief>
+        <WorldBossBrief onExample={onExample}>
           <DeclarationForm draft={declaration} onChange={setDeclaration} />
         </WorldBossBrief>
         <ConfigurationCanvas

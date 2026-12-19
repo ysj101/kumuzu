@@ -43,12 +43,36 @@ test("狭い画面でデモを試してお題から設計画面に進める", as
         .evaluate((el) => el === document.activeElement),
       true,
     );
+    assert.equal(await page.locator(".hero").count(), 0);
+    assert.ok(
+      await page.locator(".challenge-list").evaluate((el) => el.scrollWidth <= el.clientWidth),
+    );
     assert.equal(await page.getByRole("button", { name: "自分の要件で始める" }).count(), 0);
     assert.equal(await page.getByRole("textbox", { name: "要件文を貼り付ける" }).count(), 0);
     await page.getByRole("button", { name: "注文を配送担当に知らせる", exact: true }).click();
     await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
     assert.equal(await page.evaluate(() => window.scrollY), 0);
     assert.equal(await page.locator(".app-content").evaluate((el) => el.scrollTop), 0);
+  });
+});
+
+test("お題一覧を専用画面で開き、再読み込みや課題からの戻る操作でも一覧を表示する", async () => {
+  await inBrowser("catalog", async (scene) => {
+    const { page, origin } = scene;
+    await openInBrowserMode(scene);
+    await page.getByRole("button", { name: "お題を選ぶ" }).click();
+    assert.equal(page.url(), origin + "/challenges/?mode=browser");
+    await page.reload();
+    const heading = page.getByRole("heading", { name: "お題", exact: true, level: 1 });
+    await heading.waitFor();
+    assert.equal(await page.getByRole("button", { name: /デモ再生/ }).count(), 0);
+    await page.getByRole("button", { name: /注文を配送担当/ }).click();
+    await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
+    await page.goBack();
+    await heading.waitFor();
+    await page.getByRole("button", { name: /トップへ/ }).click();
+    await page.getByRole("button", { name: "お題を選ぶ" }).waitFor();
+    assert.equal(page.url(), origin + "/?mode=browser");
   });
 });
 
@@ -109,6 +133,8 @@ test("ブラウザの履歴でお題をたどり、以前の自由入力を履�
     assert.equal(page.url(), origin + "/challenges/orders/?mode=browser");
     await page.goBack();
     await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    assert.equal(page.url(), origin + "/challenges/world-boss/design/?mode=browser");
+    await page.getByRole("button", { name: "対戦例を見る" }).click();
     assert.equal(page.url(), origin + "/challenges/world-boss/?mode=browser");
     await page.getByRole("button", { name: "構成を自分で試す" }).click();
     assert.equal(page.url(), origin + "/challenges/world-boss/design/?mode=browser");

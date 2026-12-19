@@ -1,5 +1,6 @@
 import { COMPONENT_KIND_LABEL, isLocalComponentKind } from "../../domain/worldBoss/component.ts";
 import type { ConfigurationNode } from "../../domain/worldBoss/configuration.ts";
+import { isPlayer } from "./designDraft.ts";
 import { NODE_WIDTH } from "../design/geometry.ts";
 import { NameField } from "../design/NameField.tsx";
 import { ConnectButton, type ConnectActions } from "../design/ConnectButton.tsx";
@@ -42,7 +43,7 @@ export const ComponentCard = (props: ComponentCardProps) => {
       {!local && <NameField key={node.label} label={node.label} onRename={props.onRename} />}
       <div className="node-actions">
         <ConnectButton {...props} />
-        {!local && <RemoveButton label={node.label} onRemove={props.onRemove} />}
+        {!isPlayer(node.kind) && <RemoveButton label={node.label} onRemove={props.onRemove} />}
       </div>
     </article>
   );

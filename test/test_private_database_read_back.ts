@@ -9,6 +9,7 @@ import {
 import { createRunnerApp } from "../src/runner/app.ts";
 import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 import type {
+  InternetRouteReading,
   ObservedInstance,
   ObservedNetwork,
   ObservedSubnet,
@@ -51,30 +52,38 @@ const instance = (
   state: ObservedInstance["state"] = "live",
 ): ObservedInstance => ({ resourceId, elementId, subnetResourceId, state });
 
-const mainTable = (vpcResourceId: string, internetGatewayResourceIds: string[] = []) => ({
+const activeRoute = (internetGatewayResourceId: string): InternetRouteReading => ({
+  internetGatewayResourceId,
+  state: "active",
+});
+
+const mainTable = (
+  vpcResourceId: string,
+  internetRoutes: InternetRouteReading[] = [],
+): RouteTableReading => ({
   resourceId: `rtb-main-${vpcResourceId}`,
   vpcResourceId,
   main: true,
   associatedSubnetResourceIds: [],
-  internetGatewayResourceIds,
+  internetRoutes,
 });
 
 const associatedTable = (
   resourceId: string,
   associatedSubnetResourceIds: string[],
-  internetGatewayResourceIds: string[],
+  internetRoutes: InternetRouteReading[],
   vpcResourceId = VPC_ID,
 ): RouteTableReading => ({
   resourceId,
   vpcResourceId,
   main: false,
   associatedSubnetResourceIds,
-  internetGatewayResourceIds,
+  internetRoutes,
 });
 
 const PUBLIC = subnetIn("subnet-pub", PUBLIC_SUBNET.id);
 const PRIVATE = subnetIn("subnet-priv", PRIVATE_SUBNET.id);
-const INTERNET_TABLE = associatedTable("rtb-internet", [PUBLIC.resourceId], ["igw-a"]);
+const INTERNET_TABLE = associatedTable("rtb-internet", [PUBLIC.resourceId], [activeRoute("igw-a")]);
 const ROUTE_TABLES = [mainTable(VPC_ID), INTERNET_TABLE];
 
 const networkOf = (
@@ -105,14 +114,14 @@ test("経路表を関連付けたサブネットのサーバーは経路あり�
       instanceResourceId: "i-web",
       subnet: { elementId: PUBLIC_SUBNET.id, resourceId: PUBLIC.resourceId },
       routeTable: { resourceId: INTERNET_TABLE.resourceId, association: "subnet" },
-      internetRoute: { present: true, internetGatewayResourceId: "igw-a" },
+      internetRoute: { state: "active", internetGatewayResourceId: "igw-a" },
     },
     [DATABASE_SERVER.id]: {
       status: "located",
       instanceResourceId: "i-db",
       subnet: { elementId: PRIVATE_SUBNET.id, resourceId: PRIVATE.resourceId },
       routeTable: { resourceId: mainTable(VPC_ID).resourceId, association: "main" },
-      internetRoute: { present: false },
+      internetRoute: { state: "absent" },
     },
   });
 });
@@ -120,13 +129,31 @@ test("経路表を関連付けたサブネットのサーバーは経路あり�
 test("関連付けた経路表に 0.0.0.0/0 の経路が無ければ、メイン経路表ではなくその経路表を根拠に経路なし", () => {
   const withoutRoute = associatedTable("rtb-empty", [PUBLIC.resourceId], []);
   const readBack = readBackServers(PRIVATE_DATABASE_CONFIGURATION, PLACED, [
-    mainTable(VPC_ID, ["igw-main"]),
+    mainTable(VPC_ID, [activeRoute("igw-main")]),
     withoutRoute,
   ])[WEB_SERVER.id];
 
   assert.ok(readBack?.status === "located");
   assert.deepEqual(readBack.routeTable, { resourceId: "rtb-empty", association: "subnet" });
-  assert.deepEqual(readBack.internetRoute, { present: false });
+  assert.deepEqual(readBack.internetRoute, { state: "absent" });
+});
+
+test("0.0.0.0/0 の経路があっても、状態が blackhole なら送り先を付けて blackhole と返す", () => {
+  const blackhole: InternetRouteReading = {
+    internetGatewayResourceId: "igw-gone",
+    state: "blackhole",
+  };
+  const readBack = readBackServers(PRIVATE_DATABASE_CONFIGURATION, PLACED, [
+    mainTable(VPC_ID, [blackhole]),
+    INTERNET_TABLE,
+  ])[DATABASE_SERVER.id];
+
+  assert.ok(readBack?.status === "located");
+  assert.deepEqual(readBack.routeTable, {
+    resourceId: mainTable(VPC_ID).resourceId,
+    association: "main",
+  });
+  assert.deepEqual(readBack.internetRoute, blackhole);
 });
 
 test("所属は図ではなく、読んだインスタンスのサブネットから引く", () => {
@@ -138,7 +165,7 @@ test("所属は図ではなく、読んだインスタンスのサブネット�
 
   assert.ok(readBack?.status === "located");
   assert.deepEqual(readBack.subnet, { elementId: PUBLIC_SUBNET.id, resourceId: PUBLIC.resourceId });
-  assert.deepEqual(readBack.internetRoute, { present: true, internetGatewayResourceId: "igw-a" });
+  assert.deepEqual(readBack.internetRoute, { state: "active", internetGatewayResourceId: "igw-a" });
 });
 
 test("同じサブネットに置いたサーバーは、同じ経路表と同じ経路の有無になる", () => {
@@ -174,7 +201,7 @@ test("終了中のインスタンスは数えず、動いているインスタ�
 
   assert.ok(readBack?.status === "located");
   assert.equal(readBack.instanceResourceId, "i-new");
-  assert.deepEqual(readBack.internetRoute, { present: false });
+  assert.deepEqual(readBack.internetRoute, { state: "absent" });
 });
 
 test("終了中のインスタンスしか無いサーバーは、所属を作らずに読めなかったと示す", () => {
@@ -201,7 +228,7 @@ test("別の VPC のサブネットにいるサーバーは、その VPC のメ�
   );
 
   const readBack = readBackServers(configuration, observed, [
-    mainTable(VPC_ID, ["igw-a"]),
+    mainTable(VPC_ID, [activeRoute("igw-a")]),
     INTERNET_TABLE,
     mainTable(OTHER_VPC_ID),
   ])[server.id];
@@ -211,7 +238,7 @@ test("別の VPC のサブネットにいるサーバーは、その VPC のメ�
     resourceId: mainTable(OTHER_VPC_ID).resourceId,
     association: "main",
   });
-  assert.deepEqual(readBack.internetRoute, { present: false });
+  assert.deepEqual(readBack.internetRoute, { state: "absent" });
 });
 
 test("結果は構成の EC2 ごとで、VPC とサブネットや図に無いインスタンスは含めない", () => {
@@ -268,7 +295,10 @@ test("読んだ中身が食い違うときは、推測で埋めずに、どこ�
     {
       name: "サブネットに経路表が二つ関連付いている",
       observed: PLACED,
-      tables: [...ROUTE_TABLES, associatedTable("rtb-second", [PUBLIC.resourceId], ["igw-a"])],
+      tables: [
+        ...ROUTE_TABLES,
+        associatedTable("rtb-second", [PUBLIC.resourceId], [activeRoute("igw-a")]),
+      ],
       reason: /subnet-pub に経路表が複数関連付いています: rtb-internet, rtb-second/,
     },
     {
@@ -314,13 +344,13 @@ test("反映してから読み戻し、経路を関連付けたサブネット�
   const database = servers[DATABASE_SERVER.id];
   assert.ok(web?.status === "located" && database?.status === "located");
   assert.equal(web.subnet.elementId, PUBLIC_SUBNET.id);
-  assert.equal(web.internetRoute.present, true);
+  assert.equal(web.internetRoute.state, "active");
   assert.equal(database.subnet.elementId, PRIVATE_SUBNET.id);
   assert.deepEqual(database.routeTable, {
     resourceId: mainRouteTableIdOf(vpc.resourceId),
     association: "main",
   });
-  assert.deepEqual(database.internetRoute, { present: false });
+  assert.deepEqual(database.internetRoute, { state: "absent" });
 });
 
 test("サーバーを経路のあるサブネットへ移して読み戻すと、入れ替えた新しいインスタンスで経路ありになる", async () => {
@@ -341,7 +371,7 @@ test("サーバーを経路のあるサブネットへ移して読み戻すと�
   assert.ok(previous?.status === "located" && current?.status === "located");
   assert.notEqual(current.instanceResourceId, previous.instanceResourceId);
   assert.equal(current.subnet.elementId, PUBLIC_SUBNET.id);
-  assert.equal(current.internetRoute.present, true);
+  assert.equal(current.internetRoute.state, "active");
 });
 
 test("反映が止まったら読み戻さず、どのサーバーにもその理由を示す", async () => {

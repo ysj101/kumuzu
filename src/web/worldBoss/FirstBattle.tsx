@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { WORLD_BOSS_CHALLENGE } from "../../domain/worldBoss/challenge.ts";
-import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
 import { resolveConfiguration } from "../../domain/worldBoss/configurationResolution.ts";
 import { snapshotConfiguration } from "../../domain/worldBoss/configurationSnapshot.ts";
 import {
@@ -27,7 +26,7 @@ type Props = {
   environment: ExecutionEnvironment;
   session: WorldBossRunState;
   onLeave: () => void;
-  onExplore: (configuration: WorldBossConfiguration) => void;
+  onExplore: () => void;
 };
 const Boss = ({ defeated }: { defeated: boolean }) => (
   <svg className="first-boss" viewBox="0 0 120 86" aria-hidden="true" fill="none">
@@ -224,7 +223,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
           <Route queued={queued} record={record} />
           <p className="hint">
             {record && !race && <code>{AOI_FIRST_ATTACK_ID} </code>}
-            部品を選ぶと実行記録が開きます。受付・集計処理とその停止は教材の機能です。
+            部品を選ぶと実行記録が開きます。集計を止めると、ゲーム側のHP計算だけが止まります。
           </p>
         </section>
         <div className="lesson-controls" aria-live="polite">
@@ -324,7 +323,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
             )}
           </section>
         )}
-        <button className="quiet" disabled={busy} onClick={() => onExplore(configuration)}>
+        <button className="quiet" disabled={busy} onClick={onExplore}>
           構成を自分で試す
         </button>
       </main>

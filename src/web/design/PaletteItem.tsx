@@ -17,13 +17,14 @@ const placementOf = ({ canvas, pointer }: Gesture): Point | null => {
 };
 
 type Props = {
+  id?: string;
   disabled?: boolean;
   highlighted?: boolean;
   children: ReactNode;
   onAdd: (position?: Point) => void;
 };
 
-export const PaletteItem = ({ children, onAdd, disabled, highlighted }: Props) => {
+export const PaletteItem = ({ children, onAdd, disabled, highlighted, id }: Props) => {
   const { drag, handlers, activate } = useCanvasDrag(
     (current) => {
       const position = placementOf(current);
@@ -36,6 +37,7 @@ export const PaletteItem = ({ children, onAdd, disabled, highlighted }: Props) =
     <>
       <button
         type="button"
+        id={id}
         className="palette-item"
         disabled={disabled}
         data-highlight={highlighted || undefined}

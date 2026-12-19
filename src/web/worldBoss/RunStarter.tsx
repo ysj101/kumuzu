@@ -37,7 +37,7 @@ const ProblemList = ({ problems }: { problems: ConfigurationProblem[] }) => {
   return (
     <details className="boss-problems">
       <summary>
-        {label} {problems.length}件
+        {label} {problems.length}件・ヒントを見る
       </summary>
       <ul className="problem-list">
         {problems.map((problem) => (
@@ -46,7 +46,9 @@ const ProblemList = ({ problems }: { problems: ConfigurationProblem[] }) => {
               type="button"
               className="quiet"
               onClick={() => {
-                const card = document.getElementById(`boss-card-${problem.nodeId}`);
+                const card =
+                  document.getElementById(`boss-card-${problem.nodeId}`) ??
+                  document.getElementById(`boss-part-${problem.nodeId}`);
                 card?.focus({ preventScroll: true });
                 card?.scrollIntoView({ block: "center", inline: "center" });
               }}

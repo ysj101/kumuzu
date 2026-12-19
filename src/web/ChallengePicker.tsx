@@ -5,7 +5,7 @@ import {
   WORLD_BOSS_CHALLENGE,
   WORLD_BOSS_SUMMARY,
 } from "../domain/catalog.ts";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Challenge } from "../domain/challenge.ts";
 import { useExecutionEnvironment } from "./useExecutionEnvironment.ts";
 import { ExecutionModePanel } from "./ExecutionModePanel.tsx";
@@ -15,11 +15,14 @@ import { unsupportedReasonOf } from "./runtime/challengeSupport.ts";
 import { Brand, StepArt, Workshop } from "./Workshop.tsx";
 
 const steps = [
-  ["お題を選ぶ", "試したいお題を選びます。"],
-  ["サービスをつなぐ", "AWSサービスを配置し、データの通り道を作ります。"],
-  ["データを流す", "実行結果を見ながら、予想と違ったところを探します。"],
+  ["要件を読む", "お題を選び、何を実現したいのか、どんな制約があるのかを整理します。"],
+  ["構成を考える", "何を優先するかを決め、必要なAWSサービスを組み合わせます。"],
+  ["設計を見直す", "動かして要件を満たせるか確かめ、別の構成と比べます。"],
 ];
 type ChallengePickerProps = {
+  fullScreen: boolean;
+  onShowCatalog: () => void;
+  onHome: () => void;
   onOpen: (challenge: Challenge) => void;
   onStartGuide: () => void;
   onOpenWorldBoss: () => void;
@@ -50,6 +53,9 @@ const ChallengeRow = ({ title, summary, unsupported, onOpen }: ChallengeRowProps
 );
 
 export const ChallengePicker = ({
+  fullScreen,
+  onShowCatalog,
+  onHome,
   onOpen,
   onOpenWorldBoss,
   onOpenReservation,
@@ -70,6 +76,62 @@ export const ChallengePicker = ({
   const worldBossUnsupported = unsupportedReasonOf(mode, "worldBoss");
   const privateDatabaseUnsupported = unsupportedReasonOf(mode, "privateDatabase");
 
+  useLayoutEffect(() => {
+    if (fullScreen) choices.current?.focus({ preventScroll: true });
+  }, [fullScreen]);
+
+  const list = (
+    <ul className="challenge-list">
+      {BUILTIN_CHALLENGES.map((challenge) => (
+        <ChallengeRow
+          key={challenge.title}
+          title={challenge.title}
+          unsupported={designUnsupported}
+          onOpen={() => onOpen(challenge)}
+        />
+      ))}
+      <ChallengeRow
+        title={WORLD_BOSS_CHALLENGE.title}
+        summary={WORLD_BOSS_SUMMARY}
+        unsupported={worldBossUnsupported}
+        onOpen={onOpenWorldBoss}
+      />
+      <ChallengeRow
+        title={privateDatabaseChallenge.title}
+        summary={privateDatabaseChallenge.goal}
+        unsupported={privateDatabaseUnsupported}
+        onOpen={onOpenPrivateDatabase}
+      />
+      <ChallengeRow
+        title={reservationChallenge.title}
+        summary={reservationChallenge.goal}
+        unsupported={unsupportedReasonOf(mode, "reservation")}
+        onOpen={onOpenReservation}
+      />
+    </ul>
+  );
+  if (fullScreen) {
+    return (
+      <main className="picker catalog-page" data-runtime-state={environment.state}>
+        <header className="home-header">
+          <Brand onHome={onHome} />
+          <button type="button" className="quiet" onClick={onHome}>
+            ← トップへ
+          </button>
+        </header>
+        <div className="catalog">
+          <section aria-labelledby="builtin-heading">
+            <h1 id="builtin-heading" tabIndex={-1} ref={choices}>
+              お題
+            </h1>
+            {list}
+          </section>
+          <ExecutionModePanel environment={environment} />
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main ref={picker} className="picker" data-runtime-state={environment.state}>
       <header className="home-header">
@@ -84,20 +146,20 @@ export const ChallengePicker = ({
       <section className="hero">
         <div className="intro">
           <h1>
-            組んで、動かす。
+            自分で設計し、
             <br />
-            <span>設計がわかる。</span>
+            <span>動かして試す。</span>
           </h1>
           <p>
-            AWSのサービスをブロックのようにつないで、
+            要件に合わせてAWSのサービスを組み合わせよう。
             <br className="wide-break" />
-            データを流そう。どこに届くか、予想できる？
+            なぜその構成を選んだのか、話し合ってみよう。
           </p>
           <div className="actions">
             <button className="start" onClick={onStartGuide} disabled={designUnsupported !== null}>
               初めての人はここから <span aria-hidden="true">→</span>
             </button>
-            <button onClick={() => choices.current?.focus()}>
+            <button onClick={onShowCatalog}>
               お題を選ぶ <span aria-hidden="true">→</span>
             </button>
           </div>
@@ -127,7 +189,7 @@ export const ChallengePicker = ({
           {help ? (
             <>
               <p>
-                お題を選びます。サービスは構成図にドラッグして配置できます。クリックすると自動で配置します。カードの枠か「つなぐ」から相手のカードへドラッグします。「つなぐ」→「ここへつなぐ」の順に押しても接続できます。
+                お題の要件を読み、どんな構成なら実現できるか考えます。サービスは構成図にドラッグして配置できます。クリックすると自動で配置します。カードの枠か「つなぐ」から相手のカードへドラッグします。「つなぐ」→「ここへつなぐ」の順に押しても接続できます。
               </p>
               <p>
                 注文配送のお題では、入力を流したあとに「受信して調べる」を押し、届いた注文IDを確認します。
@@ -150,37 +212,8 @@ export const ChallengePicker = ({
         <ExecutionModePanel environment={environment} />
 
         <section aria-labelledby="builtin-heading">
-          <h2 id="builtin-heading" tabIndex={-1} ref={choices}>
-            お題
-          </h2>
-          <ul className="challenge-list">
-            {BUILTIN_CHALLENGES.map((challenge) => (
-              <ChallengeRow
-                key={challenge.title}
-                title={challenge.title}
-                unsupported={designUnsupported}
-                onOpen={() => onOpen(challenge)}
-              />
-            ))}
-            <ChallengeRow
-              title={WORLD_BOSS_CHALLENGE.title}
-              summary={WORLD_BOSS_SUMMARY}
-              unsupported={worldBossUnsupported}
-              onOpen={onOpenWorldBoss}
-            />
-            <ChallengeRow
-              title={privateDatabaseChallenge.title}
-              summary={privateDatabaseChallenge.goal}
-              unsupported={privateDatabaseUnsupported}
-              onOpen={onOpenPrivateDatabase}
-            />
-            <ChallengeRow
-              title={reservationChallenge.title}
-              summary={reservationChallenge.goal}
-              unsupported={unsupportedReasonOf(mode, "reservation")}
-              onOpen={onOpenReservation}
-            />{" "}
-          </ul>
+          <h2 id="builtin-heading">お題</h2>
+          {list}
         </section>
       </div>
     </main>

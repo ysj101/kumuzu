@@ -86,12 +86,6 @@
   font-size: 12px;
   padding: 8px;
 }
-:where(.first-battle) .lesson-node .text-glyph[data-origin="aws"] {
-  background: #2455a0;
-  color: white;
-  border: none;
-  font-size: 14px;
-}
 :where(.first-battle) .lesson-arrow {
   position: relative;
   flex: 0 0 8%;

@@ -1,10 +1,13 @@
+import { isPlayer } from "./designDraft.ts";
+import { LOCAL_COMPONENT_ID } from "../../domain/worldBoss/configurationEditing.ts";
 import { PaletteItem } from "../design/PaletteItem.tsx";
 import type { Point } from "../design/geometry.ts";
 import {
-  awsResourceKindSchema,
+  componentKindSchema,
+  isLocalComponentKind,
   COMPONENT_KIND_LABEL,
   CONNECTION_OPERATION_LABEL,
-  type AwsResourceKind,
+  type ComponentKind,
 } from "../../domain/worldBoss/component.ts";
 import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
 import { referenceConfigurationSchema } from "../../domain/worldBoss/experimentExpectation.ts";
@@ -15,11 +18,12 @@ import {
 import { ComponentGlyph } from "./ComponentGlyph.tsx";
 import type { Connecting } from "./useConnecting.ts";
 
-const PALETTE_GLYPH_SIZE_PX = 48;
+const PALETTE_GLYPH_SIZE_PX = 28;
 
 type ConfigurationPaletteProps = {
   connecting: Connecting;
-  onAddResource: (kind: AwsResourceKind, position?: Point) => void;
+  configuration: WorldBossConfiguration;
+  onAdd: (kind: ComponentKind, position?: Point) => void;
   onLoad: (configuration: WorldBossConfiguration) => void;
 };
 
@@ -64,12 +68,22 @@ const ConnectingHint = ({ connecting }: { connecting: Connecting }) => {
 
 export const ConfigurationPalette = (props: ConfigurationPaletteProps) => (
   <div className="palette">
-    {awsResourceKindSchema.options.map((kind) => (
-      <PaletteItem key={kind} onAdd={(position) => props.onAddResource(kind, position)}>
-        <ComponentGlyph kind={kind} sizePx={PALETTE_GLYPH_SIZE_PX} />
-        {COMPONENT_KIND_LABEL[kind]}
-      </PaletteItem>
-    ))}
+    {componentKindSchema.options
+      .filter((kind) => !isPlayer(kind))
+      .map((kind) => (
+        <PaletteItem
+          key={kind}
+          id={isLocalComponentKind(kind) ? `boss-part-${LOCAL_COMPONENT_ID[kind]}` : undefined}
+          disabled={
+            isLocalComponentKind(kind) &&
+            props.configuration.nodes.some((node) => node.kind === kind)
+          }
+          onAdd={(position) => props.onAdd(kind, position)}
+        >
+          <ComponentGlyph kind={kind} sizePx={PALETTE_GLYPH_SIZE_PX} />
+          {COMPONENT_KIND_LABEL[kind]}
+        </PaletteItem>
+      ))}
     <details className="boss-examples">
       <summary>構成例を読み込む</summary>
       <p>今の図を置き換えます。</p>

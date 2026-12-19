@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   isEc2Instance,
   type PrivateDatabaseConfiguration,
@@ -14,6 +15,26 @@ import {
 } from "./readBackHistory.ts";
 import type { ReadBackHistory } from "./useReadBackHistory.ts";
 
+const RouteEvidence = ({ internetRoute }: { internetRoute: LocatedServer["internetRoute"] }) => {
+  switch (internetRoute.state) {
+    case "active":
+      return (
+        <>
+          0.0.0.0/0 → <code>{internetRoute.internetGatewayResourceId}</code> がある
+        </>
+      );
+    case "blackhole":
+      return (
+        <>
+          0.0.0.0/0 → <code>{internetRoute.internetGatewayResourceId}</code> はあるが、状態は
+          blackhole（送り先のゲートウェイが VPC に付いていない）
+        </>
+      );
+    case "absent":
+      return "0.0.0.0/0 の経路は無い";
+  }
+};
+
 const Evidence = ({ readBack }: { readBack: LocatedServer }) => {
   const { routeTable, internetRoute } = readBack;
   const table = <code>{routeTable.resourceId}</code>;
@@ -26,13 +47,7 @@ const Evidence = ({ readBack }: { readBack: LocatedServer }) => {
   return (
     <>
       {where}
-      {internetRoute.present ? (
-        <>
-          0.0.0.0/0 → <code>{internetRoute.internetGatewayResourceId}</code> がある
-        </>
-      ) : (
-        "0.0.0.0/0 の経路は無い"
-      )}
+      <RouteEvidence internetRoute={internetRoute} />
     </>
   );
 };
@@ -55,9 +70,13 @@ const ServerFactView = ({
       </li>
     );
   }
-  const route = readBack.internetRoute.present ? "present" : "absent";
+  const routed = readBack.internetRoute.state === "active";
   return (
-    <li className="read-back-server" data-route={route} aria-label={fact.label}>
+    <li
+      className="read-back-server"
+      data-route={routed ? "present" : "absent"}
+      aria-label={fact.label}
+    >
       <p className="read-back-server-head">
         <strong>{fact.label}</strong>
         <code>{readBack.instanceResourceId}</code>
@@ -72,7 +91,7 @@ const ServerFactView = ({
         </div>
         <div>
           <dt>0.0.0.0/0 → インターネットゲートウェイ</dt>
-          <dd className="read-back-route">{readBack.internetRoute.present ? "あり" : "なし"}</dd>
+          <dd className="read-back-route">{routed ? "あり" : "なし"}</dd>
         </div>
         <div>
           <dt>根拠</dt>
@@ -124,14 +143,29 @@ type ReadBackPanelProps = {
   configuration: PrivateDatabaseConfiguration;
   history: ReadBackHistory;
   environmentReady: boolean;
+  applying: boolean;
 };
 
 // 経路表を読み戻すだけで、通信は流さない。届くかどうかを推測して示さない
-export const ReadBackPanel = ({ configuration, history, environmentReady }: ReadBackPanelProps) => {
+export const ReadBackPanel = ({
+  configuration,
+  history,
+  environmentReady,
+  applying,
+}: ReadBackPanelProps) => {
   const { records, reading, requestError, readBack } = history;
+  const [readRequested, setReadRequested] = useState(false);
   const currentVersion = configurationVersionOf(records, configuration);
   const unavailable = unavailableReasonOf(configuration, environmentReady);
   const readCurrent = records.some(({ version }) => version === currentVersion);
+
+  // 自動の反映が終わってから依頼する。先に依頼すると、あとから届く自動の反映が手順なしで返り、構成図が実際の手順を示せない
+  useEffect(() => {
+    if (!readRequested || applying) return;
+    setReadRequested(false);
+    if (unavailable === null) void readBack(configuration);
+  }, [readRequested, applying]);
+
   return (
     <section className="run-area read-back-area" aria-label="所属と経路">
       <section className="run-section" aria-labelledby="read-back-heading">
@@ -151,10 +185,10 @@ export const ReadBackPanel = ({ configuration, history, environmentReady }: Read
         <button
           type="button"
           className="primary"
-          disabled={unavailable !== null || reading}
-          onClick={() => void readBack(configuration)}
+          disabled={unavailable !== null || reading || readRequested}
+          onClick={() => setReadRequested(true)}
         >
-          {reading ? "調べています…" : "調べる"}
+          {readRequested ? "反映を待っています…" : reading ? "調べています…" : "調べる"}
         </button>
         {unavailable !== null && <p className="hint">{unavailable}</p>}
         {requestError !== null && (

@@ -20,6 +20,7 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
       <WorldBossWorkbench
         onLeave={leave}
         advanced={opened.advanced}
+        onExample={() => onOpen({ screen: "worldBoss", advanced: false })}
         onExplore={() => onOpen({ screen: "worldBoss", advanced: true })}
       />
     );
@@ -28,11 +29,14 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
   if (opened.screen === "privateDatabase") {
     return <PrivateDatabaseWorkbench onLeave={leave} />;
   }
-  return opened.screen === "picker" ? (
+  return opened.screen === "picker" || opened.screen === "catalog" ? (
     <ChallengePicker
+      fullScreen={opened.screen === "catalog"}
+      onShowCatalog={() => onOpen({ screen: "catalog" })}
+      onHome={leave}
       onOpen={(challenge) => onOpen({ screen: "design", challenge, followUp: false })}
       onStartGuide={() => onOpen({ screen: "ordersGuide" })}
-      onOpenWorldBoss={() => onOpen({ screen: "worldBoss", advanced: false })}
+      onOpenWorldBoss={() => onOpen({ screen: "worldBoss", advanced: true })}
       onOpenReservation={() => onOpen({ screen: "reservation" })}
       onOpenPrivateDatabase={() => onOpen({ screen: "privateDatabase" })}
     />

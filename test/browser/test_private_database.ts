@@ -240,6 +240,26 @@ test("調べると、経路を関連付けたサブネットの Web サーバー
   });
 });
 
+test("構成を変えた直後に調べても、結果が出たときには構成図も反映を終え、作り直したことを示す", async () => {
+  await inBrowser("private-database-read-after-edit", async ({ page, origin }) => {
+    const canvas = await openAreaCanvas(page, origin);
+    const panel = readBackPanelOf(page);
+    const { publicSubnet, database } = await placeWebAndDatabase(page, canvas);
+    await readBack(panel);
+
+    await dragTo(
+      page,
+      database.locator(".node-handle"),
+      pointIn(await boxOf(publicSubnet), 0.8, 0.75),
+    );
+    await readBack(panel);
+
+    const progress = canvas.area.getByRole("status", { name: "エミュレーターへの反映" });
+    assert.equal(await progress.getAttribute("data-state"), "applied");
+    assert.equal(await database.locator(".apply-status").innerText(), "入れ替え済み");
+  });
+});
+
 test("追加要件のとおり、管理画面のサーバーをデータベースと同じサブネットに足して調べると、両方が同じ結果になる", async () => {
   await inBrowser("private-database-follow-up", async ({ page, origin }) => {
     const canvas = await openAreaCanvas(page, origin);
