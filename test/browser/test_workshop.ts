@@ -14,14 +14,14 @@ test("ロゴで設計画面と世界ボス戦からトップに戻れる", async
       await page.getByRole("button", { name }).click();
       await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
       await home.press("Enter");
-      await page.getByRole("heading", { name: "収録お題" }).waitFor();
+      await page.getByRole("heading", { name: "お題", exact: true }).waitFor();
       assert.equal(await page.locator(".app-content").evaluate((el) => el.scrollTop), 0);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
     }
   });
 });
 
-test("狭い画面でデモを試して収録お題から、設計画面に進める", async () => {
+test("狭い画面でデモを試してお題から設計画面に進める", async () => {
   await inBrowser("workshop", async (scene) => {
     const { page } = scene;
     await page.setViewportSize({ width: 375, height: 812 });
@@ -39,7 +39,7 @@ test("狭い画面でデモを試して収録お題から、設計画面に進�
     await page.getByRole("button", { name: "お題を選ぶ" }).click();
     assert.equal(
       await page
-        .getByRole("heading", { name: "収録お題" })
+        .getByRole("heading", { name: "お題", exact: true })
         .evaluate((el) => el === document.activeElement),
       true,
     );
@@ -49,7 +49,7 @@ test("狭い画面でデモを試して収録お題から、設計画面に進�
     );
     assert.equal(await page.getByRole("button", { name: "自分の要件で始める" }).count(), 0);
     assert.equal(await page.getByRole("textbox", { name: "要件文を貼り付ける" }).count(), 0);
-    await page.getByRole("button", { name: /注文を配送担当/ }).click();
+    await page.getByRole("button", { name: "注文を配送担当に知らせる", exact: true }).click();
     await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
     assert.equal(await page.evaluate(() => window.scrollY), 0);
     assert.equal(await page.locator(".app-content").evaluate((el) => el.scrollTop), 0);
@@ -63,7 +63,7 @@ test("お題一覧を専用画面で開き、再読み込みや課題からの�
     await page.getByRole("button", { name: "お題を選ぶ" }).click();
     assert.equal(page.url(), origin + "/challenges/?mode=browser");
     await page.reload();
-    const heading = page.getByRole("heading", { name: "収録お題", level: 1 });
+    const heading = page.getByRole("heading", { name: "お題", exact: true, level: 1 });
     await heading.waitFor();
     assert.equal(await page.getByRole("button", { name: /デモ再生/ }).count(), 0);
     await page.getByRole("button", { name: /注文を配送担当/ }).click();

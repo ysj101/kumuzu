@@ -128,7 +128,7 @@ test("初回ガイドでSNSからSQSへ届け、受信後は同じ構成でガ�
     await page.setViewportSize({ width: 375, height: 812 });
     await openInBrowserMode(scene);
     const orders = ordersPage(page);
-    await orders.button("ガイドで注文を届ける").click();
+    await orders.button("初めての人はここから").click();
     assert.equal(page.url(), origin + "/challenges/orders/guide/?mode=browser");
     const destination = page.getByRole("button", { name: /ここに配置/ });
     await destination.click();
