@@ -318,3 +318,19 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
     await page.locator("#runs-heading").waitFor();
   });
 });
+
+test("世界ボス戦でゲーム側とAWSの部品の役割を必要なときに読める", async () => {
+  await inBrowser("boss-roles", async ({ page, origin }) => {
+    await page.goto(origin + "/challenges/world-boss/design/?mode=browser");
+    const help = page.getByText("部品の役割", { exact: true });
+    await help.waitFor();
+    const role = page.getByText("HPの変化を端末に知らせます。");
+    assert.equal(await role.isVisible(), false);
+    await help.click();
+    await role.waitFor();
+    const brief = await page.getByRole("complementary", { name: "お題の要件" }).innerText();
+    assert.match(brief, /ゲーム側の処理/);
+    assert.match(brief, /AWSサービス/);
+    assert.doesNotMatch(await page.locator(".world-boss-columns").innerText(), /教材/);
+  });
+});

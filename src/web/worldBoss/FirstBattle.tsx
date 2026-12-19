@@ -224,7 +224,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
           <Route queued={queued} record={record} />
           <p className="hint">
             {record && !race && <code>{AOI_FIRST_ATTACK_ID} </code>}
-            部品を選ぶと実行記録が開きます。受付・集計処理とその停止は教材の機能です。
+            部品を選ぶと実行記録が開きます。集計を止めると、ゲーム側のHP計算だけが止まります。
           </p>
         </section>
         <div className="lesson-controls" aria-live="polite">

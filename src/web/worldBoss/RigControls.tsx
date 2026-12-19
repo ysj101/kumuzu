@@ -152,11 +152,10 @@ export const RigControls = (props: RigControlsProps) => {
   const held = props.progresses.filter((progress) => progress.heldNow);
   return (
     <section className="run-section rig" aria-labelledby="rig-heading">
-      <h2 id="rig-heading">{OBSERVATION_SOURCE_LABEL.experimentRig}（教材の操作）</h2>
+      <h2 id="rig-heading">{OBSERVATION_SOURCE_LABEL.experimentRig}（遅延の再現）</h2>
       <p className="hint">
-        押した攻撃を{HOLD_POINT_LABEL.beforeAcceptance}
-        で止め、届く順を入れ替えます。AWS
-        の動作ではなく、教材が行う操作です。保留は、押す前に仕掛けます。
+        攻撃する前に保留を設定すると、次の攻撃が{HOLD_POINT_LABEL.beforeAcceptance}
+        で止まります。解放するタイミングで届く順を変えられます。
       </p>
       <HoldArming {...props} />
       {held.length === 0 ? (

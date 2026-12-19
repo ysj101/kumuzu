@@ -11,23 +11,16 @@
   font-weight: 700;
 }
 
-:where(.world-boss-workbench) .text-glyph {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  border: 1px solid var(--muted);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 10px;
+.world-boss-columns .part-roles dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
   font-weight: 700;
-  line-height: 1;
 }
-
-:where(.world-boss-workbench) .text-glyph[data-origin="aws"] {
-  border-style: dashed;
+.world-boss-columns .part-roles dd {
+  margin: 4px 0 0;
 }
-
 /* 共通の札の幅と並びを上書きするため、クラスを重ねて優先度を上げる */
 :where(.world-boss-workbench) .connection-label.operation-label {
   width: max-content;
