@@ -85,7 +85,7 @@ test("世界ボス戦でもスクロールした構成図にDynamoDBを配置で
     const placed = await bounds(card);
     assert.ok(Math.abs(placed.x + placed.width / 2 - box.x - 610) < 1);
     assert.ok(Math.abs(placed.y + 95 - box.y - 270) < 1);
-    assert.equal(await area.getByRole("article", { name: /DynamoDB/ }).count(), 2);
+    assert.equal(await area.getByRole("article", { name: /DynamoDB/ }).count(), 1);
     await area
       .getByRole("article", { name: "レンの端末" })
       .locator('.connect-edge[data-side="right"]')

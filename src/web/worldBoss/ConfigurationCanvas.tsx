@@ -1,10 +1,10 @@
+import { placePart, removePart } from "./designDraft.ts";
 import { CanvasHeading } from "../design/CanvasHeading.tsx";
 import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
 import {
-  addResource,
+  INITIAL_CONFIGURATION,
   disconnectComponents,
   moveComponent,
-  removeResource,
   renameResource,
 } from "../../domain/worldBoss/configurationEditing.ts";
 import type { ConfigurationProblem } from "../../domain/worldBoss/configurationResolution.ts";
@@ -29,7 +29,7 @@ export const ConfigurationCanvas = ({
   onChange,
 }: ConfigurationCanvasProps) => {
   const connecting = useConnecting(configuration, onChange);
-  const size = canvasSizeOf(configuration);
+  const size = canvasSizeOf({ nodes: [...INITIAL_CONFIGURATION.nodes, ...configuration.nodes] });
 
   return (
     <section className="design-area" aria-label="構成">
@@ -46,9 +46,18 @@ export const ConfigurationCanvas = ({
       />
       <ConfigurationPalette
         connecting={connecting}
-        onAddResource={(kind, position) =>
-          onChange(addResource(configuration, newElementId(), kind, position))
-        }
+        configuration={configuration}
+        onAdd={(kind, position) => {
+          const updated = placePart(configuration, kind, newElementId(), position);
+          onChange(updated);
+          const added = updated.nodes.at(-1);
+          if (!position && added)
+            requestAnimationFrame(() =>
+              document
+                .getElementById(`boss-card-${added.id}`)
+                ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+            );
+        }}
         onLoad={(loaded) => {
           connecting.cancel();
           connecting.dismissRefusal();
@@ -92,11 +101,14 @@ export const ConfigurationCanvas = ({
             <ComponentCard
               key={node.id}
               node={node}
-
               connectingRole={connectingRoleOf(connecting.sourceNodeId, node.id)}
               onRename={(label) => onChange(renameResource(configuration, node.id, label))}
               onMove={(position) => onChange(moveComponent(configuration, node.id, position))}
-              onRemove={() => onChange(removeResource(configuration, node.id))}
+              onRemove={() => {
+                connecting.cancel();
+                connecting.dismissRefusal();
+                onChange(removePart(configuration, node.id));
+              }}
               onStartConnecting={() => connecting.begin(node.id)}
               onConnectHere={() => connecting.connectTo(node.id)}
               onDropConnection={(target) => connecting.connectTo(target, node.id)}

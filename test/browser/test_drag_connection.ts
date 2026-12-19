@@ -76,10 +76,24 @@ test("世界ボス戦で端末から受付に線を引く", async () => {
     await page.getByRole("button", { name: /世界ボス戦/ }).click();
     await page.getByRole("button", { name: "対戦例を見る" }).click();
     await page.getByRole("button", { name: "構成を自分で試す" }).click();
+    const parts = page.locator(".component-card");
+    assert.equal(await parts.count(), 2);
+    assert.equal(await page.locator(".operation-label").count(), 0);
+    const add = page.getByRole("button", { name: "受付", exact: true });
+    await add.click();
+    assert.ok(await add.isDisabled());
     const source = page.getByRole("article", { name: "アオイの端末" });
     const target = page.getByRole("article", { name: "受付", exact: true });
     await source.locator('.connect-edge[data-side="right"]').dragTo(target);
     await page.locator('[data-operation="sendAttack"]').first().waitFor();
+    await page.getByRole("button", { name: "対戦例を見る" }).click();
+    await page.getByRole("button", { name: "構成を自分で試す" }).click();
+    assert.equal(await parts.count(), 3);
+    assert.equal(await page.locator(".operation-label").count(), 1);
+    await target.getByRole("button", { name: "受付を構成図から削除" }).click();
+    assert.equal(await parts.count(), 2);
+    assert.equal(await page.locator(".operation-label").count(), 0);
+    assert.ok(await add.isEnabled());
   });
 });
 

@@ -102,7 +102,7 @@
 }
 
 :where(.world-boss-workbench) .world-boss-columns .canvas-scroll {
-  max-height: 44vh;
+  max-height: max(376px, 44vh);
 }
 
 :where(.world-boss-workbench) .world-boss-columns > .run-area {
@@ -791,12 +791,12 @@
     padding: 8px;
     gap: 6px;
   }
-  .world-boss-columns .palette-item {
-    padding: 5px;
-    gap: 5px;
-  }
-  .world-boss-columns .palette-item :is(img, svg, .text-glyph) {
-    width: 28px !important;
-    height: 28px !important;
-  }
+}
+.world-boss-columns .palette-item {
+  padding: 5px 8px;
+  gap: 5px;
+}
+.world-boss-columns .palette-item:disabled {
+  opacity: 0.55;
+  cursor: default;
 }

@@ -250,6 +250,8 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
     await page.goto(origin + "/challenges/world-boss/design/?mode=browser");
     const hint = page.getByText("同時に攻撃したら、誰を勝者にする？");
     await hint.waitFor();
+    assert.equal(await page.locator(".component-card").count(), 2);
+    assert.equal(await page.locator(".operation-label").count(), 0);
     const aoi = page.getByRole("article", { name: "アオイの端末" });
     const connect = aoi.getByRole("button", { name: "つなぐ" });
     for (const viewport of [
@@ -274,6 +276,7 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
     await page.getByRole("button", { name: /アオイの端末.*攻撃を送る/ }).click();
     assert.ok(await aoi.evaluate((el) => el === document.activeElement));
     await problems.click();
+    await page.getByRole("button", { name: "受付", exact: true }).press("Enter");
     await connect.press("Enter");
     await page.getByText("接続先を選択").waitFor();
     const target = page

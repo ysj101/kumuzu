@@ -52,7 +52,7 @@ const localNode = (kind: LocalComponentKind): ConfigurationNode => ({
   position: LOCAL_COMPONENT_POSITION[kind],
 });
 
-// ローカル処理部品は最初から図にあり、外せない
+// 実行用の構成には全処理が必要。自主設計の初期配置は designDraft で別に管理する
 export const INITIAL_CONFIGURATION: WorldBossConfiguration = {
   nodes: [
     localNode("aoiTerminal"),
