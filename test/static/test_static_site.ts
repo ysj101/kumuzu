@@ -34,7 +34,10 @@ const evidenceDirectory = path.join(
   `static-site-${Date.now()}`,
 );
 const manifest = distributionManifestSchema.parse(manifestJson);
-const distribution = `${BASE}browser-aws/${manifest.distributionVersion}/`;
+const distribution =
+  process.env.VITE_BROWSER_AWS === "wasm"
+    ? `${BASE}browser-aws/`
+    : `${BASE}browser-aws/${manifest.distributionVersion}/`;
 
 const state: { server: PreviewServer | null; browser: Browser | null; origin: string } = {
   server: null,
@@ -91,6 +94,10 @@ test("サブパスの下で、ページ・Worker・WASM・標準ライブラリ�
     // wheel は Worker がバイト列として読みハッシュで照らすので、種類は問わない。HTML に差し替わっていないことだけ見る
     [`${distribution}${wheel}`, /^(?!text\/html)/],
   ];
+  if (process.env.VITE_BROWSER_AWS === "wasm") {
+    const digest = (await readFile(".kumuzu/wasm.sha256", "utf8")).trim();
+    expected.splice(3, expected.length, [distribution + digest + ".wasm", /^application\/wasm/]);
+  }
   for (const [pathName, type] of expected) {
     assert.match(await contentTypeOf(pathName), type, pathName);
   }

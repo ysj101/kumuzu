@@ -1,3 +1,4 @@
+import { instantiateEmulator } from "../../src/browserAws/wasm.ts";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
@@ -54,7 +55,16 @@ const startMoto = async (): Promise<SendToAws> => {
     serializedResponseSchema.parse(JSON.parse(String(dispatch(service, JSON.stringify(request)))));
 };
 
-export const sendToMoto: SendToAws = await startMoto();
+const wasm = process.env.VITE_BROWSER_AWS === "wasm";
+const startWasm = async (): Promise<SendToAws> => {
+  const hash = (await readFile(".kumuzu/wasm.sha256", "utf8")).trim();
+  const dispatch = await instantiateEmulator(
+    new Uint8Array(await readFile("public/browser-aws/" + hash + ".wasm")).buffer,
+  );
+  return async (service, request) =>
+    serializedResponseSchema.parse(JSON.parse(dispatch(service, JSON.stringify(request))));
+};
+export const sendToMoto: SendToAws = wasm ? await startWasm() : await startMoto();
 
 // Moto をそのまま SDK で操作する窓口（ブラウザ版で包む前のもの）
 export const rawMotoGateway = (): MessagingGateway =>
@@ -73,7 +83,9 @@ export const motoEc2Client = async (): Promise<EC2Client> =>
 
 // ブラウザ版（src/browserAws/browserAws.ts）と同じ組み立ての窓口
 export const browserMotoGateway = (): MessagingGateway =>
-  createPollingReceiveGateway(createPermissionAwareGateway(rawMotoGateway()));
+  createPollingReceiveGateway(
+    wasm ? rawMotoGateway() : createPermissionAwareGateway(rawMotoGateway()),
+  );
 
 // ブラウザ版と同じ組み立ての、Moto の DynamoDB に置く世界ボス戦の記録部
 export const motoWorldBossStore = (): WorldBossStore =>

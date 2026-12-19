@@ -76,3 +76,36 @@ jobs:
           # .verify-evidence は「.」で始まるので、指定しないと隠しファイルとして除かれる
           include-hidden-files: true
           retention-days: 14
+
+  wasm:
+    name: AWS Emulator WASM・4題・静的サイト
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      VITE_BROWSER_AWS: wasm
+      CARGO_BUILD_JOBS: 2
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v6.1.0
+        id: emulator
+        with:
+          path: |
+            .kumuzu/wasm.sha256
+            public/browser-aws/*.wasm
+            public/browser-aws/wasm-licenses.txt
+          key: emulator-${{ hashFiles('wasm/**') }}
+      - if: steps.emulator.outputs.cache-hit != 'true'
+        run: pnpm wasm:build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:moto
+      - run: pnpm test:browser
+      - run: pnpm exec vite build --mode static --base /kumuzu/
+      - run: pnpm test:static

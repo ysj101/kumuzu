@@ -1,3 +1,4 @@
+import { browserEngine } from "../../browserAws/engine.ts";
 import type { AwsWorkerState } from "../../browserAws/awsWorkerClient.ts";
 import { STARTUP_STAGE_LABEL } from "../../browserAws/awsWorkerProtocol.ts";
 import type { ExecutionEnvironment, Recovery } from "./executionEnvironment.ts";
@@ -18,8 +19,8 @@ export const environmentOfWorkerState = (state: AwsWorkerState): ExecutionEnviro
     state: "unavailable",
     reason:
       state.status === "failed"
-        ? `ブラウザ内の AWS（Moto）を使えません（${state.reason}）。`
-        : "ブラウザ内の AWS（Moto）が止まっています。",
+        ? `ブラウザ内の AWS（${browserEngine}）を使えません（${state.reason}）。`
+        : `ブラウザ内の AWS（${browserEngine}）が止まっています。`,
     recovery: RETRY,
   };
 };

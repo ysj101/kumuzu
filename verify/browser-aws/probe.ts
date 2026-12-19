@@ -105,6 +105,11 @@ export async function probe(
     (x) => x.Messages?.[0]?.Body === Message && x.Messages[0].MessageId === sent?.MessageId,
   );
   await check("DeleteMessage", () => remove(direct?.Messages?.[0]?.ReceiptHandle));
+  await check(
+    "ReceiveMessage after delete",
+    () => receive(0),
+    (x) => !x.Messages?.length,
+  );
   const published = await check(
     "Publish",
     () => sns.send(new n.PublishCommand({ TopicArn, Message })),

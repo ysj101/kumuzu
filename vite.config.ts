@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { challengePaths } from "./src/web/challengePaths.ts";
@@ -6,6 +7,11 @@ import { defineConfig } from "vite";
 import { RUNNER_ORIGIN } from "./src/runner/address.ts";
 
 export default defineConfig({
+  define: {
+    "import.meta.env.VITE_WASM_DIGEST": JSON.stringify(
+      existsSync(".kumuzu/wasm.sha256") ? readFileSync(".kumuzu/wasm.sha256", "utf8").trim() : "",
+    ),
+  },
   plugins: [
     react(),
     {

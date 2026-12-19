@@ -1,3 +1,4 @@
+import { useWasm } from "./engine.ts";
 import { loadPyodide } from "pyodide";
 import bridge from "./bridge.py?raw";
 import {
@@ -77,7 +78,11 @@ const startMoto = async (): Promise<{ dispatch: Dispatch; distribution: Distribu
   };
 };
 
-const starting = startMoto();
+const starting = useWasm
+  ? import("./wasm.ts").then(({ startWasm }) =>
+      startWasm((stage) => post({ type: "stage", stage })),
+    )
+  : startMoto();
 starting.then(
   ({ distribution }) => post({ type: "ready", distribution }),
   (error: unknown) => post({ type: "startFailed", reason: describe(error) }),
@@ -86,7 +91,7 @@ starting.then(
 const respond = (dispatch: Dispatch, message: ToWorkerMessage): SerializedResponse => {
   const responseJson = dispatch(message.service, JSON.stringify(message.request));
   if (typeof responseJson !== "string") {
-    throw new Error("Moto の応答を読めません");
+    throw new Error("AWS の応答を読めません");
   }
   return serializedResponseSchema.parse(JSON.parse(responseJson));
 };
