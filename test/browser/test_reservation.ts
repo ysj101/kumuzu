@@ -112,7 +112,8 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
 test("#204: 購入権と購入確定の判定を操作後に読み上げる", async () => {
   await inBrowser("reservation-basic-assessment", async (scene) => {
     const { page } = scene;
-    await openInBrowserMode(scene, "/challenges/reservation/");
+    await openInBrowserMode(scene);
+    await page.getByRole("button", { name: /限定100個/ }).click();
     const click = (name: string) =>
       page.getByRole("button", { name, exact: true }).click({ timeout: 8000 });
     await page.getByRole("textbox").fill("先着の購入権を確認する");
