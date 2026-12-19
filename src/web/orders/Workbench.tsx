@@ -1,5 +1,5 @@
 import { RoleField } from "../RoleField.tsx";
-import { assessOrders } from "../../domain/orders/assessment.ts";
+import { assessOrders, type AuditPause } from "../../domain/orders/assessment.ts";
 import { AssessmentPanel } from "../AssessmentPanel.tsx";
 import { useState } from "react";
 import type { Challenge } from "../../domain/challenge.ts";
@@ -35,9 +35,11 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
   const [selectedRoles, setSelectedRoles] = useState<Partial<OrderRoles>>({});
   const [targetId, setTargetId] = useState<string | null>(null);
   const [start, setStart] = useState(0);
+  const [pauses, setPauses] = useState<AuditPause[]>([]);
   const changeTarget = (id: string | null) => {
     if (id === targetId) return;
     setTargetId(id);
+    setPauses([]);
     setStart(history.records.length);
     const next = orderChoices(design, id, selectedRoles, true);
     setSelectedRoles({ delivery: next.delivery.manual, audit: next.audit.manual });
@@ -47,6 +49,19 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
   const recent = history.records.slice(start);
   const records =
     recent.findLast((r) => r.kind === "input")?.target.nodeId === targetId ? recent : [];
+  const last = pauses.at(-1);
+  const paused = last?.end === null;
+  // 途中で役割を変えたり STEP 1 に戻ったりした場合は、停止を取り消す。明示的な再開とは区別する。
+  if (paused && last.queueId !== roles.audit) setPauses(pauses.slice(0, -1));
+  const toggleAudit = () => {
+    if (history.busy || !roles.audit) return;
+    setPauses(
+      paused
+        ? [...pauses.slice(0, -1), { ...last, end: recent.length }]
+        : [...pauses, { queueId: roles.audit, start: recent.length, end: null }],
+    );
+  };
+  const assessments = assessOrders(design, records, roles, requirements.followUp, pauses);
   const [source, setSource] = useState<string | null>(null);
   const step = guided ? guideStep(design, records, application, source, targetId) : undefined;
   return (
@@ -59,9 +74,12 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
           <OrderGuide step={step} onChangeStep={requirements.onChangeStep} />
         ) : (
           <RequirementPanel {...requirements} note={REQUIREMENT_NOTE}>
-            <AssessmentPanel
-              assessments={assessOrders(design, records, roles, requirements.followUp)}
-            />
+            <AssessmentPanel assessments={assessments} />
+            {choices.delivery.candidates.length > 1 && !roles.delivery && (
+              <p role="status">
+                配送先が未選択です。「配送」でキューを選ぶと、受信済みの注文も判定します。
+              </p>
+            )}
           </RequirementPanel>
         )}
         <DesignCanvas
@@ -74,7 +92,12 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
           application={application}
           onChange={(next) => {
             if (targetId && !next.nodes.some((n) => n.id === targetId)) changeTarget(null);
-            const nextChoices = orderChoices(next, targetId, selectedRoles, true);
+            // 受信で実証済みの配送先は、監査用の購読を増やしても引き継ぐ。
+            const retained =
+              assessments[0]?.status === "achieved"
+                ? { ...selectedRoles, delivery: roles.delivery }
+                : selectedRoles;
+            const nextChoices = orderChoices(next, targetId, retained, true);
             setSelectedRoles({
               delivery: nextChoices.delivery.manual,
               audit: nextChoices.audit.manual,
@@ -86,6 +109,7 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
           step={step}
           targetId={targetId}
           history={history}
+          pausedQueueId={paused ? roles.audit : null}
           design={design}
           sampleInput={requirements.challenge.sampleInput}
         >
@@ -107,6 +131,23 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
                 }
                 onSelect={(audit) => setSelectedRoles({ ...selectedRoles, audit })}
               />
+            )}
+            {roles.audit && (
+              <div className="audit-control">
+                <button
+                  type="button"
+                  className="quiet"
+                  disabled={history.busy}
+                  onClick={toggleAudit}
+                >
+                  {paused ? "監査の受信を再開" : "監査の受信を停止"}
+                </button>
+                <p className="hint" role="status">
+                  {paused
+                    ? "監査の受信を停止中です。購読は続いています。注文を発行し、配送で受信してから再開してください。"
+                    : "監査の受信を停止 → 注文を発行 → 配送で受信 → 監査を再開して受信の順で試してください。"}
+                </p>
+              </div>
             )}
           </section>
         </RunPanel>

@@ -35,14 +35,16 @@ const ordersPage = (page: Page) => {
   };
   const publish = async (orderId: string) => {
     await page.getByLabel("流すデータ").fill(JSON.stringify({ orderId }));
+    const accepted = page.getByText(/API が受け付けた/);
+    const before = await accepted.count();
     await button("トピックへ発行").click();
-    await page
-      .getByText(/API が受け付けた/)
-      .first()
-      .waitFor();
+    await accepted.nth(before).waitFor();
   };
   const receive = async (queue: string): Promise<string> => {
+    const receives = page.locator(".run-entry[data-kind=receive]");
+    const before = await receives.count();
     await queueRow(queue).getByRole("button", { name: "受信して調べる" }).click();
+    await receives.nth(before).waitFor();
     await queueRow(queue)
       .getByText(/に調べた結果/)
       .waitFor();
@@ -103,15 +105,37 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     const audit = await orders.add("SQS キュー", "audit");
     await orders.connect(topic, audit, 2);
     const select = roles.getByRole("combobox", { name: "配送" });
-    assert.equal(await select.inputValue(), "");
+    assert.equal(await statusOf("基本要件"), "achieved");
+    assert.match(await select.locator("option:checked").innerText(), /shipping/);
+    assert.equal(await statusOf("追加要件"), "unobserved");
+    await select.selectOption("");
+    await assessment
+      .locator("..")
+      .getByText(/配送先が未選択です/)
+      .waitFor();
+    await orders.publish("no-pause");
+    await orders.receive("shipping");
+    await orders.receive("audit");
+    assert.equal(await statusOf("基本要件"), "unobserved");
     await select.selectOption({ index: 1 });
+    assert.equal(await statusOf("基本要件"), "achieved");
+    assert.equal(await statusOf("追加要件"), "unmet");
+    await orders.button("監査の受信を停止").click();
+    assert.ok(await orders.button("監査の受信を停止中").isDisabled());
     assert.equal(await roles.locator("select").count(), 1);
     const second = `browser-test-${Date.now()}-2`;
     await orders.publish(second);
     assert.match(await orders.receive("shipping"), new RegExp(second));
     assert.equal(await orders.observationOf("audit"), "unobserved");
+    assert.equal(await statusOf("基本要件"), "achieved");
+    assert.equal(await statusOf("追加要件"), "unobserved");
+    await orders.button("監査の受信を再開").click();
     assert.match(await orders.receive("audit"), new RegExp(second));
 
+    assert.equal(await statusOf("追加要件"), "achieved");
+    await orders.button("← STEP 1 に戻る").click();
+    assert.equal(await orders.button("監査の受信を停止").count(), 0);
+    await orders.button("追加要件に挑戦する →").click();
     assert.equal(await statusOf("追加要件"), "achieved");
     const history = page.getByRole("region", { name: "実行履歴" });
     await history.getByText(first).first().waitFor();
@@ -216,5 +240,41 @@ test("初回ガイドでSNSからSQSへ届け、受信後は同じ構成でガ�
     await orders.publish("A-002");
     assert.match(await orders.receive("shipping"), /A-002/);
     assert.match(await orders.receive("audit"), /A-002/);
+  });
+});
+
+test("配送と監査を再度調べて空でも、同じ注文で達成した判定を残す", async () => {
+  await inBrowser("orders-empty", async (scene) => {
+    const { page } = scene;
+    const orders = ordersPage(page);
+    await openInBrowserMode(scene);
+    await orders.button(/注文を配送担当に知らせる/).click();
+    await orders.button("追加要件に挑戦する →").click();
+    const topic = await orders.add("SNS トピック", "orders");
+    const shipping = await orders.add("SQS キュー", "shipping");
+    const audit = await orders.add("SQS キュー", "audit");
+    await page.locator(".request-source button").dragTo(topic);
+    await orders.connect(topic, shipping, 1);
+    await orders.connect(topic, audit, 2);
+    const select = page.getByRole("combobox", { name: "配送" });
+    assert.equal(await select.inputValue(), "");
+    await select.selectOption({ index: 1 });
+    await orders.button("監査の受信を停止").click();
+    await orders.publish("A-001");
+    await orders.receive("shipping");
+    await orders.button("監査の受信を再開").click();
+    await orders.receive("audit");
+    const achieved = page.locator('[data-assessment-status="achieved"]');
+    assert.equal(await achieved.count(), 2);
+    for (const queue of ["shipping", "audit"]) {
+      await orders.receive(queue);
+      await page
+        .locator(".queue-row", { hasText: queue })
+        .getByText(/メッセージは無かった/)
+        .waitFor();
+      assert.equal(await achieved.count(), 2);
+    }
+    await orders.publish("A-002");
+    assert.equal(await achieved.count(), 0);
   });
 });
