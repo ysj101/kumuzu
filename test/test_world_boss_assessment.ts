@@ -258,8 +258,18 @@ test("#210 E1 requires Aoi's sole hit and both HP 2 displays", () => {
   assert.equal(statusOf("E1", E1_REFERENCE_SYNC_LOG, 1), "unmet");
 });
 
+test("#211 E2 requires hold evidence, ordered Ren confirmation, then Aoi release", () => {
+  assert.equal(statusOf("E2", E2_REFERENCE_SYNC_LOG), "achieved");
+  assert.equal(statusOf("E2", without(E2_REFERENCE_SYNC_LOG, "held")), "unobserved");
+  const releasedEarly = E2_REFERENCE_SYNC_LOG.map((e) =>
+    e.point === "released" ? { ...e, sequence: 0 } : e,
+  );
+  assert.notEqual(statusOf("E2", releasedEarly), "achieved");
+  assert.equal(statusOf("E2", raceLog("aoi")), "unmet");
+});
+
 test("each unmet or unobserved assessment provides a Japanese reason and next action", () => {
-  for (const kind of ["free", "queued", "race", "E1"] as const) {
+  for (const kind of ["free", "queued", "race", "E1", "E2"] as const) {
     const assessment = assessWorldBoss(runOf([], 1), null, kind);
     assert.ok(assessment.reason);
     assert.ok(assessment.nextAction);
