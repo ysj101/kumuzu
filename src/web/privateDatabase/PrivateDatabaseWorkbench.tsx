@@ -18,7 +18,7 @@ import { useReadBackHistory } from "./useReadBackHistory.ts";
 import "./privateDatabase.css";
 
 const REQUIREMENT_NOTE =
-  "インターネットから Web、Web から DB へ矢印でつなぎます。役割が決まると、読み戻した設定で3つの通信条件を自動確認します。実通信は流しません。";
+  "インターネットから Web へ、Web から DB へ矢印を引いてください。\n役割が決まると、アプリが設定を読み戻し、3つの通信条件を自動で確認します。\n実際の通信は行いません。";
 
 export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) => {
   const [configuration, setConfiguration] = useState(EMPTY_CONFIGURATION);
@@ -42,6 +42,7 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
       <div className="workbench-columns">
         <RequirementPanel
           challenge={privateDatabaseChallenge}
+          routes={privateDatabaseChallenge.routes}
           followUp={followUp}
           onChangeStep={setFollowUp}
           note={REQUIREMENT_NOTE}

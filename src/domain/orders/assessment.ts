@@ -99,16 +99,17 @@ export const assessOrders = (
     id: "orders-basic",
     title: "基本要件：今回の注文を配送が受信",
     status: "unobserved",
-    reason: "現在の構成で orderId 付き JSON を送信して配送担当で受信してください。",
-    nextAction: "配送先を確認し、注文を送信して配送キューで受信する。",
+    reason: "現在の構成では、配送担当が今回の注文を受け取ったか、まだ確認できていません。",
+    nextAction:
+      "配送先を確認し、orderId を含む JSON を送信してください。\n配送キューで「受信して調べる」を押してください。",
   };
   const extra: Assessment = {
     id: "orders-audit",
     title: "追加要件：監査停止中に配送、再開後に監査が受信",
     status: "unobserved",
-    reason: "別々のキューで同じ発行を受信する必要があります。",
+    reason: "配送用と監査用のキューで、同じ注文を受け取る必要があります。",
     nextAction:
-      "監査の受信を停止してから SNS へ発行し、配送で受信した後に監査を再開して受信してください。",
+      "監査の受信を止めて、SNS に注文を発行してください。\n配送キューで受信してから、監査の受信を再開してください。\n最後に監査キューで受信してください。",
   };
   const result = followUp ? [basic, extra] : [basic];
   const isQueue = (id: string | null) =>
@@ -126,11 +127,12 @@ export const assessOrders = (
     return result;
   if (!hasOrderId(sent.payload)) {
     basic.status = "unmet";
-    basic.reason = "最後の入力に空でない文字列の orderId を持つ JSON がありません。";
+    basic.reason =
+      "最後の入力では注文 ID を確認できませんでした。\nJSON の orderId には空でない文字列を指定してください。";
     return result;
   }
   if (sent.outcome.status !== "accepted") {
-    basic.reason = "最後の送信は失敗しました。受信の証拠は未確認です。";
+    basic.reason = "最後の送信に失敗しました。\n配送担当が受け取ったかは確認できていません。";
     return result;
   }
   // 最新の受信結果は観察欄に残し、判定には今回の送信に一致した最初の受信を使う。
@@ -148,15 +150,16 @@ export const assessOrders = (
   const delivery = evidence(roles.delivery);
   if (!delivery) return result;
   if (delivery.outcome.status === "failed") {
-    basic.reason = "配送キューの受信に失敗しました。再受信してください。";
+    basic.reason = "配送キューでの受信に失敗しました。";
+    basic.nextAction = "配送キューでもう一度「受信して調べる」を押してください。";
     return result;
   }
   basic.status = matchesOrder(sent, delivery, design) ? "achieved" : "unmet";
   basic.reason =
     basic.status === "achieved"
-      ? `送信 ${sent.id} と受信 ${delivery.id} のメッセージ ID・本文・配送経路が一致しました。`
+      ? `メッセージ ID、本文、配送経路が一致しました。\n送信記録 ${sent.id}\n受信記録 ${delivery.id}`
       : delivery.outcome.messages.length === 0
-        ? "配送キューの受信結果は空です。新しい注文を送信して再受信してください。"
+        ? "配送キューから注文を受け取れませんでした。"
         : "本文、メッセージ ID または現在の購読経路が今回の注文と一致しません。";
   if (basic.status === "achieved") delete basic.nextAction;
   if (!followUp) return result;
@@ -168,8 +171,7 @@ export const assessOrders = (
   if (!isQueue(roles.audit)) return result;
   if (sent.operation !== "publish") {
     extra.status = "unmet";
-    extra.reason =
-      "キューへの直接送信では監査への同時配送を確認できません。SNS から発行し直してください。";
+    extra.reason = "キューに直接送信したため、監査にも同じ注文が届いたか確認できません。";
     return result;
   }
   if (!roles.audit || !hasRoute(sent.configuration, design, sent, roles.audit)) return result;
@@ -199,8 +201,8 @@ export const assessOrders = (
     matchesOrder(sent, audit, design);
   extra.status = achieved ? "achieved" : "unmet";
   extra.reason = achieved
-    ? `監査停止中の発行 ${sent.id} と配送の受信 ${delivery.id}、再開後の監査の受信 ${audit.id} で発行 ID と本文が一致しました。`
-    : "停止中の配送と再開後の監査で同じ発行を確認できませんでした。";
+    ? `3件の記録で発行 ID と本文が一致しました。\n監査停止中の発行 ${sent.id}\n停止中に配送担当が受信 ${delivery.id}\n再開後に監査担当が受信 ${audit.id}`
+    : "監査の停止中に配送担当が受け取った注文と、再開後に監査担当が受け取った注文が、同じ発行によるものか確認できませんでした。";
   if (achieved) delete extra.nextAction;
   return result;
 };

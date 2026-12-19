@@ -33,7 +33,7 @@ export const WorldBossAssessments = ({
   return (
     <AssessmentPanel
       assessments={[
-        { ...result, title: shortTitle[key], reason: result.title + "。" + result.reason },
+        { ...result, title: shortTitle[key], reason: result.title + "。\n\n" + result.reason },
       ]}
     />
   );

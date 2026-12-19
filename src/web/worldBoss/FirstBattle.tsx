@@ -214,7 +214,11 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
       <main>
         <h1>{WORLD_BOSS_CHALLENGE.title}</h1>
         <p>
-          ボスの残りHPは1。HPの計算が止まっている間も攻撃を受け付け、再開したら最後の一撃を記録してください。
+          ボスの残りHPは1です。
+          <br />
+          HPの計算を止めている間も攻撃を受け付けてください。
+          <br />
+          計算を再開したら、最後の一撃を記録してください。
         </p>
         <section className="lesson-board" aria-label="攻撃の構成">
           <header>

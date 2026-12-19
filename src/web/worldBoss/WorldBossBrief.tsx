@@ -61,9 +61,11 @@ export const WorldBossBrief = ({
         ))}
       </dl>
       <p className="requirement-note">
-        LambdaとAppSync
-        Eventsの動作はアプリ内で再現します。DynamoDBとSQSはエミュレーターで動きます。テーブル{" "}
-        <code>{WORLD_BOSS_TABLE_NAME}</code> には実行IDごとに記録します。
+        LambdaとAppSync Eventsの動作はアプリ内で再現します。
+        <br />
+        DynamoDBとSQSはエミュレーターで動きます。
+        <br />
+        テーブル <code>{WORLD_BOSS_TABLE_NAME}</code> には実行IDごとに記録します。
       </p>
     </details>
     <button type="button" className="quiet" onClick={onExample}>

@@ -14,13 +14,14 @@ export type AssessmentRecord = {
 };
 
 export const WORLD_BOSS_CRITERIA: Record<WorldBossAssessmentKind, string> = {
-  free: "最新のDBと両端末がHP 0、決定打は1件で勝者と攻撃IDが一致する",
-  queued: "HP 1で集計停止中に受付済み・DB未確定を観察し、同じ実行・攻撃を再開して決定打にする",
-  race: "HP 1で2人の攻撃を同時解放し、決定打1件とそれを参照する不成立1件を確認する（どちらの勝利も可）",
+  free: "最新のDBと両端末でHPが0になる。\n決定打は1件だけで、勝者と攻撃IDが決定打の記録と一致する",
+  queued:
+    "HP 1で集計を止める。攻撃は受付済みで、DBではまだ確定していないことを確認する。\n同じ実行で集計を再開すると、その攻撃が決定打になる",
+  race: "HP 1で2人の攻撃を同時に解放する。\n一方が決定打になり、もう一方はその決定打を参照して不成立になる。どちらが勝ってもよい",
   E1: "初期HP 3からアオイの攻撃1件だけが命中し、最新のDBと両端末がHP 2になる",
-  E2: "HP 1でアオイの押下・受付前保留、レンの押下・決定打、アオイの解放・不成立をこの順に観察する",
-  E3: "HP 3で集計停止中の受付済み・DB未確定を読み、再開後に同じ攻撃1件だけでHP 2になる",
-  E4: "通知保留中はアオイHP 1・レンとDBはHP 0、解放後は全てHP 0でレンの決定打が変わらない",
+  E2: "HP 1でアオイが攻撃ボタンを押し、受付前に攻撃を保留する。\n次にレンが攻撃ボタンを押し、決定打を放つ。\nそのあとでアオイの攻撃を解放すると、不成立になる",
+  E3: "HP 3で集計を止め、攻撃が受付済みでDBでは未確定だと確認する。\n再開後、その攻撃1件だけでHPが2になる",
+  E4: "通知の保留中は、アオイの端末ではHP 1、レンの端末とDBではHP 0になる。\n通知を解放すると全てHP 0になり、決定打はレンのまま変わらない",
 };
 
 const winnerMatches = (snapshot: ConfirmedSnapshot): boolean => {
@@ -130,30 +131,33 @@ export const assessWorldBoss = (
       return result(
         "unmet",
         "DBと両端末のHPまたは状態バージョンが一致していません。",
-        "両端末の「表示を更新」、または保留した通知の解放を行ってください。",
+        "両端末で「表示を更新」を押すか、保留した通知を解放してください。",
       );
     return null;
   };
   const finish = (valid: boolean, reason: string) =>
     valid
-      ? result("achieved", `実行 ${run.runId}・DB観測 #${read.sequence}：${reason}`)
+      ? result("achieved", `${reason}\n実行 ${run.runId}\nDB観測 #${read.sequence}`)
       : mismatch(reason);
   if (kind === "free") {
     if (boss.confirmedHp !== 0)
       return missing("討伐前です。HP 0になった後で確定状態を観察してください。");
     return (
       displaysMatch(0) ??
-      finish(winnerMatches(snapshot), "HP共有と唯一の決定打・勝者を照合しました。")
+      finish(
+        winnerMatches(snapshot),
+        "DBと両端末のHPを比べました。\n決定打が1件だけか、勝者の記録と合うかも確認しました。",
+      )
     );
   }
   const initialHp = kind === "E1" || kind === "E3" ? 3 : 1;
   if (run.initialHp !== initialHp) return mismatch(`初期HPは ${initialHp} が必要です。`);
   if (kind === "E1") {
     if (!presses.length || !results.length)
-      return missing("アオイの攻撃の押下・確定が未観察です。");
+      return missing("アオイが攻撃ボタンを押してから攻撃が確定するまでの記録がそろっていません。");
     const hit = results[0];
     const press = presses[0];
-    if (!press) return missing("アオイの押下が未観察です。");
+    if (!press) return missing("アオイが攻撃ボタンを押した記録がありません。");
     if (!point("confirmed", press.attackId)) return missing("命中確定の観測がありません。");
     return (
       displaysMatch(2) ??
@@ -189,7 +193,7 @@ export const assessWorldBoss = (
     if (!paused || paused.point !== "confirmedStateRead" || paused.outcome.status !== "observed")
       return missing("集計停止中のDB読出しがありません。");
     const press = presses[0];
-    if (!press) return missing("攻撃が未観察です。");
+    if (!press) return missing("攻撃の記録がありません。");
     const accepted = point("accepted", press.attackId ?? undefined);
     const enqueued = point("enqueued", press.attackId ?? undefined);
     const pendingDisplay = terminalReadingOf(
@@ -360,7 +364,7 @@ export const assessWorldBoss = (
         boss.lastHit.decisiveAttackId === ren.attackId &&
         before.outcome.response.boss.lastHit?.decisiveAttackId === boss.lastHit.decisiveAttackId &&
         boss.stateVersion === before.outcome.response.boss.stateVersion,
-      "通知保留中の片側遅延と解放後のHP一致、レンの決定打の維持を照合しました。",
+      "通知の保留中にアオイの表示だけが遅れたかを調べました。\n解放後にHPがそろい、決定打がレンのままかも確認しました。",
     )
   );
 };

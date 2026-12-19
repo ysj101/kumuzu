@@ -18,7 +18,7 @@ import { guideStep } from "./guideProgress.ts";
 import { OrderGuide } from "./OrderGuide.tsx";
 import { orderChoices, type OrderRoles } from "../../domain/orders/roles.ts";
 
-const REQUIREMENT_NOTE = "「注文する」を入力先につなぎます。実行記録から判定します。";
+const REQUIREMENT_NOTE = "「注文する」を入力先につなぎます。\nアプリが実行記録をもとに判定します。";
 
 type WorkbenchProps = Omit<RequirementPanelProps, "challenge" | "note"> & {
   challenge: Challenge;

@@ -307,13 +307,26 @@ button.quiet {
 }
 
 .requirement-title {
+  word-break: auto-phrase;
   text-wrap: balance;
   font-size: 22px;
   line-height: 1.4;
-  letter-spacing: -0.035em;
 }
 
-.requirement-goal {
+.requirement-goal,
+.requirement-constraints,
+.follow-up p,
+.challenge-row-goal {
+  font-size: 15px;
+  line-height: 1.8;
+  word-break: auto-phrase;
+  line-break: strict;
+  text-wrap: pretty;
+}
+
+.requirement-goal,
+.follow-up p,
+.requirement-note {
   white-space: pre-wrap;
 }
 
@@ -326,7 +339,7 @@ button.quiet {
 
 .requirement-constraints {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-3);
 }
 
 .requirement-constraints li {
@@ -358,7 +371,7 @@ button.quiet {
 .requirement-note {
   margin-top: var(--space-2);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   border-top: 1px dashed #c8bfa0;
   padding-top: 16px;
 }

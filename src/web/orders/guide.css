@@ -46,6 +46,11 @@
   &[data-guide="complete"] .order-guide strong {
     background: #5adfc6;
   }
+  .order-guide p {
+    white-space: pre-line;
+    word-break: auto-phrase;
+    line-height: 1.75;
+  }
   .order-guide h1 {
     font-size: 21px;
     line-height: 1.4;
@@ -140,7 +145,7 @@
       font-size: 17px;
     }
     .order-guide p {
-      font-size: 13px;
+      font-size: 14px;
     }
     .guide-actions {
       margin-left: auto;

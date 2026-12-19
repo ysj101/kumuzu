@@ -79,7 +79,7 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     await current.getByText("基本要件：残り1個の購入権", { exact: true }).waitFor();
     await openAssessments(current);
     const firstId = await current.getByText(/^実行ID:/).innerText();
-    assert.match(await current.innerText(), /購入権の割り当てをまだ観測していません/);
+    assert.match(await current.innerText(), /購入権の割り当てをまだ確認できていません/);
     const assessment = current.getByRole("region", { name: "要件ごとの達成状況" });
     assert.equal(await assessment.getAttribute("aria-live"), "polite");
     assert.equal(await assessment.getAttribute("aria-atomic"), "true");
@@ -97,7 +97,7 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     await click("購入権を割り当てる");
     await current.getByText(/先着でAだけが決済待ち/).waitFor();
     await click("決済成功");
-    await current.getByText(/購入権を持つAが購入確定/).waitFor();
+    await current.getByText(/A の購入が確定/).waitFor();
     await click("追加要件を開く");
     await current
       .getByText("追加要件：再送・期限切れ・再割り当て後の遅延通知", { exact: true })
@@ -114,7 +114,7 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     assert.notEqual(await current.getByText(/^実行ID:/).innerText(), firstId);
     assert.equal(await records.nth(1).innerText(), archivedText);
     assert.match(await current.innerText(), /確定 99.*確保中 0.*残り 1/);
-    assert.match(await current.innerText(), /指定順の0\/7操作を観測/);
+    assert.match(await current.innerText(), /全7手順のうち0手順/);
     await page.getByRole("heading", { name: "追加要件", exact: true }).waitFor();
     await click("A・B の申込を受付");
     await click("購入権を割り当てる");
@@ -123,16 +123,16 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     await click("次の人に割り当てる");
     await click("決済成功");
     await click("30秒後に成功通知");
-    await current.getByText(/最初のAの再送で状態不変/).waitFor();
-    assert.match(await current.innerText(), /次のBの購入確定後.*Aは返金要確認/);
+    await current.getByText(/A が申込を再送しても、状態は変わりませんでした/).waitFor();
+    assert.match(await current.innerText(), /B の購入が確定したあと.*\nA は「返金要確認」/);
     assert.equal(await records.nth(1).innerText(), archivedText);
     await page.setViewportSize({ width: 375, height: 812 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
     await click("記録を残して同じ方式で再挑戦");
     assert.equal(await records.count(), 3);
     await openAssessments(current);
-    assert.match(await current.innerText(), /指定順の0\/7操作を観測/);
-    assert.doesNotMatch(await current.innerText(), /次のBの購入確定後/);
+    assert.match(await current.innerText(), /全7手順のうち0手順/);
+    assert.doesNotMatch(await current.innerText(), /B の購入が確定したあと/);
   });
 });
 
@@ -149,7 +149,7 @@ test("#204: 購入権と購入確定の判定を操作後に読み上げる", as
     const record = page.locator(".sale-record").first();
     await record.getByText("基本要件：残り1個の購入権", { exact: true }).waitFor();
     await openAssessments(record);
-    await record.getByText(/購入権の割り当てをまだ観測していません/).waitFor();
+    await record.getByText(/購入権の割り当てをまだ確認できていません/).waitFor();
     const assessment = record.getByRole("region", { name: "要件ごとの達成状況" });
     assert.equal(await assessment.getAttribute("aria-live"), "polite");
     assert.equal(await assessment.getAttribute("aria-atomic"), "true");
@@ -157,6 +157,6 @@ test("#204: 購入権と購入確定の判定を操作後に読み上げる", as
     await click("購入権を割り当てる");
     await record.getByText(/先着でAだけが決済待ち/).waitFor();
     await click("決済成功");
-    await record.getByText(/購入権を持つAが購入確定/).waitFor();
+    await record.getByText(/A の購入が確定/).waitFor();
   });
 });

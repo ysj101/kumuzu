@@ -92,9 +92,9 @@ export function assessReservation(sale: Sale, extended: boolean, ended = false):
       status: allocation ? (allocationValid ? "achieved" : "unmet") : "unobserved",
       reason: allocation
         ? allocationValid
-          ? `A → B の順に両者を受付後、${sale.method === "instant" ? "先着" : "抽選"}で${holder}だけが決済待ち（操作${allocationIndex + 1}）。`
-          : "両者の受付後に1人だけへ割り当てる条件、または先着Aの条件と不一致です。"
-        : "この実行では購入権の割り当てをまだ観測していません。",
+          ? `A、B の順で申込を受け付けました。\n${sale.method === "instant" ? "先着" : "抽選"}で ${holder} だけが決済待ちになりました（操作${allocationIndex + 1}）。`
+          : "購入権の割り当てが条件に合いません。\n2人の申込を受け付けてから、1人だけに割り当ててください。先着の場合は A が対象です。"
+        : "この実行では購入権の割り当てをまだ確認できていません。",
       nextAction:
         allocation && !allocationValid
           ? "新しい実行で受付からやり直してください。"
@@ -111,8 +111,8 @@ export function assessReservation(sale: Sale, extended: boolean, ended = false):
       reason:
         violation ??
         (purchase && allocationValid
-          ? `全${history.length}操作で確定数＋確保中は100個以下。購入権を持つ${purchase}が購入確定、確定100個。`
-          : `全${history.length}操作で上限超過は未観測ですが、購入確定はまだ確認できません。`),
+          ? `全${history.length}回の操作で、購入確定と確保中の合計は100個以内でした。\n${purchase} の購入が確定し、購入確定数は100個になりました。`
+          : `これまでの${history.length}回の操作で、販売上限を超えた記録はありません。\n購入の確定はまだ確認できていません。`),
       nextAction: violation
         ? "履歴の不一致を確認し、新しい実行でやり直してください。"
         : purchase
@@ -155,10 +155,10 @@ export function assessReservation(sale: Sale, extended: boolean, ended = false):
     reason:
       extendedFailure ??
       (complete
-        ? `最初の${holder}の再送で状態不変、15秒の期限切れで在庫1個に回復。次の${purchase}の購入確定後、30秒後の成功通知でも購入者は変わらず${holder}は返金要確認。`
-        : `指定順の${history.length}/${sequence.length}操作を観測。未実行の操作が残っています。`),
+        ? `${holder} が申込を再送しても、状態は変わりませんでした。\n15秒で期限が切れ、在庫が1個に戻りました。\n${purchase} の購入が確定したあと、30秒後の決済成功通知が届いても、購入者は ${purchase} のままです。\n${holder} は「返金要確認」です。`
+        : `指定の順に、全${sequence.length}手順のうち${history.length}手順を確認しました。\n残りの操作を進めてください。`),
     nextAction: extendedFailure
-      ? "同じ方式で再挑戦し、受付 → 割り当て → 再送 → 15秒経過 → 再割り当て → 決済成功 → 30秒後の通知を試してください。"
+      ? "同じ方式で再挑戦してください。\n申込を受け付け、購入権を割り当てます。\n同じ申込を再送し、15秒後に次の人に割り当てます。\n決済成功のあと、30秒後の通知を確認します。"
       : complete
         ? "前の判定を残して同じ方式で再挑戦し、結果を比較できます。"
         : [

@@ -422,3 +422,9 @@
     gap: 16px;
   }
 }
+
+.panel section p {
+  margin-top: var(--space-1);
+  word-break: auto-phrase;
+  line-height: 1.8;
+}

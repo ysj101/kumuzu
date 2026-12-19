@@ -28,8 +28,9 @@
 
 .assessment summary {
   cursor: pointer;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.7;
+  word-break: auto-phrase;
 }
 
 .assessment-status {
@@ -40,7 +41,21 @@
 }
 
 .assessment details p {
-  margin-top: var(--space-1);
+  margin-top: var(--space-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  word-break: auto-phrase;
+  line-height: 1.8;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
+}
+
+.assessment-action {
+  padding-block: var(--space-2);
+  border-top: 1px dashed var(--line);
+}
+
+.assessment-action strong {
+  display: block;
+  color: var(--ink);
 }
