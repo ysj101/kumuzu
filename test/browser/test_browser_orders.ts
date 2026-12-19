@@ -143,7 +143,7 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
 
     await page
       .locator(".connection-label", { hasText: "audit" })
-      .getByRole("button", { name: "接続を外す" })
+      .getByRole("button", { name: "orders から audit への接続を構成図から削除" })
       .click();
     assert.equal(await orders.observationOf("audit"), "unobserved");
     assert.equal(await select.count(), 0);
@@ -159,7 +159,7 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
 
     await orders.button("← STEP 1 に戻る").click();
     assert.equal(await statusOf("基本要件"), "achieved");
-    await orders.button("入力先を外す").click();
+    await orders.button("ユーザーリクエストから orders への接続を構成図から削除").click();
     assert.equal(await orders.button("トピックへ発行").count(), 0);
     await page.locator(".request-source button").dragTo(topic);
     assert.notEqual(await statusOf("基本要件"), "achieved");
@@ -223,7 +223,7 @@ test("初回ガイドでSNSからSQSへ届け、受信後は同じ構成でガ�
     await next.waitFor();
     assert.match(await page.getByRole("region", { name: "結果を調べる" }).innerText(), /A-001/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
-    await orders.button("接続を外す").click();
+    await orders.button("orders から shipping への接続を構成図から削除").click();
     assert.equal(await orders.observationOf("shipping"), "unobserved");
     await orders.connect(topic, shipping, 1);
     await publish.click({ timeout: APPLY_TIMEOUT_MS });

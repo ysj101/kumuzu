@@ -313,7 +313,7 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
       .getByRole("button", { name: "ここへつなぐ" });
     await target.press("Enter");
     await page.getByText(/接続不足 2件/).waitFor();
-    await page.getByRole("button", { name: /の接続を外す/ }).click();
+    await page.getByRole("button", { name: /への接続（.+）を構成図から削除/ }).click();
     await problems.waitFor();
     await connect.press("Enter");
     await target.press("Enter");

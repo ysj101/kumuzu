@@ -158,7 +158,7 @@
 .sale-path small {
   display: block;
 }
-.sale-path svg {
+.sale-path > svg {
   width: 100%;
   height: 100%;
 }

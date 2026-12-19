@@ -1,3 +1,4 @@
+import { RemoveButton } from "../../design/RemoveButton.tsx";
 import { REQUEST } from "../guideProgress.ts";
 import { ConnectButton } from "../../design/ConnectButton.tsx";
 import type { GuideStep } from "../guideProgress.ts";
@@ -135,15 +136,13 @@ export const DesignCanvas = ({
           {target && <span>→ {target.label}</span>}
           {target ? (
             !step && (
-              <button
-                className="quiet"
-                onClick={() => {
+              <RemoveButton
+                label={`ユーザーリクエストから ${target.label} への接続`}
+                onRemove={() => {
                   setConnectingFrom(null);
                   onTarget(null);
                 }}
-              >
-                入力先を外す
-              </button>
+              />
             )
           ) : design.nodes.length === 0 ? (
             <span>まずSNSかSQSを配置</span>

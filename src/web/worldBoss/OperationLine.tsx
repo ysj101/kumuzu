@@ -1,3 +1,4 @@
+import { RemoveButton } from "../design/RemoveButton.tsx";
 import { CONNECTION_OPERATION_LABEL } from "../../domain/worldBoss/component.ts";
 import {
   findConfigurationNode,
@@ -7,7 +8,7 @@ import {
 import { ArrowStroke } from "../design/ConnectionArrow.tsx";
 import { anchorOf, midpointOf, type Point } from "../design/geometry.ts";
 
-type Ends = { from: Point; to: Point };
+type Ends = { from: Point; to: Point; label: string };
 
 const endsOf = (
   configuration: WorldBossConfiguration,
@@ -17,7 +18,11 @@ const endsOf = (
   const target = findConfigurationNode(configuration, connection.targetNodeId);
   return source === undefined || target === undefined
     ? undefined
-    : { from: anchorOf(source), to: anchorOf(target) };
+    : {
+        from: anchorOf(source),
+        to: anchorOf(target),
+        label: `${source.label} から ${target.label} への接続`,
+      };
 };
 
 type OperationLineProps = {
@@ -47,14 +52,10 @@ export const OperationLabel = (props: OperationLineProps & { onRemove: () => voi
       style={{ left: middle.x, top: middle.y }}
     >
       <p className="operation-name">{CONNECTION_OPERATION_LABEL[connection.operation]}</p>
-      <button
-        type="button"
-        className="quiet"
-        aria-label={`「${CONNECTION_OPERATION_LABEL[connection.operation]}」の接続を外す`}
-        onClick={props.onRemove}
-      >
-        外す
-      </button>
+      <RemoveButton
+        label={`${ends.label}（${CONNECTION_OPERATION_LABEL[connection.operation]}）`}
+        onRemove={props.onRemove}
+      />
     </div>
   );
 };

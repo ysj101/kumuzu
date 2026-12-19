@@ -45,7 +45,10 @@ const openAreaCanvas = async (page: Page, origin: string) => {
 test("VPC にサブネット二つ、各サブネットに EC2 を置き、片方だけインターネットへつなぐ", async () => {
   await inBrowser("private-database-areas", async ({ page, origin }) => {
     const { area, palette, canvas } = await openAreaCanvas(page, origin);
-    assert.equal(await page.getByText(/管理画面のサーバーを足し/).isVisible(), false);
+    assert.equal(
+      await page.getByText(/DB と同じサブネットに管理画面のサーバーを追加/).isVisible(),
+      false,
+    );
 
     await dragTo(page, palette("サブネット"), pointIn(await boxOf(canvas), 0.4, 0.4));
     await area.getByRole("alert").getByText("サブネットは VPC の中に置きます").waitFor();
@@ -74,6 +77,11 @@ test("VPC にサブネット二つ、各サブネットに EC2 を置き、片�
     await publicSubnet.getByRole("checkbox", { name: "インターネットへつなぐ" }).check();
     assert.equal(await publicSubnet.getByRole("checkbox").isChecked(), true);
     assert.equal(await privateSubnet.getByRole("checkbox").isChecked(), false);
+
+    await privateSubnet.getByRole("button", { name: "subnet-2を構成図から削除" }).click();
+    await privateSubnet.waitFor({ state: "detached" });
+    await vpc.getByRole("button", { name: "vpc-1を構成図から削除" }).click();
+    await vpc.waitFor({ state: "detached" });
   });
 });
 
@@ -277,7 +285,7 @@ test("追加要件のとおり、管理画面のサーバーをデータベー�
     const canvas = await openAreaCanvas(page, origin);
     const assessment = page.getByRole("region", { name: "要件ごとの達成状況" });
     assert.doesNotMatch(await assessment.innerText(), /管理画面/);
-    const followUp = page.getByText(/管理画面のサーバーを足し/);
+    const followUp = page.getByText(/DB と同じサブネットに管理画面のサーバーを追加/);
     assert.equal(await followUp.isVisible(), false);
     await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
     await followUp.waitFor();
@@ -435,7 +443,11 @@ test("インターネットと EC2 から矢印を引き、ポートを選ぶと
     });
     assert.deepEqual(movedBy(beforeMove, await boxOf(inner)), ARROW_MOVE);
 
-    await inner.getByRole("button", { name: "矢印を外す" }).click();
+    await inner
+      .getByRole("button", {
+        name: `server-1 から server-2 への矢印（TCP ${CUSTOM_PORT}）を構成図から削除`,
+      })
+      .click();
     assert.equal(await inner.count(), 0);
     await area.getByText("VPC 1 / サブネット 2 / EC2 インスタンス 2 / 矢印 1").waitFor();
   });
@@ -491,7 +503,9 @@ test("Web の複数候補から選び、選んだ接続を外すと残りの1台
     assert.equal(await select.inputValue(), "");
     await select.selectOption({ index: 1 });
     await arrowOf(canvas, "インターネット", "server-1")
-      .getByRole("button", { name: "矢印を外す" })
+      .getByRole("button", {
+        name: "インターネット から server-1 への矢印（TCP 443）を構成図から削除",
+      })
       .click();
     assert.equal(await select.count(), 0);
     assert.match(await roles.innerText(), /server-2/);
@@ -536,7 +550,7 @@ test("別の VPC の DB は外部からも Web からも届かず、役割の選
     await assertTrafficProgress(page, ["達成", "達成", "達成"]);
     assert.match(await latest.innerText(), /server-2:5432/);
     await arrowOf(canvas, "server-1", "server-2")
-      .getByRole("button", { name: "矢印を外す" })
+      .getByRole("button", { name: "server-1 から server-2 への矢印（TCP 5432）を構成図から削除" })
       .click();
     await assertTrafficProgress(page, ["達成", "達成", "未達成"]);
     assert.equal(await select.count(), 0);
