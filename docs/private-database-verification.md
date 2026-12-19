@@ -62,6 +62,7 @@ EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` �
 | タグで絞った `DescribeVpcs`・`DescribeSubnets`・`DescribeInternetGateways`・`DescribeRouteTables`・`DescribeInstances` | それぞれ、タグを付けた要素だけを返す。タグの無いサブネットは返らない | 同じ | あり |
 | `CreateVpc`・`CreateSubnet`・`CreateInternetGateway`・`CreateRouteTable`・`RunInstances` の `TagSpecifications` | 成功。応答にタグが入る | 同じ | あり（#134 の反映の試験） |
 | `tag-key` で絞った `DescribeVpcs`・`DescribeSubnets`・`DescribeInternetGateways`・`DescribeRouteTables`・`DescribeInstances` | そのキーのタグを持つ要素だけを返す。終了したインスタンスも返る | 同じ | あり（#134 の反映の試験） |
+| 送り先のインターネットゲートウェイを外した（または消した）経路の `State` | `active` のまま | `blackhole` | あり（#174 の読み戻しの試験） |
 | 経路表を関連付けたままのサブネットの `DeleteSubnet` | 成功。経路表には消えたサブネットへの関連付けが残る | 成功。関連付けも消える | 試験なし |
 | 終了していないインスタンスがあるサブネットの `DeleteSubnet` | 成功（サブネットが消える） | `DependencyViolation` で断られる | 試験なし |
 | サブネットが残っている VPC の `DeleteVpc` | `DependencyViolation` で断られる | 同じ | 試験なし |
@@ -76,6 +77,7 @@ EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` �
 - **消す順序の厳しさが違う。** エミュレーターは、終了していないインスタンスのあるサブネットを消させない。Moto は消す。Moto で通る後始末がエミュレーターで落ちることがあるので、後始末の順序はエミュレーターで確かめる
 - **マシンイメージの一覧が違う。** 両方に共通の ID は無い。どちらも存在しない ID で起動できた。反映（#134）は固定の ID で起動する（`plans/feat-private-database-apply.md`）
 - **インターネットへの経路の読み方は同じ。** サブネットで絞った `DescribeRouteTables` に `0.0.0.0/0` → インターネットゲートウェイの経路があれば、そのサブネットはインターネットへ出られる。空なら明示の関連付けが無い。AWS の仕様では、そのサブネットはメイン経路表を使う。読み戻し（#135）は、空を「経路なし」と読まずに、`vpc-id` で絞った `DescribeRouteTables` からメイン経路表を探し、その経路表の経路を読む。根拠には、読んだ経路表の ID を示す
+- **送り先の外れた経路の状態が違う。** エミュレーターは、送り先のゲートウェイを VPC から外すと経路を `blackhole` で返す。Moto は `active` のまま返す。読み戻し（#174）は `blackhole` を「経路なし」とするので、同じ操作でもブラウザ版では「経路あり」と出る
 
 本物のブラウザの Worker での EC2 の呼び出しは、#134 のブラウザ試験（`test/browser/test_private_database.ts`）が構成を反映して確かめている。
 

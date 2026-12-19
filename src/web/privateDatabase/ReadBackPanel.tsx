@@ -15,6 +15,26 @@ import {
 } from "./readBackHistory.ts";
 import type { ReadBackHistory } from "./useReadBackHistory.ts";
 
+const RouteEvidence = ({ internetRoute }: { internetRoute: LocatedServer["internetRoute"] }) => {
+  switch (internetRoute.state) {
+    case "active":
+      return (
+        <>
+          0.0.0.0/0 → <code>{internetRoute.internetGatewayResourceId}</code> がある
+        </>
+      );
+    case "blackhole":
+      return (
+        <>
+          0.0.0.0/0 → <code>{internetRoute.internetGatewayResourceId}</code> はあるが、状態は
+          blackhole（送り先のゲートウェイが VPC に付いていない）
+        </>
+      );
+    case "absent":
+      return "0.0.0.0/0 の経路は無い";
+  }
+};
+
 const Evidence = ({ readBack }: { readBack: LocatedServer }) => {
   const { routeTable, internetRoute } = readBack;
   const table = <code>{routeTable.resourceId}</code>;
@@ -27,13 +47,7 @@ const Evidence = ({ readBack }: { readBack: LocatedServer }) => {
   return (
     <>
       {where}
-      {internetRoute.present ? (
-        <>
-          0.0.0.0/0 → <code>{internetRoute.internetGatewayResourceId}</code> がある
-        </>
-      ) : (
-        "0.0.0.0/0 の経路は無い"
-      )}
+      <RouteEvidence internetRoute={internetRoute} />
     </>
   );
 };
@@ -56,9 +70,13 @@ const ServerFactView = ({
       </li>
     );
   }
-  const route = readBack.internetRoute.present ? "present" : "absent";
+  const routed = readBack.internetRoute.state === "active";
   return (
-    <li className="read-back-server" data-route={route} aria-label={fact.label}>
+    <li
+      className="read-back-server"
+      data-route={routed ? "present" : "absent"}
+      aria-label={fact.label}
+    >
       <p className="read-back-server-head">
         <strong>{fact.label}</strong>
         <code>{readBack.instanceResourceId}</code>
@@ -73,7 +91,7 @@ const ServerFactView = ({
         </div>
         <div>
           <dt>0.0.0.0/0 → インターネットゲートウェイ</dt>
-          <dd className="read-back-route">{readBack.internetRoute.present ? "あり" : "なし"}</dd>
+          <dd className="read-back-route">{routed ? "あり" : "なし"}</dd>
         </div>
         <div>
           <dt>根拠</dt>

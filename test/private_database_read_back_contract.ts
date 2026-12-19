@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import {
+  AttachInternetGatewayCommand,
+  CreateInternetGatewayCommand,
+  CreateRouteCommand,
+  DeleteInternetGatewayCommand,
   DescribeInstancesCommand,
   DescribeRouteTablesCommand,
+  DetachInternetGatewayCommand,
   type EC2Client,
   type EC2ClientConfig,
   type Filter,
@@ -42,6 +47,33 @@ const routeTablesWith = async (client: EC2Client, filters: Filter[]) => {
   }));
 };
 
+// kumuzu が触らないメイン経路表に 0.0.0.0/0 の経路を足し、送り先のゲートウェイを VPC から外す。AWS CLI で手を入れた場合と同じ
+const detachedRouteInMainTable = async (client: EC2Client, vpcId: string, routeTableId: string) => {
+  const { InternetGateway } = await client.send(new CreateInternetGatewayCommand({}));
+  const internetGatewayId = InternetGateway?.InternetGatewayId;
+  assert.ok(internetGatewayId !== undefined, JSON.stringify(InternetGateway));
+  const target = { InternetGatewayId: internetGatewayId, VpcId: vpcId };
+  await client.send(new AttachInternetGatewayCommand(target));
+  await client.send(
+    new CreateRouteCommand({
+      RouteTableId: routeTableId,
+      DestinationCidrBlock: INTERNET_CIDR_BLOCK,
+      GatewayId: internetGatewayId,
+    }),
+  );
+  await client.send(new DetachInternetGatewayCommand(target));
+  return internetGatewayId;
+};
+
+const internetRouteStatesOf = async (client: EC2Client, routeTableId: string) => {
+  const { RouteTables = [] } = await client.send(
+    new DescribeRouteTablesCommand({ RouteTableIds: [routeTableId] }),
+  );
+  return RouteTables.flatMap(({ Routes = [] }) => Routes)
+    .filter(({ DestinationCidrBlock }) => DestinationCidrBlock === INTERNET_CIDR_BLOCK)
+    .map(({ State }) => State);
+};
+
 const instanceStateOf = async (client: EC2Client, instanceId: string) => {
   const { Reservations = [] } = await client.send(
     new DescribeInstancesCommand({ InstanceIds: [instanceId] }),
@@ -50,9 +82,11 @@ const instanceStateOf = async (client: EC2Client, instanceId: string) => {
 };
 
 // 読み戻しを、二つの実行環境の EC2 に同じ試験で通す。答え合わせは、読み戻しを通さない直接の問い合わせで行う
+// detachedRouteState は、送り先のゲートウェイを外した経路の状態。AWS Emulator は blackhole、Moto は active のまま返す
 export const describePrivateDatabaseReadBackContract = (
   implementation: string,
   clientConfig: () => Promise<EC2ClientConfig>,
+  detachedRouteState: "active" | "blackhole",
 ): void => {
   const contract = (
     name: string,
@@ -93,14 +127,14 @@ export const describePrivateDatabaseReadBackContract = (
         instanceResourceId: resourceIdIn(result.applied, s.web.id),
         subnet: { elementId: s.publicSubnet.id, resourceId: publicSubnetId },
         routeTable: { resourceId: associated?.routeTableId, association: "subnet" },
-        internetRoute: { present: true, internetGatewayResourceId: internetGatewayId },
+        internetRoute: { state: "active", internetGatewayResourceId: internetGatewayId },
       });
       assert.deepEqual(locatedIn(result, s.database.id), {
         status: "located",
         instanceResourceId: resourceIdIn(result.applied, s.database.id),
         subnet: { elementId: s.privateSubnet.id, resourceId: privateSubnetId },
         routeTable: { resourceId: main?.routeTableId, association: "main" },
-        internetRoute: { present: false },
+        internetRoute: { state: "absent" },
       });
     },
   );
@@ -121,7 +155,7 @@ export const describePrivateDatabaseReadBackContract = (
       assert.equal(current.instanceResourceId, resourceIdIn(after.applied, s.database.id));
       assert.equal(current.subnet.elementId, s.publicSubnet.id);
       assert.deepEqual(current.routeTable, locatedIn(after, s.web.id).routeTable);
-      assert.equal(current.internetRoute.present, true);
+      assert.equal(current.internetRoute.state, "active");
     },
   );
 
@@ -138,8 +172,38 @@ export const describePrivateDatabaseReadBackContract = (
       assert.notEqual(admin.instanceResourceId, database.instanceResourceId);
       assert.deepEqual(
         [admin.subnet, admin.routeTable, admin.internetRoute],
-        [database.subnet, database.routeTable, { present: false }],
+        [database.subnet, database.routeTable, { state: "absent" }],
       );
+    },
+  );
+
+  contract(
+    "インターネットへつなぐサブネットの無い VPC で、メイン経路表の 0.0.0.0/0 の送り先を外すと、エミュレーターが示す経路の状態をそのまま読み戻す",
+    async (readBack, client, s) => {
+      // インターネットへつなぐサブネットが無ければ、反映はゲートウェイに手を入れないので、外したまま残る
+      const privateOnly = configurationOf(s.vpc, s.privateSubnet, s.database);
+      const vpcId = resourceIdIn((await readBack(privateOnly)).applied, s.vpc.id);
+      const { RouteTables = [] } = await client.send(
+        new DescribeRouteTablesCommand({
+          Filters: [filter("vpc-id", vpcId), filter("association.main", "true")],
+        }),
+      );
+      const mainTableId = RouteTables[0]?.RouteTableId;
+      assert.ok(mainTableId !== undefined, JSON.stringify(RouteTables));
+      const internetGatewayId = await detachedRouteInMainTable(client, vpcId, mainTableId);
+      try {
+        const result = await readBack(privateOnly);
+
+        assert.deepEqual(await internetRouteStatesOf(client, mainTableId), [detachedRouteState]);
+        assert.deepEqual(locatedIn(result, s.database.id).internetRoute, {
+          state: detachedRouteState,
+          internetGatewayResourceId: internetGatewayId,
+        });
+      } finally {
+        await client.send(
+          new DeleteInternetGatewayCommand({ InternetGatewayId: internetGatewayId }),
+        );
+      }
     },
   );
 };

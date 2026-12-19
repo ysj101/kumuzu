@@ -36,7 +36,9 @@ const located = (subnetElementId: string, present: boolean): ServerReadBack => (
   instanceResourceId: "i-1",
   subnet: { elementId: subnetElementId, resourceId: "subnet-1" },
   routeTable: { resourceId: "rtb-1", association: present ? "subnet" : "main" },
-  internetRoute: present ? { present, internetGatewayResourceId: "igw-1" } : { present },
+  internetRoute: present
+    ? { state: "active", internetGatewayResourceId: "igw-1" }
+    : { state: "absent" },
 });
 
 const readBackOf = (servers: Record<string, ServerReadBack>): PrivateDatabaseReadBack => ({

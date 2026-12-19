@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { privateDatabaseApplyResultSchema } from "./applyResult.ts";
 
-const internetRouteSchema = z.discriminatedUnion("present", [
-  z.object({ present: z.literal(true), internetGatewayResourceId: z.string() }),
-  z.object({ present: z.literal(false) }),
+// blackhole は、経路はあるが送り先のゲートウェイが VPC に付いていない状態。通信はどこへも出ない
+const internetRouteSchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("active"), internetGatewayResourceId: z.string() }),
+  z.object({ state: z.literal("blackhole"), internetGatewayResourceId: z.string() }),
+  z.object({ state: z.literal("absent") }),
 ]);
 
 // ID はどれもエミュレーターから読んだ値。subnet.elementId はサブネットのタグから引く

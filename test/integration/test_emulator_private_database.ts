@@ -19,4 +19,4 @@ const emulatorClientConfig = () =>
   );
 
 describePrivateDatabaseApplyContract("AWS Emulator", emulatorClientConfig);
-describePrivateDatabaseReadBackContract("AWS Emulator", emulatorClientConfig);
+describePrivateDatabaseReadBackContract("AWS Emulator", emulatorClientConfig, "blackhole");

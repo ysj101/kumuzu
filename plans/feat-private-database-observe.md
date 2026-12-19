@@ -32,7 +32,7 @@ type ServerReadBack =
 
 ## 残すこと
 
-- 経路の状態（`blackhole` など）は読まない。読み戻すのは経路表に経路があるかどうかまで
+- 経路の状態（`blackhole` など）は読まない。読み戻すのは経路表に経路があるかどうかまで。#174 で `blackhole` を読むようにした（[fix-read-blackhole-route.md](fix-read-blackhole-route.md)）
 - NAT ゲートウェイ、セキュリティグループ、ネットワーク ACL は対象外（#130）
 - 結果は保存しない。再読み込みで消える
 - 構成を変えた直後（自動の反映が始まる前）に「調べる」を押すと、調べた結果が出たあと少しのあいだ、構成図の欄が反映中のまま残ることがある。#173 で、「調べる」が自動の反映を待つようにして直した（[fix-read-back-after-apply.md](fix-read-back-after-apply.md)）

@@ -84,16 +84,13 @@ const readBackServer = (
   if (!subnet.found) return { status: "unread", reason: subnet.reason };
   const inUse = routeTableOf(subnet.value, routeTables);
   if (!inUse.found) return { status: "unread", reason: inUse.reason };
-  const [internetGatewayResourceId] = inUse.value.table.internetGatewayResourceIds;
+  const [internetRoute] = inUse.value.table.internetRoutes;
   return {
     status: "located",
     instanceResourceId: instance.value.resourceId,
     subnet: { elementId: subnet.value.elementId, resourceId: subnet.value.resourceId },
     routeTable: { resourceId: inUse.value.table.resourceId, association: inUse.value.association },
-    internetRoute:
-      internetGatewayResourceId === undefined
-        ? { present: false }
-        : { present: true, internetGatewayResourceId },
+    internetRoute: internetRoute ?? { state: "absent" },
   };
 };
 

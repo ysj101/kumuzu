@@ -32,6 +32,7 @@ import { reportingUnreachable, type BackendConnection } from "../reportingUnreac
 import { required } from "../requiredField.ts";
 import {
   ELEMENT_TAG_KEY,
+  type InternetRouteReading,
   type ObservedInstance,
   type ObservedInternetGateway,
   type ObservedNetwork,
@@ -111,6 +112,13 @@ const observedRouteTable = (routeTable: RouteTable, elementId: string): Observed
   ),
 });
 
+const internetRoutesOf = (routes: Route[] | undefined): InternetRouteReading[] =>
+  (routes ?? []).flatMap(({ DestinationCidrBlock, GatewayId, State }) =>
+    DestinationCidrBlock === INTERNET_CIDR_BLOCK && GatewayId !== undefined
+      ? [{ internetGatewayResourceId: GatewayId, state: State === "blackhole" ? State : "active" }]
+      : [],
+  );
+
 const routeTableReading = (routeTable: RouteTable): RouteTableReading => ({
   resourceId: required(routeTable.RouteTableId, "RouteTableId"),
   vpcResourceId: required(routeTable.VpcId, "VpcId"),
@@ -118,7 +126,7 @@ const routeTableReading = (routeTable: RouteTable): RouteTableReading => ({
   associatedSubnetResourceIds: (routeTable.Associations ?? []).flatMap(({ SubnetId }) =>
     SubnetId === undefined ? [] : [SubnetId],
   ),
-  internetGatewayResourceIds: internetGatewayResourceIdsOf(routeTable.Routes),
+  internetRoutes: internetRoutesOf(routeTable.Routes),
 });
 
 const readRouteTables = async (
