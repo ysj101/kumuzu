@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  WITHOUT_CONNECTIONS,
+  isEc2Instance,
   privateDatabaseConfigurationSchema,
   type ConfigurationElement,
   type Ec2Instance,
   type Subnet,
 } from "../src/domain/privateDatabase/configuration.ts";
 import {
+  connectionOf,
   DATABASE_SERVER,
+  FROM_INTERNET,
+  fromInstance,
+  INTERNET,
   instanceOf,
   MAIN_VPC,
   PRIVATE_DATABASE_CONFIGURATION,
@@ -171,8 +177,8 @@ test("形の崩れた入力を拒否する", () => {
     null,
     "elements",
     {},
-    { elements: null },
-    { elements: [null] },
+    { elements: null, ...WITHOUT_CONNECTIONS },
+    { elements: [null], ...WITHOUT_CONNECTIONS },
     withElements({ ...MAIN_VPC, kind: "natGateway" }),
     withElements({ ...MAIN_VPC, kind: undefined }),
     withElements({ ...MAIN_VPC, id: "VPC-0001" }),
@@ -189,4 +195,121 @@ test("形の崩れた入力を拒否する", () => {
   malformed.forEach((configuration) => {
     assert.equal(isAccepted(configuration), false, JSON.stringify(configuration));
   });
+});
+
+const HTTPS_PORT = 443;
+const VPC_AS_SOURCE = MAIN_VPC.id;
+const POSTGRES_PORT = 5432;
+const WEB_FROM_INTERNET = connectionOf("conn0001", FROM_INTERNET, WEB_SERVER.id, HTTPS_PORT);
+const DATABASE_FROM_WEB = connectionOf(
+  "conn0002",
+  fromInstance(WEB_SERVER.id),
+  DATABASE_SERVER.id,
+  POSTGRES_PORT,
+);
+
+const withConnections = (...connections: unknown[]) => ({
+  ...PRIVATE_DATABASE_CONFIGURATION,
+  internet: INTERNET,
+  connections,
+});
+
+test("インターネットから Web、Web からデータベースへの接続と、パブリック IP を受け入れる", () => {
+  const parsed = privateDatabaseConfigurationSchema.parse({
+    ...withConnections(WEB_FROM_INTERNET, DATABASE_FROM_WEB),
+    elements: PRIVATE_DATABASE_CONFIGURATION.elements.map((element) =>
+      element.id === WEB_SERVER.id ? { ...WEB_SERVER, publicIp: true } : element,
+    ),
+  });
+
+  assert.deepEqual(parsed.connections, [WEB_FROM_INTERNET, DATABASE_FROM_WEB]);
+  assert.deepEqual(parsed.internet, INTERNET);
+  assert.equal(parsed.elements.find(({ id }) => id === WEB_SERVER.id)?.kind, "ec2Instance");
+});
+
+test("接続もパブリック IP も持たない構成は、接続なし・パブリック IP なしとして読む", () => {
+  const legacyWeb = {
+    kind: WEB_SERVER.kind,
+    id: WEB_SERVER.id,
+    label: WEB_SERVER.label,
+    position: WEB_SERVER.position,
+    subnetId: WEB_SERVER.subnetId,
+  };
+  const parsed = privateDatabaseConfigurationSchema.parse(
+    withElements(MAIN_VPC, PUBLIC_SUBNET, legacyWeb),
+  );
+
+  assert.equal(parsed.internet, null);
+  assert.deepEqual(parsed.connections, []);
+  assert.deepEqual(
+    parsed.elements.filter(isEc2Instance).map(({ publicIp }) => publicIp),
+    [false],
+  );
+});
+
+test("送り先や送り元の EC2 が無い接続と、自分への接続を拒否する", () => {
+  assertRejectedFor(
+    withConnections(connectionOf("conn0003", FROM_INTERNET, "missing1", HTTPS_PORT)),
+    "missing1",
+  );
+  assertRejectedFor(
+    withConnections(
+      connectionOf("conn0004", fromInstance("missing2"), DATABASE_SERVER.id, POSTGRES_PORT),
+    ),
+    "missing2",
+  );
+  assertRejectedFor(
+    withConnections(
+      connectionOf("conn0005", fromInstance(VPC_AS_SOURCE), DATABASE_SERVER.id, POSTGRES_PORT),
+    ),
+    VPC_AS_SOURCE,
+  );
+  assertRejectedFor(
+    withConnections(
+      connectionOf("conn0006", fromInstance(WEB_SERVER.id), WEB_SERVER.id, HTTPS_PORT),
+    ),
+    "conn0006",
+  );
+});
+
+test("インターネットを置かずに、インターネットからの接続は置けない", () => {
+  assertRejectedFor(
+    { ...withConnections(WEB_FROM_INTERNET), internet: null },
+    WEB_FROM_INTERNET.id,
+  );
+  assert.ok(isAccepted({ ...withConnections(DATABASE_FROM_WEB), internet: null }));
+});
+
+test("送り元・送り先・ポートが同じ接続の重複と、接続と要素の ID の重複を拒否する", () => {
+  const sameRoute = { ...DATABASE_FROM_WEB, id: "conn0007" };
+  assert.ok(
+    problemsOf(withConnections(DATABASE_FROM_WEB, sameRoute)).some((problem) =>
+      problem.includes("同じ接続"),
+    ),
+  );
+  assert.ok(isAccepted(withConnections(DATABASE_FROM_WEB, { ...sameRoute, port: HTTPS_PORT })));
+  assertRejectedFor(withConnections({ ...DATABASE_FROM_WEB, id: WEB_SERVER.id }), WEB_SERVER.id);
+});
+
+test("ポートは 1 から 65535 までの整数だけを受け入れる", () => {
+  const withPort = (port: unknown) => withConnections({ ...DATABASE_FROM_WEB, port });
+
+  assert.ok(isAccepted(withPort(1)));
+  assert.ok(isAccepted(withPort(65535)));
+  [0, 65536, -1, 1.5, "443", null, Number.NaN].forEach((port) => {
+    assert.equal(isAccepted(withPort(port)), false, String(port));
+  });
+});
+
+test("形の崩れた接続とインターネットを拒否する", () => {
+  [
+    { ...DATABASE_FROM_WEB, from: { kind: "vpc", id: MAIN_VPC.id } },
+    { ...DATABASE_FROM_WEB, from: "internet" },
+    { ...DATABASE_FROM_WEB, to: undefined },
+    { ...DATABASE_FROM_WEB, id: "NOT-AN-ID" },
+  ].forEach((connection) => {
+    assert.equal(isAccepted(withConnections(connection)), false, JSON.stringify(connection));
+  });
+  assert.equal(isAccepted({ ...withConnections(), internet: { position: { x: "0" } } }), false);
+  assert.equal(isAccepted({ ...withConnections(), connections: null }), false);
 });

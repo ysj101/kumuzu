@@ -1,8 +1,12 @@
-import type {
-  Ec2Instance,
-  PrivateDatabaseConfiguration,
-  Subnet,
-  Vpc,
+import {
+  WITHOUT_CONNECTIONS,
+  type Connection,
+  type ConnectionSource,
+  type Ec2Instance,
+  type Internet,
+  type PrivateDatabaseConfiguration,
+  type Subnet,
+  type Vpc,
 } from "../src/domain/privateDatabase/configuration.ts";
 
 const REGION_BOUNDS = { x: 0, y: 0, width: 480, height: 320 };
@@ -30,6 +34,7 @@ export const instanceOf = (id: string, subnetId: string): Ec2Instance => ({
   label: id,
   position: { x: 0, y: 0 },
   subnetId,
+  publicIp: false,
 });
 
 export const MAIN_VPC = vpcOf("vpc00001");
@@ -39,5 +44,18 @@ export const WEB_SERVER = instanceOf("web00001", PUBLIC_SUBNET.id);
 export const DATABASE_SERVER = instanceOf("database01", PRIVATE_SUBNET.id);
 
 export const PRIVATE_DATABASE_CONFIGURATION: PrivateDatabaseConfiguration = {
+  ...WITHOUT_CONNECTIONS,
   elements: [MAIN_VPC, PUBLIC_SUBNET, PRIVATE_SUBNET, WEB_SERVER, DATABASE_SERVER],
 };
+
+export const INTERNET: Internet = { position: { x: 0, y: 0 } };
+export const FROM_INTERNET: ConnectionSource = { kind: "internet" };
+
+export const fromInstance = (id: string): ConnectionSource => ({ kind: "ec2Instance", id });
+
+export const connectionOf = (
+  id: string,
+  from: ConnectionSource,
+  to: string,
+  port: number,
+): Connection => ({ id, from, to, port });

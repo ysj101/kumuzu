@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PrivateDatabaseApplyResult } from "../src/domain/privateDatabase/applyResult.ts";
-import type { PrivateDatabaseConfiguration } from "../src/domain/privateDatabase/configuration.ts";
+import {
+  WITHOUT_CONNECTIONS,
+  type PrivateDatabaseConfiguration,
+} from "../src/domain/privateDatabase/configuration.ts";
 import {
   applyProgressOf,
   elementStatusOf,
@@ -38,6 +41,7 @@ const editing = (
     element: PrivateDatabaseConfiguration["elements"][number],
   ) => PrivateDatabaseConfiguration["elements"][number],
 ): PrivateDatabaseConfiguration => ({
+  ...WITHOUT_CONNECTIONS,
   elements: PRIVATE_DATABASE_CONFIGURATION.elements.map(update),
 });
 
@@ -160,7 +164,9 @@ test("反映の進み具合の、それ以外の状態", () => {
     steps: [],
   };
 
-  assert.deepEqual(applyProgressOf(null, { elements: [] }), { state: "idle" });
+  assert.deepEqual(applyProgressOf(null, { elements: [], ...WITHOUT_CONNECTIONS }), {
+    state: "idle",
+  });
   assert.deepEqual(applyProgressOf(null, configuration), { state: "applying", replacing: [] });
   assert.deepEqual(applyProgressOf(appliedWith(null), configuration), {
     state: "applying",

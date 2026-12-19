@@ -76,13 +76,21 @@ const NOTHING_EXCLUDED: ReadonlySet<string> = new Set();
 const framesOf = (configuration: Configuration, excluded = NOTHING_EXCLUDED): AreaFrame[] =>
   configuration.elements.filter(isAreaFrame).filter((frame) => !excluded.has(frame.id));
 
-const placedWith = (elements: ConfigurationElement[]): PlacementEdit => ({
+const withElements = (
+  configuration: Configuration,
+  elements: ConfigurationElement[],
+): Configuration => ({ ...configuration, elements });
+
+const placedWith = (
+  configuration: Configuration,
+  elements: ConfigurationElement[],
+): PlacementEdit => ({
   placed: true,
-  configuration: { elements },
+  configuration: withElements(configuration, elements),
 });
 
 const added = (configuration: Configuration, element: ConfigurationElement): PlacementEdit =>
-  placedWith([...configuration.elements, element]);
+  placedWith(configuration, [...configuration.elements, element]);
 
 const placeVpc = (configuration: Configuration, id: string, point: Point): PlacementEdit => {
   const placement = vpcPlacementAt(framesOf(configuration), point);
@@ -124,6 +132,7 @@ const placeInstance = (configuration: Configuration, id: string, point: Point): 
     label: defaultLabelOf(configuration, "ec2Instance"),
     position: { x, y },
     subnetId: subnet.id,
+    publicIp: false,
   });
 };
 
@@ -169,6 +178,7 @@ const shiftedFrame = (configuration: Configuration, frame: AreaFrame, next: Boun
   const delta = { x: next.x - frame.bounds.x, y: next.y - frame.bounds.y };
   const moving = withDescendants(configuration, frame.id);
   return placedWith(
+    configuration,
     configuration.elements.map((element) =>
       moving.has(element.id) ? translatedElement(element, delta) : element,
     ),
@@ -205,6 +215,7 @@ const moveInstance: Move<Ec2Instance> = (configuration, instance, delta, point) 
   const subnet = placement.parent;
   const { x, y } = clampedInto(translated(boundsOf(instance), delta), contentAreaOf(subnet));
   return placedWith(
+    configuration,
     configuration.elements.map((element) =>
       element.id === instance.id
         ? { ...instance, position: { x, y }, subnetId: subnet.id }
@@ -250,37 +261,48 @@ export const resizeFrameBy = (
   );
   const { width, height } = frame.bounds;
   const size = clampedSize({ width: width + delta.x, height: height + delta.y }, limits);
-  return {
-    elements: configuration.elements.map((element) =>
+  return withElements(
+    configuration,
+    configuration.elements.map((element) =>
       element.id === id ? { ...frame, bounds: { ...frame.bounds, ...size } } : element,
     ),
-  };
+  );
 };
 
 export const renameElement = (
   configuration: Configuration,
   id: string,
   label: string,
-): Configuration => ({
-  elements: configuration.elements.map((element) =>
-    element.id === id ? { ...element, label: label.trim() } : element,
-  ),
-});
+): Configuration =>
+  withElements(
+    configuration,
+    configuration.elements.map((element) =>
+      element.id === id ? { ...element, label: label.trim() } : element,
+    ),
+  );
 
 export const setRoutesToInternet = (
   configuration: Configuration,
   subnetId: string,
   routesToInternet: boolean,
-): Configuration => ({
-  elements: configuration.elements.map((element) =>
-    element.kind === "subnet" && element.id === subnetId
-      ? { ...element, routesToInternet }
-      : element,
-  ),
-});
+): Configuration =>
+  withElements(
+    configuration,
+    configuration.elements.map((element) =>
+      element.kind === "subnet" && element.id === subnetId
+        ? { ...element, routesToInternet }
+        : element,
+    ),
+  );
 
-// 枠を外すと、中に置いた枠とカードも一緒に外れる。所属先の無い要素は構成に残せない
+// 枠を外すと、中に置いた枠とカードも一緒に外れる。所属先の無い要素も、外した EC2 への接続も構成に残せない
 export const removeElement = (configuration: Configuration, id: string): Configuration => {
   const removed = withDescendants(configuration, id);
-  return { elements: configuration.elements.filter((element) => !removed.has(element.id)) };
+  return {
+    ...configuration,
+    elements: configuration.elements.filter((element) => !removed.has(element.id)),
+    connections: configuration.connections.filter(
+      ({ from, to }) => !removed.has(to) && !(from.kind === "ec2Instance" && removed.has(from.id)),
+    ),
+  };
 };

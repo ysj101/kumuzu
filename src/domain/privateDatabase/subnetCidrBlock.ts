@@ -8,7 +8,7 @@ export type SubnetCidrBlockAssignment =
   { assigned: true; cidrBlock: string } | { assigned: false; reason: string };
 
 export const nextSubnetCidrBlock = (
-  configuration: PrivateDatabaseConfiguration,
+  configuration: Pick<PrivateDatabaseConfiguration, "elements">,
   vpcId: string,
 ): SubnetCidrBlockAssignment => {
   const usedCidrBlocks = new Set(

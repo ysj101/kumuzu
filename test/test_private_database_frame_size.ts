@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type {
-  ConfigurationElement,
-  PrivateDatabaseConfiguration,
+import {
+  WITHOUT_CONNECTIONS,
+  type ConfigurationElement,
+  type PrivateDatabaseConfiguration,
 } from "../src/domain/privateDatabase/configuration.ts";
 import type { Point } from "../src/web/design/geometry.ts";
 import { innermostFrameAt, type Bounds } from "../src/web/design/innermostFrame.ts";
@@ -39,7 +40,7 @@ const placeAll = (steps: [string, ElementKind, Point][]): Configuration =>
   steps.reduce<Configuration>(
     (configuration, [id, kind, point]) =>
       placedConfiguration(placeElement(configuration, id, kind, point)),
-    { elements: [] },
+    { elements: [], ...WITHOUT_CONNECTIONS },
   );
 
 // VPC の左半分にサブネット、その中に EC2 を一つ
@@ -77,7 +78,10 @@ test("空の枠は、見出しと新しく置く中身一つ分より小さく�
   assert.ok(fits(INSTANCE_CARD_SIZE, contentAreaOf(subnet)));
   assert.ok(subnet.bounds.width >= FRAME_LAYOUT.subnet.minWidth);
 
-  const vpcOnly: Configuration = { elements: [frameById(empty, "vpc00001")] };
+  const vpcOnly: Configuration = {
+    elements: [frameById(empty, "vpc00001")],
+    ...WITHOUT_CONNECTIONS,
+  };
   const vpc = frameById(resizeFrameBy(vpcOnly, "vpc00001", SHRINK_EVERYTHING), "vpc00001");
   assert.ok(vpc.bounds.width < FRAME_LAYOUT.vpc.size.width);
   assert.ok(fits(FRAME_LAYOUT.subnet.size, contentAreaOf(vpc)));

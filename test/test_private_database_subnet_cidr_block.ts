@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  WITHOUT_CONNECTIONS,
   isSubnet,
   privateDatabaseConfigurationSchema,
   VPC_CIDR_BLOCK,
@@ -15,7 +16,7 @@ const VPC_PREFIX_LENGTH = 16;
 const SUBNET_PREFIX_LENGTH = 24;
 const SUBNETS_PER_VPC = 2 ** (SUBNET_PREFIX_LENGTH - VPC_PREFIX_LENGTH);
 
-const EMPTY_VPC: PrivateDatabaseConfiguration = { elements: [MAIN_VPC] };
+const EMPTY_VPC: PrivateDatabaseConfiguration = { elements: [MAIN_VPC], ...WITHOUT_CONNECTIONS };
 
 const withAssignedSubnet = (
   configuration: PrivateDatabaseConfiguration,
@@ -24,7 +25,10 @@ const withAssignedSubnet = (
 ): PrivateDatabaseConfiguration => {
   const assignment = nextSubnetCidrBlock(configuration, vpcId);
   assert.ok(assignment.assigned, `${subnetId} に範囲を割り当てられません`);
-  return { elements: [...configuration.elements, subnetOf(subnetId, vpcId, assignment.cidrBlock)] };
+  return {
+    elements: [...configuration.elements, subnetOf(subnetId, vpcId, assignment.cidrBlock)],
+    ...WITHOUT_CONNECTIONS,
+  };
 };
 
 const cidrBlocksIn = (configuration: PrivateDatabaseConfiguration, vpcId: string): string[] =>
@@ -66,6 +70,7 @@ test("サブネットを外しても残りの範囲は変わらず、次は空�
     EMPTY_VPC,
   );
   const withoutMiddle: PrivateDatabaseConfiguration = {
+    ...WITHOUT_CONNECTIONS,
     elements: afterThree.elements.filter((element) => element.id !== "subnet02"),
   };
   const refilled = withAssignedSubnet(withoutMiddle, MAIN_VPC.id, "subnet04");
@@ -83,7 +88,7 @@ test("別の VPC のサブネットは割り当てに影響しない", () => {
   const otherVpc = vpcOf("vpc00002");
   const busyMainVpc = ["subnet01", "subnet02"].reduce<PrivateDatabaseConfiguration>(
     (configuration, subnetId) => withAssignedSubnet(configuration, MAIN_VPC.id, subnetId),
-    { elements: [MAIN_VPC, otherVpc] },
+    { elements: [MAIN_VPC, otherVpc], ...WITHOUT_CONNECTIONS },
   );
   const withOther = withAssignedSubnet(busyMainVpc, otherVpc.id, "other001");
 
@@ -100,7 +105,7 @@ test("使い切るまで割り当てた範囲は VPC の範囲に収まって重
   const subnetIds = Array.from({ length: SUBNETS_PER_VPC }, (_, index) => `sub${index}`);
   const fullVpc = subnetIds.reduce<PrivateDatabaseConfiguration>(
     (configuration, subnetId) => withAssignedSubnet(configuration, MAIN_VPC.id, subnetId),
-    { elements: [MAIN_VPC, otherVpc] },
+    { elements: [MAIN_VPC, otherVpc], ...WITHOUT_CONNECTIONS },
   );
   const vpcRange = addressRangeOf(VPC_CIDR_BLOCK);
   const subnetRanges = cidrBlocksIn(fullVpc, MAIN_VPC.id)

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PrivateDatabaseApplyResult } from "../src/domain/privateDatabase/applyResult.ts";
-import type { PrivateDatabaseConfiguration } from "../src/domain/privateDatabase/configuration.ts";
+import {
+  WITHOUT_CONNECTIONS,
+  type PrivateDatabaseConfiguration,
+} from "../src/domain/privateDatabase/configuration.ts";
 import type {
   PrivateDatabaseReadBack,
   ServerReadBack,
@@ -51,7 +54,10 @@ const withElements = (
   change: (
     element: PrivateDatabaseConfiguration["elements"][number],
   ) => PrivateDatabaseConfiguration["elements"][number],
-): PrivateDatabaseConfiguration => ({ elements: configuration.elements.map(change) });
+): PrivateDatabaseConfiguration => ({
+  elements: configuration.elements.map(change),
+  ...WITHOUT_CONNECTIONS,
+});
 
 const DATABASE_IN_PUBLIC = withElements(PRIVATE_DATABASE_CONFIGURATION, (element) =>
   element.id === DATABASE_SERVER.id ? { ...DATABASE_SERVER, subnetId: PUBLIC_SUBNET.id } : element,
@@ -153,7 +159,7 @@ test("サーバーごとの事実は、調べたときの構成の並びと名�
 
 test("結果に無いサーバーの要素 ID が継承した名前（constructor）と同じでも、読めなかったと示す", () => {
   const server = { ...WEB_SERVER, id: "constructor" };
-  const [record] = withReadBack([], { elements: [server] }, readBackOf({}));
+  const [record] = withReadBack([], { elements: [server], ...WITHOUT_CONNECTIONS }, readBackOf({}));
   assert.ok(record !== undefined);
 
   assert.deepEqual(

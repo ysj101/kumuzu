@@ -2,6 +2,8 @@ import { z } from "zod";
 import { elementIdSchema } from "../elementId.ts";
 
 const OCTET_VALUE_COUNT = 256;
+const LOWEST_PORT = 1;
+const HIGHEST_PORT = 65535;
 
 export const VPC_CIDR_BLOCK = "10.0.0.0/16";
 export const SUBNET_CIDR_BLOCKS = Array.from(
@@ -48,6 +50,8 @@ const ec2InstanceSchema = z.object({
   label: z.string(),
   position: z.object({ x: z.number(), y: z.number() }),
   subnetId: elementIdSchema,
+  // AWS では起動時にしか割り当てないので、切り替えるとインスタンスを作り直す
+  publicIp: z.boolean().default(false),
 });
 export type Ec2Instance = z.infer<typeof ec2InstanceSchema>;
 
@@ -57,6 +61,25 @@ const configurationElementSchema = z.discriminatedUnion("kind", [
   ec2InstanceSchema,
 ]);
 export type ConfigurationElement = z.infer<typeof configurationElementSchema>;
+
+// 構成図に一つだけ置ける。インターネットからの接続の送り元になる
+const internetSchema = z.object({ position: z.object({ x: z.number(), y: z.number() }) });
+export type Internet = z.infer<typeof internetSchema>;
+
+const connectionSourceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("internet") }),
+  z.object({ kind: z.literal("ec2Instance"), id: elementIdSchema }),
+]);
+export type ConnectionSource = z.infer<typeof connectionSourceSchema>;
+
+// 送り先のセキュリティグループが、送り元からこのポートへの TCP を受け入れる
+const connectionSchema = z.object({
+  id: elementIdSchema,
+  from: connectionSourceSchema,
+  to: elementIdSchema,
+  port: z.number().int().min(LOWEST_PORT).max(HIGHEST_PORT),
+});
+export type Connection = z.infer<typeof connectionSchema>;
 
 export const isVpc = (element: ConfigurationElement): element is Vpc => element.kind === "vpc";
 
@@ -88,6 +111,35 @@ const membershipProblemsOf = (elements: ConfigurationElement[]): string[] => {
   });
 };
 
+const sourceKeyOf = (source: ConnectionSource): string =>
+  source.kind === "internet" ? "internet" : source.id;
+
+const connectionProblemsOf = (
+  elements: ConfigurationElement[],
+  internet: Internet | null,
+  connections: Connection[],
+): string[] => {
+  const instanceIds = new Set(elements.filter(isEc2Instance).map((instance) => instance.id));
+  const problemsOf = ({ id, from, to }: Connection): string[] => [
+    ...(instanceIds.has(to) ? [] : [`接続の送り先の EC2 インスタンスがありません: ${id} → ${to}`]),
+    ...(from.kind === "ec2Instance" && !instanceIds.has(from.id)
+      ? [`接続の送り元の EC2 インスタンスがありません: ${id} ← ${from.id}`]
+      : []),
+    ...(from.kind === "ec2Instance" && from.id === to
+      ? [`EC2 インスタンスから自分への接続は置けません: ${id}`]
+      : []),
+    ...(from.kind === "internet" && internet === null
+      ? [`インターネットを置かずに、インターネットからの接続は置けません: ${id}`]
+      : []),
+  ];
+  return [
+    ...connections.flatMap(problemsOf),
+    ...duplicatesOf(
+      connections.map(({ from, to, port }) => `${sourceKeyOf(from)} → ${to}:${port}`),
+    ).map((route) => `同じ接続が重複しています: ${route}`),
+  ];
+};
+
 // 区画はどれも同じ大きさで境目が揃っているので、重なるのは同じ区画を指すときだけ
 const overlapProblemsOf = (subnets: Subnet[]): string[] =>
   [...new Set(subnets.map((subnet) => subnet.vpcId))].flatMap((vpcId) =>
@@ -99,17 +151,29 @@ const overlapProblemsOf = (subnets: Subnet[]): string[] =>
     ),
   );
 
+// internet と connections の既定値は、接続を持たない構成をそのまま読むため
 export const privateDatabaseConfigurationSchema = z
-  .object({ elements: z.array(configurationElementSchema) })
-  .superRefine(({ elements }, context) => {
+  .object({
+    elements: z.array(configurationElementSchema),
+    internet: internetSchema.nullable().default(null),
+    connections: z.array(connectionSchema).default([]),
+  })
+  .superRefine(({ elements, internet, connections }, context) => {
     [
-      ...duplicatesOf(elements.map((element) => element.id)).map(
+      ...duplicatesOf([...elements, ...connections].map((item) => item.id)).map(
         (id) => `要素の ID が重複しています: ${id}`,
       ),
       ...membershipProblemsOf(elements),
       ...overlapProblemsOf(elements.filter(isSubnet)),
+      ...connectionProblemsOf(elements, internet, connections),
     ].forEach((message) => {
       context.addIssue({ code: "custom", message });
     });
   });
 export type PrivateDatabaseConfiguration = z.infer<typeof privateDatabaseConfigurationSchema>;
+
+// 接続を持たない構成。画面の最初の構成と、接続を試さない試験で使う
+export const WITHOUT_CONNECTIONS: Pick<PrivateDatabaseConfiguration, "internet" | "connections"> = {
+  internet: null,
+  connections: [],
+};
