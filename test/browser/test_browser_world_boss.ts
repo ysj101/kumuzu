@@ -231,9 +231,12 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     assert.match(await board.innerText(), /attack-aoi-1.*MessageId/);
     await button("集計を再開").click();
     await button("発展課題を開く").waitFor();
+    const raceStatus = page.getByText(/HP 1で2人の攻撃を同時解放/);
+    assert.equal(await raceStatus.count(), 0);
     assert.equal(await button("2人の攻撃を同時に送る").count(), 0);
     await button("発展課題を開く").click();
     await button("2人の攻撃を同時に送る").waitFor();
+    assert.match(await raceStatus.innerText(), /未確認/);
     assert.match(await board.innerText(), /HP 0・勝者 アオイ/);
     assert.equal(await board.getByText(/MessageId/).count(), 1);
     assert.equal(
@@ -244,6 +247,7 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     await page.getByRole("heading", { name: "押した順・受付に届いた順・確定した順" }).waitFor();
     assert.match(await board.innerText(), /HP 0・勝者 (アオイ|レン)/);
     await button("基本要件に戻る").click();
+    assert.equal(await raceStatus.count(), 0);
     assert.equal(await button("2人の攻撃を同時に送る").count(), 0);
     await button("発展課題を開く").click();
     await page.getByRole("heading", { name: "押した順・受付に届いた順・確定した順" }).waitFor();

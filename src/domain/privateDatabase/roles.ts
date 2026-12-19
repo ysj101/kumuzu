@@ -46,10 +46,8 @@ export const databaseRoleProblem = (
   roles: DatabaseRoles,
 ): string | null => {
   const candidates = databaseRoleCandidates(configuration);
-  if (!candidates.some(({ id }) => id === roles.webId))
-    return "Web の EC2 が決まっていません";
-  if (!candidates.some(({ id }) => id === roles.databaseId))
-    return "DB の EC2 が決まっていません";
+  if (!candidates.some(({ id }) => id === roles.webId)) return "Web の EC2 が決まっていません";
+  if (!candidates.some(({ id }) => id === roles.databaseId)) return "DB の EC2 が決まっていません";
   if (roles.webId === roles.databaseId)
     return "Web と DB には異なる EC2 の要素 ID を指定してください";
   return null;

@@ -324,9 +324,9 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
                 <button disabled={busy || !!trouble} onClick={() => void execute()}>
                   2人の攻撃を同時に送る
                 </button>
+                <WorldBossAssessments run={race?.run ?? resumed.run} record={race} kind="race" />
                 {race && !trouble && (
                   <>
-                    <WorldBossAssessments run={race.run} record={race} kind="race" />
                     <p>{savedState(race)}</p>
                     <AttackOrders
                       observations={race.observations}
