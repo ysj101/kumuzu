@@ -1,20 +1,10 @@
 :root {
-  --terminal-height: 260px;
+  --terminal-height: min(260px, 35dvh);
   --terminal-ink: #d7e0e8;
   --terminal-paper: #0f1720;
   --terminal-muted: #7b8a97;
   --terminal-ready: #5fd3a6;
   --terminal-failed: #ff8a80;
-}
-
-/* 開いたターミナルが、ページの末尾と左右の列の下端を隠さないようにする */
-.terminal-open {
-  padding-bottom: var(--terminal-height);
-}
-
-.terminal-open .requirement,
-.terminal-open .run-area {
-  max-height: calc(100vh - var(--terminal-height));
 }
 
 .terminal-toggle {
@@ -32,9 +22,7 @@
 }
 
 .terminal-panel {
-  position: fixed;
-  inset: auto 0 0 0;
-  z-index: 10;
+  min-width: 0;
   height: var(--terminal-height);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
