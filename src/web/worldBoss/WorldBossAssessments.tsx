@@ -17,7 +17,7 @@ export const WorldBossAssessments = ({
   record: AssessmentRecord | null;
   experimentId?: string;
 }) => {
-  const kind = (["E1"] as const).find((id) => id === experimentId);
+  const kind = (["E1", "E2"] as const).find((id) => id === experimentId);
   const kinds = kind ? [kind] : DEFAULT_KINDS;
   return <AssessmentPanel assessments={kinds.map((item) => assessWorldBoss(run, record, item))} />;
 };
