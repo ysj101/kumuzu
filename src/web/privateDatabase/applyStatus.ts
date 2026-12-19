@@ -2,9 +2,10 @@ import type {
   AppliedStep,
   PrivateDatabaseApplyResult,
 } from "../../domain/privateDatabase/applyResult.ts";
-import type {
-  ConfigurationElement,
-  PrivateDatabaseConfiguration,
+import {
+  connectionSourceKeyOf,
+  type ConfigurationElement,
+  type PrivateDatabaseConfiguration,
 } from "../../domain/privateDatabase/configuration.ts";
 
 export type ApplyOutcome =
@@ -30,12 +31,16 @@ const resourceShapeOf = (element: ConfigurationElement) => {
     case "subnet":
       return [element.kind, element.id, element.vpcId, element.cidrBlock, element.routesToInternet];
     case "ec2Instance":
-      return [element.kind, element.id, element.subnetId];
+      return [element.kind, element.id, element.subnetId, element.publicIp];
   }
 };
 
+// インターネットの印の位置はリソースに関わらないので、接続の送り元・送り先・ポートだけを読む
 export const resourceKeyOf = (configuration: PrivateDatabaseConfiguration): string =>
-  JSON.stringify(configuration.elements.map(resourceShapeOf));
+  JSON.stringify([
+    configuration.elements.map(resourceShapeOf),
+    configuration.connections.map(({ from, to, port }) => [connectionSourceKeyOf(from), to, port]),
+  ]);
 
 const currentOutcome = (
   applied: AppliedConfiguration | null,

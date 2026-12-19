@@ -8,6 +8,7 @@ import {
 } from "../../domain/privateDatabase/configuration.ts";
 import { describeError } from "../describeError.ts";
 import { applyReportOf, unreadReportOf, type StepRun } from "./applyReport.ts";
+import { INTERNET_SOURCE } from "./ingress.ts";
 import { planApply, type ApplyPlan, type ApplyStep, type ResourceKind } from "./planApply.ts";
 import type { ObservedNetwork, PrivateNetwork } from "./privateNetwork.ts";
 
@@ -20,6 +21,7 @@ const RESOURCE_LABEL: Record<ResourceKind, string> = {
   instance: "EC2 インスタンス",
   internetGateway: "インターネットゲートウェイ",
   routeTable: "経路表",
+  securityGroup: "セキュリティグループ",
 };
 
 const knownFrom = (plan: ApplyPlan): KnownResources => ({
@@ -28,6 +30,7 @@ const knownFrom = (plan: ApplyPlan): KnownResources => ({
   instance: new Map(plan.existing.instance),
   internetGateway: new Map(plan.existing.internetGateway),
   routeTable: new Map(plan.existing.routeTable),
+  securityGroup: new Map(plan.existing.securityGroup),
 });
 
 // 計画は使うものを先に作る順に並べるので、ここで見つからないのは手順の並びの誤り
@@ -46,6 +49,10 @@ const perform = async (
 ): Promise<void> => {
   const need = (kind: ResourceKind, elementId: string) => resourceIdOf(known, kind, elementId);
   switch (step.action) {
+    case "revokeIngress":
+      return network.revokeIngress(step.securityGroupResourceId, step.ingress);
+    case "deleteSecurityGroup":
+      return network.deleteSecurityGroup(step.resourceId);
     case "terminateInstance":
       return network.terminateInstance(step.resourceId);
     case "disassociateRouteTable":
@@ -90,10 +97,29 @@ const perform = async (
         need("routeTable", step.vpcId),
         need("subnet", step.subnetId),
       );
+    case "createSecurityGroup":
+      known.securityGroup.set(
+        step.instanceId,
+        await network.createSecurityGroup(step.instanceId, need("vpc", step.vpcId)),
+      );
+      return;
+    case "authorizeIngress":
+      return network.authorizeIngress(need("securityGroup", step.instanceId), {
+        source:
+          step.from.kind === "internet"
+            ? INTERNET_SOURCE
+            : { kind: "securityGroup", resourceId: need("securityGroup", step.from.id) },
+        port: step.port,
+      });
     case "runInstance":
       known.instance.set(
         step.instanceId,
-        await network.runInstance(step.instanceId, need("subnet", step.subnetId)),
+        await network.runInstance({
+          elementId: step.instanceId,
+          subnetResourceId: need("subnet", step.subnetId),
+          securityGroupResourceId: need("securityGroup", step.instanceId),
+          publicIp: step.publicIp,
+        }),
       );
       return;
   }

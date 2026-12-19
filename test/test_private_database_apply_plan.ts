@@ -5,33 +5,66 @@ import {
   type ConfigurationElement,
   type PrivateDatabaseConfiguration,
 } from "../src/domain/privateDatabase/configuration.ts";
+import { INTERNET_SOURCE, type Ingress } from "../src/runner/privateDatabase/ingress.ts";
 import { planApply, type ApplyStep } from "../src/runner/privateDatabase/planApply.ts";
 import {
   EMPTY_NETWORK,
   type ObservedInstance,
   type ObservedNetwork,
+  type ObservedSecurityGroup,
 } from "../src/runner/privateDatabase/privateNetwork.ts";
 import {
+  connectionOf,
   DATABASE_SERVER,
+  fromInstance,
+  FROM_INTERNET,
   instanceOf,
+  INTERNET,
   MAIN_VPC,
   PRIVATE_DATABASE_CONFIGURATION,
   PRIVATE_SUBNET,
   PUBLIC_SUBNET,
   subnetOf,
+  vpcOf,
   WEB_SERVER,
 } from "./private_database_fixtures.ts";
+
+const WEB_PORT = 80;
+const DATABASE_PORT = 5432;
+
+const securityGroupIdOf = (elementId: string): string => `sg-${elementId}`;
+
+const securityGroupOf = (
+  elementId: string,
+  ingress: Ingress[] = [],
+  vpcResourceId = "vpc-main",
+): ObservedSecurityGroup => ({
+  resourceId: securityGroupIdOf(elementId),
+  elementId,
+  vpcResourceId,
+  ingress,
+});
 
 const live = (
   resourceId: string,
   elementId: string,
   subnetResourceId: string,
+  publicIp = false,
 ): ObservedInstance => ({
   resourceId,
   elementId,
   subnetResourceId,
+  securityGroupResourceIds: [securityGroupIdOf(elementId)],
+  publicIp,
   state: "live",
 });
+
+const fromSecurityGroup = (elementId: string, port: number): Ingress => ({
+  source: { kind: "securityGroup", resourceId: securityGroupIdOf(elementId) },
+  port,
+});
+
+const fromInternet = (port: number): Ingress => ({ source: INTERNET_SOURCE, port });
 
 // PRIVATE_DATABASE_CONFIGURATION をそのまま反映し終えた状態
 const APPLIED: ObservedNetwork = {
@@ -62,11 +95,29 @@ const APPLIED: ObservedNetwork = {
       associations: [{ associationId: "rtbassoc-public", subnetResourceId: "subnet-public" }],
     },
   ],
+  securityGroups: [securityGroupOf(WEB_SERVER.id), securityGroupOf(DATABASE_SERVER.id)],
   instances: [
     live("i-web", WEB_SERVER.id, "subnet-public"),
     live("i-database", DATABASE_SERVER.id, "subnet-private"),
   ],
 };
+
+// 図の接続を足した構成。インターネットの印も置く
+const connecting = (
+  ...connections: PrivateDatabaseConfiguration["connections"]
+): PrivateDatabaseConfiguration => ({
+  ...PRIVATE_DATABASE_CONFIGURATION,
+  internet: INTERNET,
+  connections,
+});
+
+const FROM_INTERNET_TO_WEB = connectionOf("conn0001", FROM_INTERNET, WEB_SERVER.id, WEB_PORT);
+const FROM_WEB_TO_DATABASE = connectionOf(
+  "conn0002",
+  fromInstance(WEB_SERVER.id),
+  DATABASE_SERVER.id,
+  DATABASE_PORT,
+);
 
 const withElements = (
   replace: (
@@ -112,8 +163,20 @@ test("何も無いところへは、VPC・サブネット・インターネッ�
     },
     ...INTERNET_ACCESS,
     { action: "associateRouteTable", subnetId: PUBLIC_SUBNET.id, vpcId: MAIN_VPC.id },
-    { action: "runInstance", instanceId: WEB_SERVER.id, subnetId: PUBLIC_SUBNET.id },
-    { action: "runInstance", instanceId: DATABASE_SERVER.id, subnetId: PRIVATE_SUBNET.id },
+    { action: "createSecurityGroup", instanceId: WEB_SERVER.id, vpcId: MAIN_VPC.id },
+    { action: "createSecurityGroup", instanceId: DATABASE_SERVER.id, vpcId: MAIN_VPC.id },
+    {
+      action: "runInstance",
+      instanceId: WEB_SERVER.id,
+      subnetId: PUBLIC_SUBNET.id,
+      publicIp: false,
+    },
+    {
+      action: "runInstance",
+      instanceId: DATABASE_SERVER.id,
+      subnetId: PRIVATE_SUBNET.id,
+      publicIp: false,
+    },
   ]);
 });
 
@@ -131,6 +194,8 @@ test("インターネットへつなぐサブネットが無い VPC には、イ
     "createVpc",
     "createSubnet",
     "createSubnet",
+    "createSecurityGroup",
+    "createSecurityGroup",
     "runInstance",
     "runInstance",
   ]);
@@ -150,6 +215,10 @@ test("反映し終えた構成をもう一度反映しても、手順は無く�
       instance: { [WEB_SERVER.id]: "i-web", [DATABASE_SERVER.id]: "i-database" },
       internetGateway: { [MAIN_VPC.id]: "igw-main" },
       routeTable: { [MAIN_VPC.id]: "rtb-main" },
+      securityGroup: {
+        [WEB_SERVER.id]: securityGroupIdOf(WEB_SERVER.id),
+        [DATABASE_SERVER.id]: securityGroupIdOf(DATABASE_SERVER.id),
+      },
     },
   );
 });
@@ -182,8 +251,20 @@ test("途中まで反映した状態からは、足りないものだけを作�
     },
     ...INTERNET_ACCESS,
     { action: "associateRouteTable", subnetId: PUBLIC_SUBNET.id, vpcId: MAIN_VPC.id },
-    { action: "runInstance", instanceId: WEB_SERVER.id, subnetId: PUBLIC_SUBNET.id },
-    { action: "runInstance", instanceId: DATABASE_SERVER.id, subnetId: PRIVATE_SUBNET.id },
+    { action: "createSecurityGroup", instanceId: WEB_SERVER.id, vpcId: MAIN_VPC.id },
+    { action: "createSecurityGroup", instanceId: DATABASE_SERVER.id, vpcId: MAIN_VPC.id },
+    {
+      action: "runInstance",
+      instanceId: WEB_SERVER.id,
+      subnetId: PUBLIC_SUBNET.id,
+      publicIp: false,
+    },
+    {
+      action: "runInstance",
+      instanceId: DATABASE_SERVER.id,
+      subnetId: PRIVATE_SUBNET.id,
+      publicIp: false,
+    },
   ]);
 });
 
@@ -235,7 +316,12 @@ test("インターネットへつなぐサブネットを足すと、今の経�
 test("EC2 を別のサブネットへ移すと、前のインスタンスを終了してから、新しいサブネットで起動する", () => {
   assert.deepEqual(stepsOf(replacing({ ...WEB_SERVER, subnetId: PRIVATE_SUBNET.id }), APPLIED), [
     { action: "terminateInstance", resourceId: "i-web", elementId: WEB_SERVER.id, replacing: true },
-    { action: "runInstance", instanceId: WEB_SERVER.id, subnetId: PRIVATE_SUBNET.id },
+    {
+      action: "runInstance",
+      instanceId: WEB_SERVER.id,
+      subnetId: PRIVATE_SUBNET.id,
+      publicIp: false,
+    },
   ]);
 });
 
@@ -250,7 +336,12 @@ test("終了しかけのインスタンスは使わず、終了を待ってか�
 
   assert.deepEqual(stepsOf(PRIVATE_DATABASE_CONFIGURATION, observed), [
     { action: "terminateInstance", resourceId: "i-web", elementId: WEB_SERVER.id, replacing: true },
-    { action: "runInstance", instanceId: WEB_SERVER.id, subnetId: PUBLIC_SUBNET.id },
+    {
+      action: "runInstance",
+      instanceId: WEB_SERVER.id,
+      subnetId: PUBLIC_SUBNET.id,
+      publicIp: false,
+    },
   ]);
 });
 
@@ -280,13 +371,18 @@ test("同じ要素のインスタンスが二つあれば、図のサブネッ�
   ]);
 });
 
-test("図から外した EC2 は終了する", () => {
+test("図から外した EC2 は、終了してからセキュリティグループを消す", () => {
   assert.deepEqual(stepsOf(without(DATABASE_SERVER.id), APPLIED), [
     {
       action: "terminateInstance",
       resourceId: "i-database",
       elementId: DATABASE_SERVER.id,
       replacing: false,
+    },
+    {
+      action: "deleteSecurityGroup",
+      resourceId: securityGroupIdOf(DATABASE_SERVER.id),
+      elementId: DATABASE_SERVER.id,
     },
   ]);
 });
@@ -308,6 +404,11 @@ test("外したサブネットは中のインスタンスを終了してから�
       replacing: false,
     },
     {
+      action: "deleteSecurityGroup",
+      resourceId: securityGroupIdOf(DATABASE_SERVER.id),
+      elementId: DATABASE_SERVER.id,
+    },
+    {
       action: "deleteSubnet",
       resourceId: "subnet-private",
       elementId: PRIVATE_SUBNET.id,
@@ -319,7 +420,13 @@ test("外したサブネットは中のインスタンスを終了してから�
       vpcId: MAIN_VPC.id,
       cidrBlock: PRIVATE_SUBNET.cidrBlock,
     },
-    { action: "runInstance", instanceId: replacementServer.id, subnetId: replacementSubnet.id },
+    { action: "createSecurityGroup", instanceId: replacementServer.id, vpcId: MAIN_VPC.id },
+    {
+      action: "runInstance",
+      instanceId: replacementServer.id,
+      subnetId: replacementSubnet.id,
+      publicIp: false,
+    },
   ]);
 });
 
@@ -350,7 +457,12 @@ test("図とアドレス範囲が違うサブネットは、中のインスタ�
       vpcId: MAIN_VPC.id,
       cidrBlock: PRIVATE_SUBNET.cidrBlock,
     },
-    { action: "runInstance", instanceId: DATABASE_SERVER.id, subnetId: PRIVATE_SUBNET.id },
+    {
+      action: "runInstance",
+      instanceId: DATABASE_SERVER.id,
+      subnetId: PRIVATE_SUBNET.id,
+      publicIp: false,
+    },
   ]);
 });
 
@@ -397,5 +509,144 @@ test("VPC を作り直すときは、前の VPC に付いたゲートウェイ�
       INTERNET_ACCESS.some((step) => step.action === action),
     ),
     INTERNET_ACCESS,
+  );
+});
+
+test("接続を置くと、送り先のセキュリティグループに受信の許可を足す", () => {
+  assert.deepEqual(stepsOf(connecting(FROM_INTERNET_TO_WEB, FROM_WEB_TO_DATABASE), APPLIED), [
+    {
+      action: "authorizeIngress",
+      instanceId: WEB_SERVER.id,
+      from: FROM_INTERNET,
+      port: WEB_PORT,
+    },
+    {
+      action: "authorizeIngress",
+      instanceId: DATABASE_SERVER.id,
+      from: fromInstance(WEB_SERVER.id),
+      port: DATABASE_PORT,
+    },
+  ]);
+});
+
+test("すでにある許可は足さず、図から外した接続の許可だけを取り消す", () => {
+  const observed: ObservedNetwork = {
+    ...APPLIED,
+    securityGroups: [
+      securityGroupOf(WEB_SERVER.id, [fromInternet(WEB_PORT)]),
+      securityGroupOf(DATABASE_SERVER.id, [fromSecurityGroup(WEB_SERVER.id, DATABASE_PORT)]),
+    ],
+  };
+
+  assert.deepEqual(stepsOf(connecting(FROM_INTERNET_TO_WEB, FROM_WEB_TO_DATABASE), observed), []);
+  assert.deepEqual(stepsOf(connecting(FROM_INTERNET_TO_WEB), observed), [
+    {
+      action: "revokeIngress",
+      elementId: DATABASE_SERVER.id,
+      securityGroupResourceId: securityGroupIdOf(DATABASE_SERVER.id),
+      ingress: fromSecurityGroup(WEB_SERVER.id, DATABASE_PORT),
+    },
+  ]);
+});
+
+test("送り元の EC2 を図から外すと、許可を取り消してから、終了してグループを消す", () => {
+  const observed: ObservedNetwork = {
+    ...APPLIED,
+    securityGroups: [
+      securityGroupOf(WEB_SERVER.id),
+      securityGroupOf(DATABASE_SERVER.id, [fromSecurityGroup(WEB_SERVER.id, DATABASE_PORT)]),
+    ],
+  };
+
+  assert.deepEqual(stepsOf(without(WEB_SERVER.id), observed), [
+    {
+      action: "revokeIngress",
+      elementId: DATABASE_SERVER.id,
+      securityGroupResourceId: securityGroupIdOf(DATABASE_SERVER.id),
+      ingress: fromSecurityGroup(WEB_SERVER.id, DATABASE_PORT),
+    },
+    {
+      action: "terminateInstance",
+      resourceId: "i-web",
+      elementId: WEB_SERVER.id,
+      replacing: false,
+    },
+    {
+      action: "deleteSecurityGroup",
+      resourceId: securityGroupIdOf(WEB_SERVER.id),
+      elementId: WEB_SERVER.id,
+    },
+  ]);
+});
+
+test("パブリック IP を切り替えると、インスタンスだけを起動し直す", () => {
+  const withPublicIp = replacing({ ...WEB_SERVER, publicIp: true });
+
+  assert.deepEqual(stepsOf(withPublicIp, APPLIED), [
+    { action: "terminateInstance", resourceId: "i-web", elementId: WEB_SERVER.id, replacing: true },
+    {
+      action: "runInstance",
+      instanceId: WEB_SERVER.id,
+      subnetId: PUBLIC_SUBNET.id,
+      publicIp: true,
+    },
+  ]);
+  const observed: ObservedNetwork = {
+    ...APPLIED,
+    instances: [
+      live("i-web", WEB_SERVER.id, "subnet-public", true),
+      live("i-database", DATABASE_SERVER.id, "subnet-private"),
+    ],
+  };
+  assert.deepEqual(stepsOf(withPublicIp, observed), []);
+});
+
+test("自分のセキュリティグループに入っていないインスタンスは、起動し直す", () => {
+  const observed: ObservedNetwork = {
+    ...APPLIED,
+    instances: [
+      { ...live("i-web", WEB_SERVER.id, "subnet-public"), securityGroupResourceIds: ["sg-other"] },
+      live("i-database", DATABASE_SERVER.id, "subnet-private"),
+    ],
+  };
+
+  assert.deepEqual(stepsOf(PRIVATE_DATABASE_CONFIGURATION, observed), [
+    { action: "terminateInstance", resourceId: "i-web", elementId: WEB_SERVER.id, replacing: true },
+    {
+      action: "runInstance",
+      instanceId: WEB_SERVER.id,
+      subnetId: PUBLIC_SUBNET.id,
+      publicIp: false,
+    },
+  ]);
+});
+
+test("EC2 が別の VPC のサブネットへ移ると、セキュリティグループも VPC ごと作り直す", () => {
+  const otherVpc = vpcOf("vpc00002");
+  const otherSubnet = subnetOf("other0001", otherVpc.id, PUBLIC_SUBNET.cidrBlock);
+  const moved = withElements((elements) => [
+    ...elements.map((element) =>
+      element.id === WEB_SERVER.id ? { ...WEB_SERVER, subnetId: otherSubnet.id } : element,
+    ),
+    otherVpc,
+    otherSubnet,
+  ]);
+  const observed: ObservedNetwork = {
+    ...APPLIED,
+    vpcs: [...APPLIED.vpcs, { resourceId: "vpc-other", elementId: otherVpc.id }],
+    subnets: [
+      ...APPLIED.subnets,
+      {
+        resourceId: "subnet-other",
+        elementId: otherSubnet.id,
+        vpcResourceId: "vpc-other",
+        cidrBlock: otherSubnet.cidrBlock,
+      },
+    ],
+  };
+
+  assert.deepEqual(
+    stepsOf(moved, observed).map(({ action }) => action),
+    ["terminateInstance", "deleteSecurityGroup", "createSecurityGroup", "runInstance"],
   );
 });

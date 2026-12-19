@@ -1,8 +1,11 @@
+import { extraIngress, hasIngress, type Ingress } from "../src/runner/privateDatabase/ingress.ts";
 import type {
+  InstanceLaunch,
   InternetRouteReading,
   ObservedInternetGateway,
   ObservedNetwork,
   ObservedRouteTable,
+  ObservedSecurityGroup,
   ObservedSubnet,
   ObservedVpc,
   PrivateNetwork,
@@ -14,6 +17,8 @@ type MemoryInstance = {
   elementId: string;
   subnetResourceId: string;
   vpcResourceId: string;
+  securityGroupResourceIds: string[];
+  publicIp: boolean;
   terminated: boolean;
 };
 
@@ -22,6 +27,7 @@ export type MemoryNetworkState = {
   subnets: ObservedSubnet[];
   internetGateways: ObservedInternetGateway[];
   routeTables: ObservedRouteTable[];
+  securityGroups: ObservedSecurityGroup[];
   instances: MemoryInstance[];
 };
 
@@ -43,6 +49,7 @@ const EMPTY_STATE: MemoryNetworkState = {
   subnets: [],
   internetGateways: [],
   routeTables: [],
+  securityGroups: [],
   instances: [],
 };
 
@@ -64,10 +71,12 @@ const observedOf = (state: MemoryNetworkState): ObservedNetwork => ({
   ...copied(state),
   instances: state.instances
     .filter((instance) => !instance.terminated)
-    .map(({ resourceId, elementId, subnetResourceId }) => ({
+    .map(({ resourceId, elementId, subnetResourceId, securityGroupResourceIds, publicIp }) => ({
       resourceId,
       elementId,
       subnetResourceId,
+      securityGroupResourceIds,
+      publicIp,
       state: "live",
     })),
 });
@@ -200,6 +209,62 @@ const operationsOn = (state: MemoryNetworkState, issueId: (prefix: string) => st
       (association) => association.associationId !== associationId,
     );
   },
+  createSecurityGroup: async (elementId: string, vpcResourceId: string) => {
+    found(state.vpcs, vpcResourceId, "InvalidVpcID.NotFound");
+    const named = state.securityGroups.some(
+      (group) => group.vpcResourceId === vpcResourceId && group.elementId === elementId,
+    );
+    if (named) {
+      throw awsError("InvalidGroup.Duplicate", `${elementId} のグループは VPC にあります`);
+    }
+    const resourceId = issueId("sg");
+    state.securityGroups.push({ resourceId, elementId, vpcResourceId, ingress: [] });
+    return resourceId;
+  },
+  authorizeIngress: async (securityGroupResourceId: string, ingress: Ingress) => {
+    const group = found(state.securityGroups, securityGroupResourceId, "InvalidGroup.NotFound");
+    if (ingress.source.kind === "securityGroup") {
+      const source = found(
+        state.securityGroups,
+        ingress.source.resourceId,
+        "InvalidGroup.NotFound",
+      );
+      if (source.vpcResourceId !== group.vpcResourceId) {
+        throw awsError("InvalidGroup.NotFound", "別の VPC のグループは送り元にできません");
+      }
+    }
+    if (hasIngress(group.ingress, ingress)) {
+      throw awsError("InvalidPermission.Duplicate", "同じ規則があります");
+    }
+    group.ingress.push(ingress);
+  },
+  revokeIngress: async (securityGroupResourceId: string, ingress: Ingress) => {
+    const group = found(state.securityGroups, securityGroupResourceId, "InvalidGroup.NotFound");
+    if (!hasIngress(group.ingress, ingress)) {
+      throw awsError("InvalidPermission.NotFound", "その規則はありません");
+    }
+    // 取り消す許可を除いた残り
+    group.ingress = extraIngress(group.ingress, [ingress]);
+  },
+  deleteSecurityGroup: async (securityGroupResourceId: string) => {
+    found(state.securityGroups, securityGroupResourceId, "InvalidGroup.NotFound");
+    const referenced = state.securityGroups.some(({ ingress }) =>
+      ingress.some(
+        ({ source }) =>
+          source.kind === "securityGroup" && source.resourceId === securityGroupResourceId,
+      ),
+    );
+    const used = state.instances.some(
+      (instance) =>
+        !instance.terminated && instance.securityGroupResourceIds.includes(securityGroupResourceId),
+    );
+    if (referenced || used) {
+      throw awsError("DependencyViolation", `${securityGroupResourceId} は使われています`);
+    }
+    state.securityGroups = state.securityGroups.filter(
+      (group) => group.resourceId !== securityGroupResourceId,
+    );
+  },
   terminateInstance: async (instanceResourceId: string) => {
     found(state.instances, instanceResourceId, "InvalidInstanceID.NotFound").terminated = true;
   },
@@ -221,14 +286,25 @@ const operationsOn = (state: MemoryNetworkState, issueId: (prefix: string) => st
       );
     });
   },
-  runInstance: async (elementId: string, subnetResourceId: string) => {
+  runInstance: async ({
+    elementId,
+    subnetResourceId,
+    securityGroupResourceId,
+    publicIp,
+  }: InstanceLaunch) => {
     const subnet = found(state.subnets, subnetResourceId, "InvalidSubnetID.NotFound");
+    const group = found(state.securityGroups, securityGroupResourceId, "InvalidGroup.NotFound");
+    if (group.vpcResourceId !== subnet.vpcResourceId) {
+      throw awsError("InvalidParameterValue", "グループとサブネットの VPC が違います");
+    }
     const resourceId = issueId("i");
     state.instances.push({
       resourceId,
       elementId,
       subnetResourceId,
       vpcResourceId: subnet.vpcResourceId,
+      securityGroupResourceIds: [securityGroupResourceId],
+      publicIp,
       terminated: false,
     });
     return resourceId;
@@ -288,8 +364,21 @@ export const createMemoryPrivateNetwork = (
       changing("terminateInstance", () => operations.terminateInstance(instanceResourceId)),
     deleteSubnet: (subnetResourceId) =>
       changing("deleteSubnet", () => operations.deleteSubnet(subnetResourceId)),
-    runInstance: (elementId, subnetResourceId) =>
-      changing("runInstance", () => operations.runInstance(elementId, subnetResourceId)),
+    createSecurityGroup: (elementId, vpcResourceId) =>
+      changing("createSecurityGroup", () =>
+        operations.createSecurityGroup(elementId, vpcResourceId),
+      ),
+    authorizeIngress: (securityGroupResourceId, ingress) =>
+      changing("authorizeIngress", () =>
+        operations.authorizeIngress(securityGroupResourceId, ingress),
+      ),
+    revokeIngress: (securityGroupResourceId, ingress) =>
+      changing("revokeIngress", () => operations.revokeIngress(securityGroupResourceId, ingress)),
+    deleteSecurityGroup: (securityGroupResourceId) =>
+      changing("deleteSecurityGroup", () =>
+        operations.deleteSecurityGroup(securityGroupResourceId),
+      ),
+    runInstance: (launch) => changing("runInstance", () => operations.runInstance(launch)),
     state: () => copied(state),
     copy: (next) => createMemoryPrivateNetwork(next ?? null, state, counters.nextId),
     stopInterrupting: () => {

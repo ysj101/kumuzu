@@ -6,11 +6,14 @@ import {
   DescribeInstancesCommand,
   DescribeInternetGatewaysCommand,
   DescribeRouteTablesCommand,
+  DescribeSecurityGroupsCommand,
   DescribeSubnetsCommand,
   DescribeVpcsCommand,
   DetachInternetGatewayCommand,
   type EC2Client,
   type EC2ClientConfig,
+  type Instance,
+  type SecurityGroup,
 } from "@aws-sdk/client-ec2";
 import type { PrivateDatabaseApplyResult } from "../src/domain/privateDatabase/applyResult.ts";
 import type { PrivateDatabaseConfiguration } from "../src/domain/privateDatabase/configuration.ts";
@@ -18,13 +21,16 @@ import { applyConfiguration } from "../src/runner/privateDatabase/applyConfigura
 import {
   byElements,
   configurationOf,
+  connectedConfiguration,
   contractTest,
+  DATABASE_PORT,
   filter,
   fullConfiguration,
   INTERNET_CIDR_BLOCK,
   PRIVATE_CIDR_BLOCK,
   PUBLIC_CIDR_BLOCK,
   resourceIdIn,
+  WEB_PORT,
   type Scenario,
 } from "./private_database_contract_scenario.ts";
 import { instanceOf, subnetOf } from "./private_database_fixtures.ts";
@@ -33,11 +39,12 @@ import { instanceOf, subnetOf } from "./private_database_fixtures.ts";
 const countsOf = async (client: EC2Client, s: Scenario) => {
   const subnetIds = [s.publicSubnet.id, s.privateSubnet.id];
   const instanceIds = [s.web.id, s.database.id];
-  const [vpcs, subnets, gateways, tables, instances] = await Promise.all([
+  const [vpcs, subnets, gateways, tables, groups, instances] = await Promise.all([
     client.send(new DescribeVpcsCommand(byElements([s.vpc.id]))),
     client.send(new DescribeSubnetsCommand(byElements(subnetIds))),
     client.send(new DescribeInternetGatewaysCommand(byElements([s.vpc.id]))),
     client.send(new DescribeRouteTablesCommand(byElements([s.vpc.id]))),
+    client.send(new DescribeSecurityGroupsCommand(byElements(instanceIds))),
     client.send(new DescribeInstancesCommand(byElements(instanceIds))),
   ]);
   return {
@@ -45,11 +52,57 @@ const countsOf = async (client: EC2Client, s: Scenario) => {
     subnets: subnets.Subnets?.length,
     internetGateways: gateways.InternetGateways?.length,
     routeTables: tables.RouteTables?.length,
+    securityGroups: groups.SecurityGroups?.length,
     liveInstances: (instances.Reservations ?? [])
       .flatMap(({ Instances = [] }) => Instances)
       .filter(({ State }) => State?.Name !== "terminated" && State?.Name !== "shutting-down")
       .length,
   };
+};
+
+// Moto は、網の口で起動したインスタンスの SecurityGroups を空で返し、網の口の Groups にだけ返す
+const securityGroupIdsOf = (instance: Instance): string[] => [
+  ...new Set(
+    [
+      ...(instance.SecurityGroups ?? []),
+      ...(instance.NetworkInterfaces ?? []).flatMap(({ Groups = [] }) => Groups),
+    ].flatMap(({ GroupId }) => (GroupId === undefined ? [] : [GroupId])),
+  ),
+];
+
+// 応答のうち、二つの実行環境で同じになる項目だけを読む
+const ingressRulesOf = (group: SecurityGroup) =>
+  (group.IpPermissions ?? []).map(
+    ({ IpProtocol, FromPort, ToPort, IpRanges = [], UserIdGroupPairs = [] }) => ({
+      protocol: IpProtocol,
+      fromPort: FromPort,
+      toPort: ToPort,
+      cidrBlocks: IpRanges.map(({ CidrIp }) => CidrIp),
+      sourceGroupIds: UserIdGroupPairs.map(({ GroupId }) => GroupId),
+    }),
+  );
+
+const securityGroupOf = async (client: EC2Client, elementId: string): Promise<SecurityGroup> => {
+  const { SecurityGroups = [] } = await client.send(
+    new DescribeSecurityGroupsCommand(byElements([elementId])),
+  );
+  const [group] = SecurityGroups;
+  assert.equal(SecurityGroups.length, 1, `${elementId} のセキュリティグループ`);
+  assert.ok(group !== undefined);
+  return group;
+};
+
+const liveInstanceOf = async (client: EC2Client, elementId: string): Promise<Instance> => {
+  const { Reservations = [] } = await client.send(
+    new DescribeInstancesCommand(byElements([elementId])),
+  );
+  const instances = Reservations.flatMap(({ Instances = [] }) => Instances).filter(
+    ({ State }) => State?.Name !== "terminated" && State?.Name !== "shutting-down",
+  );
+  const [instance] = instances;
+  assert.equal(instances.length, 1, `${elementId} のインスタンス`);
+  assert.ok(instance !== undefined);
+  return instance;
 };
 
 const liveInstancesOf = async (client: EC2Client, elementId: string) => {
@@ -131,6 +184,7 @@ export const describePrivateDatabaseApplyContract = (
         subnets: 2,
         internetGateways: 1,
         routeTables: 1,
+        securityGroups: 2,
         liveInstances: 2,
       });
       assert.deepEqual(await countsOf(client, s), created);
@@ -243,6 +297,67 @@ export const describePrivateDatabaseApplyContract = (
   );
 
   contract(
+    "図の接続とパブリック IP のとおりに、グループ・受信の許可・パブリック IP が揃う",
+    async (apply, client, s) => {
+      const applied = await apply(connectedConfiguration(s));
+
+      assertAllAvailable(applied);
+      const webGroup = await securityGroupOf(client, s.web.id);
+      const databaseGroup = await securityGroupOf(client, s.database.id);
+      assert.equal(webGroup.VpcId, resourceIdIn(applied, s.vpc.id));
+      assert.deepEqual(ingressRulesOf(webGroup), [
+        {
+          protocol: "tcp",
+          fromPort: WEB_PORT,
+          toPort: WEB_PORT,
+          cidrBlocks: [INTERNET_CIDR_BLOCK],
+          sourceGroupIds: [],
+        },
+      ]);
+      assert.deepEqual(ingressRulesOf(databaseGroup), [
+        {
+          protocol: "tcp",
+          fromPort: DATABASE_PORT,
+          toPort: DATABASE_PORT,
+          cidrBlocks: [],
+          sourceGroupIds: [webGroup.GroupId],
+        },
+      ]);
+      const web = await liveInstanceOf(client, s.web.id);
+      const database = await liveInstanceOf(client, s.database.id);
+      assert.deepEqual(securityGroupIdsOf(web), [webGroup.GroupId]);
+      assert.deepEqual(securityGroupIdsOf(database), [databaseGroup.GroupId]);
+      assert.ok(web.PublicIpAddress !== undefined, JSON.stringify(web.PublicIpAddress));
+      assert.equal(database.PublicIpAddress, undefined);
+
+      const again = await apply(connectedConfiguration(s));
+
+      assert.deepEqual(again.steps, []);
+      assert.equal((await countsOf(client, s)).securityGroups, 2);
+    },
+  );
+
+  contract(
+    "接続を外すと許可を取り消し、パブリック IP を外すとインスタンスを入れ替える",
+    async (apply, client, s) => {
+      const connected = await apply(connectedConfiguration(s));
+      const webBefore = resourceIdIn(connected, s.web.id);
+
+      const plain = await apply(fullConfiguration(s));
+
+      assertAllAvailable(plain);
+      assert.deepEqual(ingressRulesOf(await securityGroupOf(client, s.web.id)), []);
+      assert.deepEqual(ingressRulesOf(await securityGroupOf(client, s.database.id)), []);
+      const web = await liveInstanceOf(client, s.web.id);
+      assert.notEqual(web.InstanceId, webBefore);
+      assert.equal(web.PublicIpAddress, undefined);
+      const state = plain.elements[s.web.id];
+      assert.ok(state?.status === "available");
+      assert.deepEqual(state.replacedResourceIds, [webBefore]);
+    },
+  );
+
+  contract(
     "途中で失敗した反映は、失敗した手順と要素を示し、原因を取り除いて反映し直すと重ならずに揃う",
     async (apply, client, s) => {
       const vpcOnly = await apply(configurationOf(s.vpc));
@@ -270,6 +385,7 @@ export const describePrivateDatabaseApplyContract = (
         subnets: 2,
         internetGateways: 1,
         routeTables: 1,
+        securityGroups: 2,
         liveInstances: 2,
       });
     },

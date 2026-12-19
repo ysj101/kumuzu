@@ -113,12 +113,12 @@ const membershipProblemsOf = (elements: ConfigurationElement[]): string[] => {
   });
 };
 
-const sourceKeyOf = (source: ConnectionSource): string =>
+export const connectionSourceKeyOf = (source: ConnectionSource): string =>
   source.kind === "internet" ? "internet" : source.id;
 
 // 同じ経路の接続は一つだけ。検査と構成図の編集が、同じ鍵で重複を見分ける
 export const connectionRouteOf = ({ from, to, port }: Connection): string =>
-  `${sourceKeyOf(from)} → ${to}:${port}`;
+  `${connectionSourceKeyOf(from)} → ${to}:${port}`;
 
 const connectionProblemsOf = (
   elements: ConfigurationElement[],
