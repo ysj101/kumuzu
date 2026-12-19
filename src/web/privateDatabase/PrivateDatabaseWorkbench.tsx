@@ -1,3 +1,6 @@
+import { assessPrivateDatabase } from "../../domain/privateDatabase/assessment.ts";
+import { AssessmentPanel } from "../AssessmentPanel.tsx";
+import { databaseObservationOf } from "./assessmentObservation.ts";
 import {
   databaseRolesOf,
   retainDatabaseRoles,
@@ -58,6 +61,18 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
             configuration={configuration}
             roles={roles}
             onChange={setSelectedRoles}
+          />
+          <AssessmentPanel
+            assessments={assessPrivateDatabase(
+              configuration,
+              roles,
+              databaseObservationOf(
+                configuration,
+                readBackHistory,
+                application.applied,
+                environmentReady,
+              ),
+            )}
           />
           <ReadBackPanel
             configuration={configuration}
