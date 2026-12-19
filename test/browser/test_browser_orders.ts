@@ -64,7 +64,14 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     await page.getByText("購読中").first().waitFor({ timeout: APPLY_TIMEOUT_MS });
 
     const roles = page.getByRole("region", { name: "判定対象" });
+    const assessment = page.getByRole("region", { name: "要件ごとの達成状況" });
+    const statusOf = (title: string) =>
+      assessment
+        .getByRole("listitem")
+        .filter({ has: page.locator(".assessment-title", { hasText: title }) })
+        .getAttribute("data-assessment-status");
     assert.doesNotMatch(await roles.innerText(), /監査|追加要件/);
+    assert.doesNotMatch(await assessment.innerText(), /追加要件/);
     assert.equal(await orders.button("トピックへ発行").count(), 0);
     await page.locator(".request-source button").dragTo(topic);
     assert.equal(await roles.locator("select").count(), 0);
@@ -72,20 +79,22 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     await orders.publish(first);
     assert.equal(await orders.observationOf("shipping"), "unobserved");
     assert.match(await orders.receive("shipping"), new RegExp(first));
-    assert.match(await roles.innerText(), /基本要件.*：達成/);
+    assert.equal(await statusOf("基本要件"), "achieved");
     assert.doesNotMatch(await roles.innerText(), /監査|追加要件/);
+    assert.doesNotMatch(await assessment.innerText(), /追加要件/);
 
     await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
     const stepTwo = page.getByRole("heading", { name: "追加要件" });
     await stepTwo.waitFor();
     assert.match(await roles.innerText(), /監査/);
-    assert.match(await roles.innerText(), /基本要件.*：達成/);
+    assert.equal(await statusOf("基本要件"), "achieved");
     assert.equal(page.url(), scene.origin + "/challenges/orders/follow-up/?mode=browser");
     assert.match(await page.getByLabel("流すデータ").inputValue(), new RegExp(first));
     await page.goBack();
     await orders.button("追加要件に挑戦する →").waitFor();
     assert.equal(await stepTwo.count(), 0);
     assert.doesNotMatch(await roles.innerText(), /監査|追加要件/);
+    assert.doesNotMatch(await assessment.innerText(), /追加要件/);
     await page.goForward();
     await stepTwo.waitFor();
     await orders.button("← STEP 1 に戻る").click();
@@ -103,7 +112,7 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     assert.equal(await orders.observationOf("audit"), "unobserved");
     assert.match(await orders.receive("audit"), new RegExp(second));
 
-    assert.match(await roles.innerText(), /追加要件.*：達成/);
+    assert.equal(await statusOf("追加要件"), "achieved");
     const history = page.getByRole("region", { name: "実行履歴" });
     await history.getByText(first).first().waitFor();
     assert.equal(await history.locator("details").count(), 0);
@@ -125,11 +134,11 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     assert.match(auditAfterRemoving, /メッセージは無かった/);
 
     await orders.button("← STEP 1 に戻る").click();
-    assert.match(await roles.innerText(), /基本要件.*：達成/);
+    assert.equal(await statusOf("基本要件"), "achieved");
     await orders.button("入力先を外す").click();
     assert.equal(await orders.button("トピックへ発行").count(), 0);
     await page.locator(".request-source button").dragTo(topic);
-    assert.doesNotMatch(await roles.innerText(), /基本要件.*：達成/);
+    assert.notEqual(await statusOf("基本要件"), "achieved");
     await topic.getByRole("button", { name: "ordersを構成図から削除" }).click();
     assert.equal(await orders.observationOf("shipping"), "unobserved");
     assert.equal(await result.getByText(third).count(), 0);

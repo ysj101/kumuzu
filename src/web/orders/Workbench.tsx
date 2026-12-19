@@ -18,8 +18,7 @@ import { guideStep } from "./guideProgress.ts";
 import { OrderGuide } from "./OrderGuide.tsx";
 import { orderChoices, type OrderRoles } from "../../domain/orders/roles.ts";
 
-const REQUIREMENT_NOTE =
-  "「注文する」を入力先につないでください。配送先は接続から決まり、候補が複数のときだけ選びます。";
+const REQUIREMENT_NOTE = "「注文する」を入力先につなぎます。実行記録から判定します。";
 
 type WorkbenchProps = Omit<RequirementPanelProps, "challenge" | "note"> & {
   challenge: Challenge;
@@ -59,7 +58,11 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
         {step ? (
           <OrderGuide step={step} onChangeStep={requirements.onChangeStep} />
         ) : (
-          <RequirementPanel {...requirements} note={REQUIREMENT_NOTE} />
+          <RequirementPanel {...requirements} note={REQUIREMENT_NOTE}>
+            <AssessmentPanel
+              assessments={assessOrders(design, records, roles, requirements.followUp)}
+            />
+          </RequirementPanel>
         )}
         <DesignCanvas
           targetId={targetId}
@@ -105,9 +108,6 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
                 onSelect={(audit) => setSelectedRoles({ ...selectedRoles, audit })}
               />
             )}
-            <AssessmentPanel
-              assessments={assessOrders(design, records, roles, requirements.followUp)}
-            />
           </section>
         </RunPanel>
       </div>

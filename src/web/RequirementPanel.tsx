@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { StepArt } from "./Workshop.tsx";
 import type { Challenge } from "../domain/challenge.ts";
 
@@ -8,6 +9,7 @@ export type RequirementPanelProps = {
   followUp: boolean;
   onChangeStep: (followUp: boolean) => void;
   note: string;
+  children?: ReactNode;
 };
 
 export const RequirementPanel = ({
@@ -15,6 +17,7 @@ export const RequirementPanel = ({
   followUp,
   onChangeStep,
   note,
+  children,
 }: RequirementPanelProps) => (
   <aside className="requirement" aria-label="お題の要件">
     <p className="eyebrow">
@@ -39,6 +42,7 @@ export const RequirementPanel = ({
         </ul>
       </>
     )}
+    {children}
     {challenge.followUp !== null && (
       <div className="step-controls">
         {!followUp && <p>最初の設計を試したら、今の構成のまま次へ進めます。</p>}

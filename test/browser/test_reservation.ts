@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Locator } from "playwright";
 import { inBrowser, openInBrowserMode, useBrowserSession } from "./browser_harness.ts";
 
 useBrowserSession();
+
+// 根拠と次の操作は、要件ごとの詳細を開いたときだけ見える
+const openAssessments = async (record: Locator): Promise<void> => {
+  const closed = record.locator(".assessment details:not([open]) > summary");
+  while ((await closed.count()) > 0) await closed.first().click();
+};
 test("予約販売で初案を記録し、遅延した決済と別案の抽選を比較する", async () => {
   await inBrowser("reservation", async (scene) => {
     const { page } = scene;
@@ -69,7 +76,8 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     await click("設計を記録して試す");
     await click("即時確保");
     const current = page.locator(".sale-record").first();
-    await current.getByText(/^基本要件：残り1個の購入権：/).waitFor();
+    await current.getByText("基本要件：残り1個の購入権", { exact: true }).waitFor();
+    await openAssessments(current);
     const firstId = await current.getByText(/^実行ID:/).innerText();
     assert.match(await current.innerText(), /購入権の割り当てをまだ観測していません/);
     const assessment = current.getByRole("region", { name: "要件ごとの達成状況" });
@@ -91,12 +99,18 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     await click("決済成功");
     await current.getByText(/購入権を持つAが購入確定/).waitFor();
     await click("追加要件を開く");
+    await current
+      .getByText("追加要件：再送・期限切れ・再割り当て後の遅延通知", { exact: true })
+      .waitFor();
+    await openAssessments(current);
     await current.getByText(/操作3は期待する再送と異なる順序/).waitFor();
     const archivedText = await current.innerText();
 
     await click("記録を残して同じ方式で再挑戦");
     const records = page.locator(".sale-record");
     assert.equal(await records.count(), 2);
+    await openAssessments(current);
+    await openAssessments(records.nth(1));
     assert.notEqual(await current.getByText(/^実行ID:/).innerText(), firstId);
     assert.equal(await records.nth(1).innerText(), archivedText);
     assert.match(await current.innerText(), /確定 99.*確保中 0.*残り 1/);
@@ -116,6 +130,7 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
     await click("記録を残して同じ方式で再挑戦");
     assert.equal(await records.count(), 3);
+    await openAssessments(current);
     assert.match(await current.innerText(), /指定順の0\/7操作を観測/);
     assert.doesNotMatch(await current.innerText(), /次のBの購入確定後/);
   });
@@ -132,6 +147,8 @@ test("#204: 購入権と購入確定の判定を操作後に読み上げる", as
     await click("設計を記録して試す");
     await click("即時確保");
     const record = page.locator(".sale-record").first();
+    await record.getByText("基本要件：残り1個の購入権", { exact: true }).waitFor();
+    await openAssessments(record);
     await record.getByText(/購入権の割り当てをまだ観測していません/).waitFor();
     const assessment = record.getByRole("region", { name: "要件ごとの達成状況" });
     assert.equal(await assessment.getAttribute("aria-live"), "polite");

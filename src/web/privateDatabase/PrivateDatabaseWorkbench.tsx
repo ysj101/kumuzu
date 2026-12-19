@@ -26,7 +26,7 @@ const EMPTY_CONFIGURATION: PrivateDatabaseConfiguration = {
   internet: { position: { x: 16, y: 12 } },
 };
 const REQUIREMENT_NOTE =
-  "ユーザーのリクエストはインターネットから Web へ、内部通信は Web から DB へつなぎます。「届くかを確かめる」で現在の構成の3組を確認してください。判定は読み戻した設定に基づき、実通信は未検証です。";
+  "インターネットから Web、Web から DB へ矢印でつなぎます。読み戻した設定から判定し、実通信は流しません。";
 
 export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) => {
   const [configuration, setConfiguration] = useState(EMPTY_CONFIGURATION);
@@ -48,7 +48,22 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
           followUp={followUp}
           onChangeStep={setFollowUp}
           note={REQUIREMENT_NOTE}
-        />
+        >
+          <AssessmentPanel
+            assessments={assessPrivateDatabase(
+              configuration,
+              roles,
+              databaseObservationOf(
+                configuration,
+                readBackHistory,
+                application.applied,
+                environmentReady,
+                roles,
+              ),
+              followUp,
+            )}
+          />
+        </RequirementPanel>
         <AreaCanvas
           configuration={configuration}
           application={application}
@@ -65,20 +80,6 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
         />
         <div>
           <DatabaseRolePanel choices={choices} onChange={setSelectedRoles} />
-          <AssessmentPanel
-            assessments={assessPrivateDatabase(
-              configuration,
-              roles,
-              databaseObservationOf(
-                configuration,
-                readBackHistory,
-                application.applied,
-                environmentReady,
-                roles,
-              ),
-              followUp,
-            )}
-          />
           <ReadBackPanel
             configuration={configuration}
             history={readBackHistory}

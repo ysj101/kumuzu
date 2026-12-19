@@ -1,0 +1,46 @@
+.assessment {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.assessment ul {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.assessment li {
+  --assessment-color: var(--muted);
+  border-left: 3px solid var(--assessment-color);
+  padding-left: var(--space-2);
+}
+
+.assessment li[data-assessment-status="achieved"] {
+  --assessment-color: var(--observed);
+}
+
+.assessment li[data-assessment-status="unmet"] {
+  --assessment-color: var(--failed);
+}
+
+.assessment li[data-assessment-status="unobserved"] {
+  --assessment-color: var(--unconfirmed);
+}
+
+.assessment summary {
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.assessment-status {
+  margin-right: var(--space-2);
+  color: var(--assessment-color);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.assessment details p {
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: 12px;
+}

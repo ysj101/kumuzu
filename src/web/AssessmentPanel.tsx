@@ -1,16 +1,26 @@
 import { ASSESSMENT_LABEL, type Assessment } from "../domain/assessment.ts";
 
+import "./assessment.css";
+
 export const AssessmentPanel = ({ assessments }: { assessments: readonly Assessment[] }) => (
-  <section aria-label="要件ごとの達成状況" aria-live="polite" aria-atomic="true">
-    <h3>要件ごとの達成状況</h3>
+  <section
+    className="assessment"
+    aria-label="要件ごとの達成状況"
+    aria-live="polite"
+    aria-atomic="true"
+  >
+    <h3 className="requirement-heading">達成状況</h3>
     <ul>
       {assessments.map((assessment) => (
         <li key={assessment.id} data-assessment-status={assessment.status}>
-          <strong>
-            {assessment.title}：{ASSESSMENT_LABEL[assessment.status]}
-          </strong>
-          <p>{assessment.reason}</p>
-          {assessment.nextAction && <p>次の操作：{assessment.nextAction}</p>}
+          <details>
+            <summary>
+              <span className="assessment-status">{ASSESSMENT_LABEL[assessment.status]}</span>
+              <span className="assessment-title">{assessment.title}</span>
+            </summary>
+            <p>{assessment.reason}</p>
+            {assessment.nextAction && <p>次の操作：{assessment.nextAction}</p>}
+          </details>
         </li>
       ))}
     </ul>
