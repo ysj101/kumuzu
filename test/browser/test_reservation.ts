@@ -122,7 +122,9 @@ test("#204: 購入権と購入確定の判定を操作後に読み上げる", as
     await click("即時確保");
     const record = page.locator(".sale-record").first();
     await record.getByText(/購入権の割り当てをまだ観測していません/).waitFor();
-    assert.equal(await record.locator('[aria-live="polite"][aria-atomic="true"]').count(), 1);
+    const assessment = record.getByRole("region", { name: "要件ごとの達成状況" });
+    assert.equal(await assessment.getAttribute("aria-live"), "polite");
+    assert.equal(await assessment.getAttribute("aria-atomic"), "true");
     await click("A・B の申込を受付");
     await click("購入権を割り当てる");
     await record.getByText(/先着でAだけが決済待ち/).waitFor();
