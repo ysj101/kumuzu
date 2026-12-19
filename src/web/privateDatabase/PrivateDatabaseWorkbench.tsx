@@ -1,3 +1,9 @@
+import {
+  databaseRolesOf,
+  retainDatabaseRoles,
+  type DatabaseRoles,
+} from "../../domain/privateDatabase/roles.ts";
+import { DatabaseRolePanel } from "./DatabaseRolePanel.tsx";
 import { useState } from "react";
 import { privateDatabaseChallenge } from "../../domain/privateDatabase/challenge.ts";
 import {
@@ -22,6 +28,8 @@ const REQUIREMENT_NOTE =
 export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) => {
   const [configuration, setConfiguration] = useState(EMPTY_CONFIGURATION);
   const [followUp, setFollowUp] = useState(false);
+  const [selectedRoles, setSelectedRoles] = useState<Partial<DatabaseRoles>>({});
+  const roles = databaseRolesOf(configuration, selectedRoles);
   const environment = useExecutionEnvironment();
   const environmentReady = environment.state === "ready";
   const application = useAppliedConfiguration(configuration, environmentReady);
@@ -40,14 +48,24 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
         <AreaCanvas
           configuration={configuration}
           application={application}
-          onChange={setConfiguration}
+          onChange={(next) => {
+            setSelectedRoles((previous) => retainDatabaseRoles(configuration, previous));
+            setConfiguration(next);
+          }}
         />
-        <ReadBackPanel
-          configuration={configuration}
-          history={readBackHistory}
-          environmentReady={environmentReady}
-          applying={applyProgressOf(application.applied, configuration).state === "applying"}
-        />
+        <div>
+          <DatabaseRolePanel
+            configuration={configuration}
+            roles={roles}
+            onChange={setSelectedRoles}
+          />
+          <ReadBackPanel
+            configuration={configuration}
+            history={readBackHistory}
+            environmentReady={environmentReady}
+            applying={applyProgressOf(application.applied, configuration).state === "applying"}
+          />
+        </div>
       </div>
     </div>
   );
