@@ -11,10 +11,13 @@ const DEFAULT_KINDS: WorldBossAssessmentKind[] = ["free", "queued", "race"];
 export const WorldBossAssessments = ({
   run,
   record,
+  experimentId,
 }: {
   run: WorldBossRun;
   record: AssessmentRecord | null;
+  experimentId?: string;
 }) => {
-  const kinds = DEFAULT_KINDS;
+  const kind = (["E1", "E2"] as const).find((id) => id === experimentId);
+  const kinds = kind ? [kind] : DEFAULT_KINDS;
   return <AssessmentPanel assessments={kinds.map((item) => assessWorldBoss(run, record, item))} />;
 };

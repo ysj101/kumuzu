@@ -7,7 +7,7 @@ import type { WorldBossRun } from "./run.ts";
 import { executionOfRun } from "./stepApplicability.ts";
 import { terminalReadingOf } from "./terminalDisplayLog.ts";
 
-export type WorldBossAssessmentKind = "free" | "queued" | "race";
+export type WorldBossAssessmentKind = "free" | "queued" | "race" | "E1" | "E2";
 export type AssessmentRecord = {
   observations: ObservationEvent[];
   executedSteps: ExperimentStep[];
@@ -17,6 +17,8 @@ export const WORLD_BOSS_CRITERIA: Record<WorldBossAssessmentKind, string> = {
   free: "最新のDBと両端末がHP 0、決定打は1件で勝者と攻撃IDが一致する",
   queued: "HP 1で集計停止中に受付済み・DB未確定を観察し、同じ実行・攻撃を再開して決定打にする",
   race: "HP 1で2人の攻撃を同時解放し、決定打1件とそれを参照する不成立1件を確認する（どちらの勝利も可）",
+  E1: "初期HP 3からアオイの攻撃1件だけが命中し、最新のDBと両端末がHP 2になる",
+  E2: "HP 1でアオイの押下・受付前保留、レンの押下・決定打、アオイの解放・不成立をこの順に観察する",
 };
 
 const winnerMatches = (snapshot: ConfirmedSnapshot): boolean => {
@@ -136,8 +138,35 @@ export const assessWorldBoss = (
       finish(winnerMatches(snapshot), "HP共有と唯一の決定打・勝者を照合しました。")
     );
   }
-  const initialHp = 1;
+  const initialHp = kind === "E1" ? 3 : 1;
   if (run.initialHp !== initialHp) return mismatch(`初期HPは ${initialHp} が必要です。`);
+  if (kind === "E1") {
+    if (!presses.length || !results.length)
+      return missing("アオイの攻撃の押下・確定が未観察です。");
+    const hit = results[0];
+    const press = presses[0];
+    if (!press) return missing("アオイの押下が未観察です。");
+    if (!point("confirmed", press.attackId)) return missing("命中確定の観測がありません。");
+    return (
+      displaysMatch(2) ??
+      finish(
+        presses.length === 1 &&
+          presses[0]?.terminalPlayerId === "aoi" &&
+          confirmationMatches(presses[0].attackId) &&
+          results.length === 1 &&
+          hit?.playerId === "aoi" &&
+          hit.attackId === presses[0]?.attackId &&
+          hit.outcome === "hitConfirmed" &&
+          !hit.decisive &&
+          hit.damage === 1 &&
+          hit.confirmedHp === 2 &&
+          boss.confirmedHp === 2 &&
+          boss.stateVersion === 1 &&
+          boss.lastHit === null,
+        "アオイ1件の命中とDB・両端末HP 2を照合しました。",
+      )
+    );
+  }
   if (kind === "queued") {
     const stop = point("workerStopped");
     const resume = point("workerResumed");
@@ -203,7 +232,7 @@ export const assessWorldBoss = (
       `停止中のHP ${initialHp}と受付済み、再開後の同じ攻撃1件によるHP ${initialHp - 1}を照合しました。`,
     );
   }
-  if (kind === "race") {
+  if (kind === "race" || kind === "E2") {
     if (results.length < 2 || presses.length < 2) return missing("2人の押下と確定結果が必要です。");
     const aoi = presses.find((e) => e.terminalPlayerId === "aoi");
     const ren = presses.find((e) => e.terminalPlayerId === "ren");
@@ -216,26 +245,48 @@ export const assessWorldBoss = (
     if (confirmations.some((e) => !e)) return missing("両攻撃の確定の観測が不足しています。");
     if (kind === "race" && releases.some((e) => !e))
       return missing("両攻撃の解放の観測が不足しています。");
-    const together = record.executedSteps.some(
-      (s) =>
-        s.action === "releaseTogether" &&
-        s.attackIds.length === 2 &&
-        ids.every((id) => id !== null && s.attackIds.includes(id)),
-    );
-    if (!together) return missing("同時解放を実行した証拠がありません。");
-    const ordered = ids.every((id) => {
-      const hold = point("held", id ?? undefined);
-      const release = point("released", id ?? undefined);
-      const acceptance = point("accepted", id ?? undefined);
-      if (!hold || !release || !acceptance) return false;
-      const confirmation = point("confirmed", id ?? undefined);
-      return (
-        !!confirmation &&
-        hold.sequence < release.sequence &&
-        Math.max(...releases.flatMap((e) => (e ? [e.sequence] : []))) < acceptance.sequence &&
-        acceptance.sequence < confirmation.sequence
+    let ordered = false;
+    if (kind === "race") {
+      const together = record.executedSteps.some(
+        (s) =>
+          s.action === "releaseTogether" &&
+          s.attackIds.length === 2 &&
+          ids.every((id) => id !== null && s.attackIds.includes(id)),
       );
-    });
+      if (!together) return missing("同時解放を実行した証拠がありません。");
+      ordered = ids.every((id) => {
+        const hold = point("held", id ?? undefined);
+        const release = point("released", id ?? undefined);
+        const acceptance = point("accepted", id ?? undefined);
+        if (!hold || !release || !acceptance) return false;
+        const confirmation = point("confirmed", id ?? undefined);
+        return (
+          !!confirmation &&
+          hold.sequence < release.sequence &&
+          Math.max(...releases.flatMap((e) => (e ? [e.sequence] : []))) < acceptance.sequence &&
+          acceptance.sequence < confirmation.sequence
+        );
+      });
+    } else {
+      const hold = point("held", aoi.attackId ?? undefined);
+      const release = point("released", aoi.attackId ?? undefined);
+      const renConfirmed = point("confirmed", ren.attackId ?? undefined);
+      const aoiAccepted = point("accepted", aoi.attackId ?? undefined);
+      if (!hold || !release || !renConfirmed || !aoiAccepted)
+        return missing("アオイの受付前保留・解放とレンの確定の証拠が不足しています。");
+      const renAccepted = point("accepted", ren.attackId);
+      const aoiConfirmed = point("confirmed", aoi.attackId);
+      if (!renAccepted || !aoiConfirmed) return missing("両攻撃の受付・確定が未観察です。");
+      ordered =
+        aoi.sequence < hold.sequence &&
+        hold.sequence < ren.sequence &&
+        ren.sequence < renAccepted.sequence &&
+        renAccepted.sequence < renConfirmed.sequence &&
+        renConfirmed.sequence < release.sequence &&
+        release.sequence < aoiAccepted.sequence &&
+        aoiAccepted.sequence < aoiConfirmed.sequence &&
+        snapshot.boss.lastHit?.winnerPlayerId === "ren";
+    }
     return finish(
       ordered &&
         presses.length === 2 &&
