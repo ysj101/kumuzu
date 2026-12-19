@@ -99,6 +99,10 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     await click("決済成功");
     await current.getByText(/購入権を持つAが購入確定/).waitFor();
     await click("追加要件を開く");
+    await current
+      .getByText("追加要件：再送・期限切れ・再割り当て後の遅延通知", { exact: true })
+      .waitFor();
+    await openAssessments(current);
     await current.getByText(/操作3は期待する再送と異なる順序/).waitFor();
     const archivedText = await current.innerText();
 

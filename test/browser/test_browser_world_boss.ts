@@ -236,7 +236,10 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     assert.equal(await button("2人の攻撃を同時に送る").count(), 0);
     await button("発展課題を開く").click();
     await button("2人の攻撃を同時に送る").waitFor();
-    assert.match(await raceStatus.innerText(), /未確認/);
+    assert.match(
+      await page.locator(".assessment li").filter({ has: raceStatus }).innerText(),
+      /未確認/,
+    );
     assert.match(await board.innerText(), /HP 0・勝者 アオイ/);
     assert.equal(await board.getByText(/MessageId/).count(), 1);
     assert.equal(
