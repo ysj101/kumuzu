@@ -16,7 +16,9 @@ const RESTART_TIMEOUT_MS = 180_000;
 const APPLY_TIMEOUT_MS = 60_000;
 const POLLING_OBSERVED_MS = 2_000;
 const MIN_MERGED_RECEIVES = 3;
-const FIRST_START_LINES = 5;
+const wasm = process.env.VITE_BROWSER_AWS === "wasm";
+const engine = wasm ? "AWS Emulator WASM" : "Moto";
+const FIRST_START_LINES = wasm ? 4 : 5;
 const withoutDistribution = (text: string): string => text.replace(/（配布物.*$/, "");
 
 const terminalTexts = (page: Page): Promise<string[]> =>
@@ -34,9 +36,9 @@ test("ターミナルを開くと Moto の起動の段階が順に並び、止�
 
     assert.deepEqual((await terminalTexts(page)).map(withoutDistribution), [
       "起動を始めています",
-      "Python（Pyodide）を起動中",
-      "Moto と依存を導入中",
-      "Moto を初期化中",
+      ...(wasm
+        ? ["AWS Emulator の WASM を取得・検証中", "AWS Emulator を初期化中"]
+        : ["Python（Pyodide）を起動中", "Moto と依存を導入中", "Moto を初期化中"]),
       "準備できました",
     ]);
     assert.match(
@@ -46,8 +48,8 @@ test("ターミナルを開くと Moto の起動の段階が順に並び、止�
 
     await page.getByRole("button", { name: /注文を配送担当に知らせる/ }).click();
     assert.equal(await page.getByRole("button", { name: /AWS を止める/ }).count(), 0);
-    assert.equal(await page.locator(".topbar").getByText("ブラウザ内（Moto）").count(), 0);
-    await terminal.getByRole("heading", { name: "ターミナル：ブラウザ内（Moto）" }).waitFor();
+    assert.equal(await page.locator(".topbar").getByText(`ブラウザ内（${engine}）`).count(), 0);
+    await terminal.getByRole("heading", { name: `ターミナル：ブラウザ内（${engine}）` }).waitFor();
     await stopMoto(page);
     await page.getByRole("alert").getByRole("button", { name: "再試行" }).click();
     await terminal.getByText("準備できました").nth(1).waitFor({ timeout: RESTART_TIMEOUT_MS });
@@ -58,9 +60,9 @@ test("ターミナルを開くと Moto の起動の段階が順に並び、止�
         "ブラウザ内の AWS を止めました",
         "再試行：古い Worker を捨て、新しい Worker で起動し直します",
         "起動を始めています",
-        "Python（Pyodide）を起動中",
-        "Moto と依存を導入中",
-        "Moto を初期化中",
+        ...(wasm
+          ? ["AWS Emulator の WASM を取得・検証中", "AWS Emulator を初期化中"]
+          : ["Python（Pyodide）を起動中", "Moto と依存を導入中", "Moto を初期化中"]),
         "準備できました",
       ],
     );

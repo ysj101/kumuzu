@@ -1,3 +1,4 @@
+import { browserEngine } from "../../browserAws/engine.ts";
 import { z } from "zod";
 
 export const executionModeSchema = z.enum(["local", "browser"]);
@@ -10,13 +11,13 @@ const FALLBACK_EXECUTION_MODE: ExecutionMode = "local";
 
 export const EXECUTION_MODE_LABEL: Record<ExecutionMode, string> = {
   local: "ローカル（Docker の AWS Emulator）",
-  browser: "ブラウザ内（Moto）",
+  browser: `ブラウザ内（${browserEngine}）`,
 };
 
 // 実行環境ごとの、AWS を模倣するものの名前。届かないときの案内に使う
 export const AWS_LABEL: Record<ExecutionMode, string> = {
   local: "AWS Emulator",
-  browser: "ブラウザ内の AWS（Moto）",
+  browser: `ブラウザ内の AWS（${browserEngine}）`,
 };
 
 // 静的に配るサイトにはローカル実行部が無いので、ブラウザ内だけを選べる

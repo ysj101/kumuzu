@@ -31,14 +31,13 @@ export const pauseUnlessAborted = (durationMs: number, signal?: AbortSignal): Pr
 
 export const BROWSER_CLOCK: Clock = { now: () => Date.now(), pause: pauseUnlessAborted };
 
-// Moto は待ち受けつきの受信のあいだ Worker を塞ぎ、ほかの送信も中断も通らない。
+// 単一スレッドの実行環境は待ち受けつきの受信のあいだ Worker を塞ぎ、ほかの送信も中断も通らない。
 // 待たない受信を、期限まで間隔を空けて繰り返す。中断されたら、次の受信を送らずに失敗する
 export const createPollingReceiveGateway = (
   inner: MessagingGateway,
   clock: Clock = BROWSER_CLOCK,
-): MessagingGateway => ({
-  ...inner,
-  receive: async (queueUrl, { waitSeconds, signal }) => {
+): MessagingGateway => {
+  const receive: MessagingGateway["receive"] = async (queueUrl, { waitSeconds, signal }) => {
     const deadline = clock.now() + waitSeconds * MILLISECONDS_PER_SECOND;
     while (true) {
       if (signal?.aborted === true) {
@@ -51,5 +50,16 @@ export const createPollingReceiveGateway = (
       }
       await clock.pause(Math.min(RECEIVE_POLL_INTERVAL_MS, remainingMs), signal);
     }
-  },
-});
+  };
+  return {
+    ...inner,
+    receive,
+    receiveAndDelete: async (queueUrl) => {
+      const messages = await receive(queueUrl, { waitSeconds: 1 });
+      await Promise.all(
+        messages.map(({ receiptHandle }) => inner.deleteMessage(queueUrl, receiptHandle)),
+      );
+      return messages.map(({ messageId, body }) => ({ messageId, body }));
+    },
+  };
+};

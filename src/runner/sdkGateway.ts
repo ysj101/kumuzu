@@ -11,6 +11,8 @@ import {
   DeleteMessageCommand,
   DeleteQueueCommand,
   GetQueueAttributesCommand,
+  GetQueueUrlCommand,
+  QueueNameExists,
   QueueDoesNotExist,
   ReceiveMessageCommand,
   SendMessageCommand,
@@ -49,9 +51,16 @@ const queueAttributesOf = ({ visibilityTimeoutSeconds }: QueueOptions = {}):
 
 const operations = (clients: MessagingClients): MessagingGateway => ({
   ensureQueue: async (queueName, options) => {
-    const created = await clients.sqs.send(
-      new CreateQueueCommand({ QueueName: queueName, Attributes: queueAttributesOf(options) }),
-    );
+    const created = await clients.sqs
+      .send(
+        new CreateQueueCommand({ QueueName: queueName, Attributes: queueAttributesOf(options) }),
+      )
+      .catch(async (error: unknown) => {
+        // Policy を設定済みの同名キューは CreateQueue が拒否する。明示した属性の不一致は隠さない。
+        if (!(error instanceof QueueNameExists) || options?.visibilityTimeoutSeconds !== undefined)
+          throw error;
+        return clients.sqs.send(new GetQueueUrlCommand({ QueueName: queueName }));
+      });
     const queueUrl = required(created.QueueUrl, "QueueUrl");
     const described = await clients.sqs.send(
       new GetQueueAttributesCommand({ QueueUrl: queueUrl, AttributeNames: ["QueueArn"] }),

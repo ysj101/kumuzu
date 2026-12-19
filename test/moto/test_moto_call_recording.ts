@@ -1,7 +1,9 @@
+import { waitUntilTableActive } from "../../src/runner/worldBoss/tableReadiness.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   CreateTableCommand,
+  DescribeTableCommand,
   DynamoDBClient,
   PutItemCommand,
   TransactWriteItemsCommand,
@@ -78,6 +80,13 @@ test("Moto の実際の応答から、ターミナルに操作名・対象・結
       BillingMode: "PAY_PER_REQUEST",
     }),
   );
+  const probe = new DynamoDBClient(browserAwsClientConfig("dynamodb", sendToMoto));
+  await waitUntilTableActive({
+    tableName: "boss",
+    readStatus: async () =>
+      (await probe.send(new DescribeTableCommand({ TableName: "boss" }))).Table?.TableStatus,
+    pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  });
   const item = { id: { S: "1" } };
   await dynamodb.send(new PutItemCommand({ TableName: "boss", Item: item }));
   const onlyNew = "attribute_not_exists(id)";

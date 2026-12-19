@@ -1,0 +1,48 @@
+# AWS Emulator のブラウザ版
+
+[aws/aws-emulator の固定コミット](https://github.com/aws/aws-emulator/tree/813af480bf7f16d5418b64e4f5644a74a7da11c5) を、Rust 1.100.0、wasm32-wasip1、WASI SDK 34 でビルドする。Docker 版は公式 RPM 1.0.1046 を使用する。両者のリリースは独立している。
+
+## 手元で再現する
+
+Node 26、pnpm 10.30.2、git、rustup、curl、shasum、tar、CMake とホストのビルドツールがある Linux x86_64 または macOS arm64 で実行する。初回は Rust と WASI SDK の取得、サービスのコンパイルに時間がかかる。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm wasm:build
+pnpm exec playwright install chromium
+export VITE_BROWSER_AWS=wasm
+pnpm test:moto
+pnpm test:browser
+pnpm exec vite build --mode static --base /kumuzu/
+pnpm test:static
+```
+
+検証版では VITE_BROWSER_AWS=wasm を設定して開発サーバーを起動する。実行環境はブラウザ内を選ぶ。起動に失敗しても自動切り替えは行わない。Worker ごとにインメモリの状態を作り、再試行で破棄する。
+
+## 移植範囲
+
+- wasm/prepare.mjs が固定版の通常依存をたどり、サービスと共通処理を含むワークスペースを作る。解決結果は wasm/Cargo.lock で固定する。
+- AWS SDK v3 の HTTP 要求を Worker 内で MultiServiceRouter に渡す。4サービスは同一の InMemoryEngine を共有する。署名の検証は公式のインプロセス試験と同様に無効。実アカウントの認証情報は使用しない。
+- HTTP リスナー、テレメトリ送信・保存、JSONata 式評価は使用できない。WASI の単一スレッドで動かし、共有メモリや COOP・COEP を要求しない。SQS の待機はメイン側から短い受信を繰り返す。SNS の許可はサービス自身が判定する。
+- 注文 DB の結果は読み戻した設定に基づく判定であり、実サーバーへ通信しない。
+
+## 配布時の表示
+
+サービス本体は CC0-1.0、vendor は Apache-2.0。変更内容、原文、NOTICE、依存クレートの表示は wasm/notices.mjs で public/browser-aws/wasm-licenses.txt に集め、WASM と一緒に配布する。JavaScript の WASI 実装は @bjorn3/browser_wasi_shim。外部の移植例のコードやバイナリは同梱しない。
+
+## 比較記録
+
+macOS arm64、同じ開発サーバー設定と Playwright Chromium で、確認ページの初回と同一コンテキストでの再訪を各3回測定した。起動時間はページ読み込み開始から Worker の ready までの中央値。最初の API 処理は含まない。転送量は開発用 JavaScript を含む初回の中央値で、Pages の圧縮転送量とは異なる。
+
+| 実行環境 | 初回 | 再訪 | 初回転送 |
+| --- | ---: | ---: | ---: |
+| Moto 5.2.7 / Pyodide 0.29.3 | 3242 ms | 3072 ms | 48.02 MB |
+| AWS Emulator WASM | 278 ms | 185 ms | 38.66 MB |
+
+WASM 単体は 32,162,107 バイト、gzip -9 で 7,802,835 バイト。再訪時はキャッシュを SHA-256 で照合する。破損時は該当ファイルを再取得する。
+
+Docker 結合試験 70 件とブラウザ用の共通試験で以下を比較した。
+
+- SNS は購読を残して許可を外すと配送を止める。再許可で再開する。購読一覧の順序には依存しない。WASM ではポリシー設定後の同名 CreateQueue が QueueNameExists になるため、属性指定がない場合に既存 URL を引く。
+- DynamoDB は ACTIVE を待ってから条件付き書き込みを行う。失敗した取引は部分更新を残さず、決定打の再送は勝者を増やさない。
+- EC2 は両方とも外したゲートウェイへの経路を blackhole と返す。WASM の固定版は ReplaceRoute が未実装のため、そのエラーに限り DeleteRoute と CreateRoute で復旧する。この2操作は原子的ではない。作成に失敗した場合は反映失敗を表示し、再反映で再作成する。

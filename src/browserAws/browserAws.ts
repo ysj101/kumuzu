@@ -1,3 +1,4 @@
+import { useWasm } from "./engine.ts";
 import type { OpenDatabase } from "../runner/reservation/routes.ts";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { SNSClient } from "@aws-sdk/client-sns";
@@ -37,18 +38,15 @@ export const healthOfWorkerState = (state: AwsWorkerState): EmulatorHealth => {
 // 一つの Worker（その中の Moto）の上の窓口。許可と購読の記録はその Moto のもので、作り直した Moto には持ち込まない
 const gatewayOnWorker = (client: AwsWorkerClient, checkHealth: BrowserAws["checkHealth"]) => {
   const send: SendToAws = (service, request, signal) => client.send(service, request, signal);
-  return createPollingReceiveGateway(
-    createPermissionAwareGateway(
-      createSdkGateway({
-        checkHealth,
-        backend: BROWSER_MOTO_BACKEND,
-        openClients: async () => ({
-          sqs: new SQSClient(browserAwsClientConfig("sqs", send)),
-          sns: new SNSClient(browserAwsClientConfig("sns", send)),
-        }),
-      }),
-    ),
-  );
+  const gateway = createSdkGateway({
+    checkHealth,
+    backend: BROWSER_MOTO_BACKEND,
+    openClients: async () => ({
+      sqs: new SQSClient(browserAwsClientConfig("sqs", send)),
+      sns: new SNSClient(browserAwsClientConfig("sns", send)),
+    }),
+  });
+  return createPollingReceiveGateway(useWasm ? gateway : createPermissionAwareGateway(gateway));
 };
 
 // 依頼のたびに、そのときの Worker の窓口へ渡す

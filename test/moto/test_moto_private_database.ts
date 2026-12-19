@@ -6,4 +6,8 @@ import { sendToMoto } from "./node_moto.ts";
 const motoClientConfig = async () => browserAwsClientConfig("ec2", sendToMoto);
 
 describePrivateDatabaseApplyContract("ブラウザ内の Moto", motoClientConfig);
-describePrivateDatabaseReadBackContract("ブラウザ内の Moto", motoClientConfig, "active");
+describePrivateDatabaseReadBackContract(
+  "ブラウザ内の Moto",
+  motoClientConfig,
+  process.env.VITE_BROWSER_AWS === "wasm" ? "blackhole" : "active",
+);

@@ -1,3 +1,4 @@
+import { useWasm } from "../../src/browserAws/engine.ts";
 import { z } from "zod";
 import {
   CreateQueueCommand,
@@ -141,13 +142,17 @@ const corruptAndReopen = async (): Promise<void> => {
   if (target === undefined) {
     throw new Error(`${CORRUPTED_PACKAGE} が配布物の一覧にありません`);
   }
-  const cache = await caches.open(distributionCacheName(manifest.distributionVersion));
+  const state = current.client.state();
+  if (state.status !== "ready") throw new Error("起動前です");
+  const cache = await caches.open(distributionCacheName(state.distribution.distributionVersion));
   const url = new URL(
-    `${import.meta.env.BASE_URL}browser-aws/${manifest.distributionVersion}/${target.fileName}`,
+    useWasm
+      ? import.meta.env.BASE_URL + "browser-aws/" + import.meta.env.VITE_WASM_DIGEST + ".wasm"
+      : `${import.meta.env.BASE_URL}browser-aws/${manifest.distributionVersion}/${target.fileName}`,
     window.location.href,
   ).href;
   await cache.put(url, new Response("壊れた中身"));
-  log(`キャッシュの ${target.fileName} を壊した`);
+  log(`キャッシュの ${url} を壊した`);
   delete document.body.dataset.distribution;
   current.client.terminate();
   current.client = startAwsWorker();
