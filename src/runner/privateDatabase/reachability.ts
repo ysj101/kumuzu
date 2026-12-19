@@ -11,7 +11,10 @@ import type {
 } from "../../domain/privateDatabase/readBack.ts";
 import { hasIngress, INTERNET_CIDR_BLOCK } from "./ingress.ts";
 
-const ASSOCIATION_LABEL = { subnet: "サブネットに関連付け", main: "VPC のメイン" } as const;
+const ASSOCIATION_LABEL: Record<LocatedServer["routeTable"]["association"], string> = {
+  subnet: "サブネットに関連付け",
+  main: "VPC のメイン",
+};
 
 const stage = (
   check: ReachabilityStage["check"],
