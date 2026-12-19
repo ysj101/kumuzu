@@ -1,12 +1,17 @@
 import { useEffect, useRef } from "react";
 import { instructions, type GuideStep } from "./guideProgress.ts";
+import type { Challenge } from "../../domain/challenge.ts";
 import "./guide.css";
 
 export const OrderGuide = ({
   step,
+  challenge,
+  onRead,
   onChangeStep,
 }: {
   step: GuideStep;
+  challenge: Pick<Challenge, "goal" | "constraints">;
+  onRead: () => void;
   onChangeStep: (followUp: boolean) => void;
 }) => {
   const header = useRef<HTMLElement>(null);
@@ -35,13 +40,29 @@ export const OrderGuide = ({
   return (
     <header ref={header} className="order-guide">
       <div role="status">
-        <strong>{done ? "✓ 完了" : number + " / 6"}</strong>
+        <strong>{done ? "✓ 完了" : number + " / " + instructions.complete[0]}</strong>
         <div>
           <h1>{title}</h1>
-          <p>{hint}</p>
+          {step === "requirements" ? (
+            <>
+              <p>{challenge.goal}</p>
+              <ul>
+                {challenge.constraints.map((constraint) => (
+                  <li key={constraint}>{constraint}</li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p>{hint}</p>
+          )}
         </div>
       </div>
       <div className="guide-actions">
+        {step === "requirements" && (
+          <button type="button" className="primary" onClick={onRead}>
+            次へ →
+          </button>
+        )}
         {done && (
           <button type="button" className="primary" onClick={() => onChangeStep(true)}>
             実際にやってみよう →

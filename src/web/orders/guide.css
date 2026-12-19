@@ -50,6 +50,11 @@
     font-size: 21px;
     line-height: 1.4;
   }
+  .order-guide ul {
+    margin: 6px 0 0;
+    padding-left: 1.4em;
+    list-style: disc;
+  }
   .guide-actions {
     display: grid;
     gap: 8px;
@@ -139,7 +144,8 @@
     .order-guide h1 {
       font-size: 17px;
     }
-    .order-guide p {
+    .order-guide p,
+    .order-guide ul {
       font-size: 13px;
     }
     .guide-actions {

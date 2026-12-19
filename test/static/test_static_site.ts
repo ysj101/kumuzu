@@ -197,6 +197,7 @@ test("静的サイトでお題別のHTMLを配信し、直接開いて再読み�
     await page.getByRole("button", { name: "お題を選び直す" }).click();
     assert.equal(page.url(), state.origin + BASE);
     await page.goto(state.origin + BASE + "challenges/orders/guide/");
+    await page.getByRole("button", { name: /次へ/ }).click();
     await page.getByRole("button", { name: "SNS トピック", exact: true }).click();
     await page.getByRole("button", { name: "ガイドを終了" }).click();
     assert.equal(page.url(), state.origin + BASE + "challenges/orders/");
