@@ -165,22 +165,29 @@ type ObservationPanelProps = ComparisonProps & { busy: boolean; onRead: () => vo
 
 export const ObservationPanel = ({ busy, onRead, ...comparison }: ObservationPanelProps) => {
   const { observation } = comparison;
+  const boss = observation.status === "observed" ? observation.confirmed.boss : null;
   return (
     <section className="run-section" aria-labelledby="observation-heading">
-      <h2 id="observation-heading">観察パネル：{DATABASE} の確定状態と、端末の表示</h2>
+      <h2 id="observation-heading">DBの確定状態</h2>
       <div className="observation-actions">
         <button type="button" className="primary" disabled={busy} onClick={onRead}>
           {DATABASE} を読み出す
         </button>
-        <p className="hint">
-          左の列は読み出した時点の状態で、読み直すまで変わりません。{DATABASE}{" "}
-          を読み出しても、端末の表示は変わりません。
-        </p>
       </div>
-      <Comparison {...comparison} />
+      {boss && (
+        <strong className="boss-result">
+          HP {boss.confirmedHp}・勝者{" "}
+          {boss.lastHit ? PLAYER_LABEL[boss.lastHit.winnerPlayerId] : "未確定"}
+        </strong>
+      )}
+      {observation.status === "readFailed" && <p role="alert">読出し失敗：{observation.reason}</p>}
+      <details>
+        <summary>端末と比較</summary>
+        <Comparison {...comparison} />
+      </details>
       {observation.status === "observed" && observation.laterObservationCount > 0 && (
         <p className="fact fact-unobserved" data-stale-read="true">
-          この読出しのあとに記録された観測があります。いまの確定状態は、読み直すまで分かりません。
+          操作後の状態を読み直してください。
         </p>
       )}
     </section>

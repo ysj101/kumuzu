@@ -7,7 +7,6 @@ import {
   moveComponent,
   renameResource,
 } from "../../domain/worldBoss/configurationEditing.ts";
-import type { ConfigurationProblem } from "../../domain/worldBoss/configurationResolution.ts";
 import { ConnectionArrowMarker } from "../design/ConnectionArrow.tsx";
 import { canvasSizeOf } from "../design/geometry.ts";
 import { newElementId } from "../design/newElementId.ts";
@@ -19,13 +18,13 @@ import { useConnecting } from "./useConnecting.ts";
 
 type ConfigurationCanvasProps = {
   configuration: WorldBossConfiguration;
-  problems: ConfigurationProblem[];
+
   onChange: (configuration: WorldBossConfiguration) => void;
 };
 
 export const ConfigurationCanvas = ({
   configuration,
-  problems,
+
   onChange,
 }: ConfigurationCanvasProps) => {
   const connecting = useConnecting(configuration, onChange);
@@ -34,13 +33,7 @@ export const ConfigurationCanvas = ({
   return (
     <section className="design-area" aria-label="構成">
       <CanvasHeading
-        hint={
-          connecting.sourceNodeId || connecting.choice || connecting.refusal
-            ? null
-            : problems.length
-              ? "同時に攻撃したら、誰を勝者にする？"
-              : "実験を選ぼう"
-        }
+        hint={null}
         nodes={configuration.nodes.length}
         connections={configuration.connections.length}
       />

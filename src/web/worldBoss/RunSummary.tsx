@@ -33,13 +33,21 @@ type RunSummaryProps = {
 export const RunSummary = ({ run, current, busy, onEnd }: RunSummaryProps) => {
   const edited = !isSameWorldBossConfiguration(run.configuration, current);
   return (
-    <section className="run-section" aria-labelledby="active-run-heading">
+    <section className="run-section boss-run" aria-labelledby="active-run-heading">
       <h2 id="active-run-heading">
         <RunIcon name="observe" />
-        {run.endedAt === null ? "実行中の実行" : "終了した実行"}
+        {run.endedAt === null ? "実行中" : "終了"}
       </h2>
       <div className="run-identity">
-        <p className="fact" data-run-ended={run.endedAt !== null}>
+        {run.endedAt === null && (
+          <button type="button" className="quiet" disabled={busy} onClick={onEnd}>
+            実行を終了
+          </button>
+        )}
+      </div>
+      <details className="run-details">
+        <summary data-edited={edited}>実行ID・保存先</summary>
+        <p data-run-ended={run.endedAt !== null}>
           実行ID <code>{run.runId}</code>／初期HP {run.initialHp}
           {run.rerunOfRunId !== null && (
             <>
@@ -47,27 +55,7 @@ export const RunSummary = ({ run, current, busy, onEnd }: RunSummaryProps) => {
             </>
           )}
         </p>
-        {run.endedAt === null && (
-          <button type="button" className="quiet" disabled={busy} onClick={onEnd}>
-            この実行を終了する
-          </button>
-        )}
-      </div>
-      {run.endedAt !== null && (
-        <p className="hint">
-          この実行は終了しました。キュー、集計ワーカー、保存先の項目は片付けてあり、操作はできません。下の端末の表示と履歴は、残っている観測記録から作っています。
-        </p>
-      )}
-      <details className="run-details" open={edited}>
-        <summary data-edited={edited}>
-          この実行の構成と保存先{edited && "（いまの図は、この実行の構成から変わっています）"}
-        </summary>
-        <p className="fixed-configuration" data-edited={edited}>
-          この実行の構成は、開始したときの図の版に固定されています。図の編集は次の実行に適用されます。
-          {edited
-            ? "いまの図は、この実行の構成から変わっています。"
-            : "いまの図は、この実行の構成と同じです。"}
-        </p>
+        {edited && <p>開始時の図で実行しています。</p>}
         <StorageBindingNote run={run} />
       </details>
     </section>

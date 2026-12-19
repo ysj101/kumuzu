@@ -1,7 +1,7 @@
 import { attackLabelsOf, isHoldArmedForNextAttack } from "../../domain/worldBoss/attackNaming.ts";
 import { attackProgressesOf } from "../../domain/worldBoss/attackProgress.ts";
 import { latestConfirmedObservationOf } from "../../domain/worldBoss/confirmedObservation.ts";
-import { DISPLAY_METHOD_SUMMARY } from "../../domain/worldBoss/displayResolution.ts";
+import { DISPLAY_METHOD_LABEL } from "../../domain/worldBoss/displayResolution.ts";
 import { terminalNotificationStatusesOf } from "../../domain/worldBoss/notificationLog.ts";
 import { playerIdSchema, type PlayerId } from "../../domain/worldBoss/player.ts";
 import { executionOfRun } from "../../domain/worldBoss/stepApplicability.ts";
@@ -57,19 +57,13 @@ const ReadMatch = ({ active, match, record }: ReadMatchProps) => {
     notifications?.find((status) => status.playerId === playerId) ?? null;
   return (
     <>
-      <div className="match-board" data-guided={active.experiment !== null}>
-        {active.experiment !== null && (
-          <ExperimentGuide experiment={active.experiment} record={record} execution={execution} />
-        )}
+      {active.experiment !== null && (
+        <ExperimentGuide experiment={active.experiment} record={record} execution={execution} />
+      )}
+      <div className="match-board">
         <div className="match-column">
           <section className="run-section" aria-labelledby="terminals-heading">
-            <h2 id="terminals-heading">二人の端末</h2>
-            <p className="hint" data-run-display-method={display.method}>
-              この実行では、{DISPLAY_METHOD_SUMMARY[display.method]}。
-              {display.method === "reread"
-                ? "相手の攻撃の確定は、「表示を更新」を押すまで現れません。"
-                : "表示HP は届いた通知だけで進み、攻撃の状態は自分の攻撃への応答で進みます。"}
-            </p>
+            <h2 id="terminals-heading">端末（{DISPLAY_METHOD_LABEL[display.method]}）</h2>
             <div className="terminals">
               {terminals.map((reading) => (
                 <TerminalPanel
@@ -108,10 +102,13 @@ const ReadMatch = ({ active, match, record }: ReadMatchProps) => {
             busy={match.busy}
             onRead={() => void match.readConfirmedState()}
           />
-          <AttackOrders observations={observations} labels={labels} />
         </div>
       </div>
-      <ObservationHistory observations={observations} labels={labels} />
+      <details className="run-section">
+        <summary>攻撃順・観測履歴</summary>
+        <AttackOrders observations={observations} labels={labels} />
+        <ObservationHistory observations={observations} labels={labels} />
+      </details>
     </>
   );
 };

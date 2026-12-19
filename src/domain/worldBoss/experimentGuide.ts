@@ -49,12 +49,12 @@ export const notificationHoldActionOf = (playerId: PlayerId): string =>
 export const notificationReleaseActionOf = (playerId: PlayerId): string =>
   `${PLAYER_LABEL[playerId]}への通知を解放`;
 
-const READ_DATABASE = "観察パネルの「DB を読み出す」を押し、";
+const READ_DATABASE = "「DB を読み出す」を押し、";
 
 const instructionOf = (steps: ExperimentStep[], step: ExperimentStep): string => {
   switch (step.action) {
     case "hold":
-      return `実験装置で、${playerLabelOf(steps, step.attackId)}の次の攻撃に保留を仕掛ける`;
+      return `実験装置で、${playerLabelOf(steps, step.attackId)}の次の攻撃を保留`;
     case "press":
       return `${PLAYER_LABEL[step.playerId]}の端末で「攻撃する」を押す`;
     case "release":
@@ -74,9 +74,9 @@ const instructionOf = (steps: ExperimentStep[], step: ExperimentStep): string =>
     case "observe":
       return `${READ_DATABASE}DB の確定状態、二人の端末の表示、押した順と確定した順を見比べる`;
     case "stopWorker":
-      return "集計ワーカーの区画で「集計ワーカーを停止」を押す";
+      return "Lambda（集計）で「集計ワーカーを停止」を押す";
     case "resumeWorker":
-      return "集計ワーカーの区画で「集計ワーカーを再開」を押す";
+      return "Lambda（集計）で「集計ワーカーを再開」を押す";
     case "holdNotifications":
       return `実験装置の「${notificationHoldActionOf(step.playerId)}」を押す`;
     case "releaseNotifications":

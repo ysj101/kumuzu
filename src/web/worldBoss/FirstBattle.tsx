@@ -225,10 +225,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
             </span>
           </header>
           <Route queued={queued} record={record} />
-          <p className="hint">
-            {record && !(extended && race) && <code>{AOI_FIRST_ATTACK_ID} </code>}
-            部品を選ぶと実行記録が開きます。Lambdaの処理はアプリ内で再現します。
-          </p>
+          <p className="hint">部品を開くと実行記録を確認できます。</p>
         </section>
         <div className="lesson-controls" aria-live="polite">
           {trouble ? (
@@ -251,17 +248,6 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
             </>
           ) : (
             <>
-              <p>
-                {insert
-                  ? "HPの更新を待たずに応答するには、処理待ちの攻撃をどこに置きますか？"
-                  : !queued
-                    ? "アオイの攻撃を1件送り、受付が何を待ってから応答するか確かめましょう。"
-                    : !paused
-                      ? "HPを1に戻し、集計処理を止めてから同じ攻撃を送ります。"
-                      : !resumed
-                        ? "受付の応答と保存されたHPを確認し、攻撃を送り直さずに集計を再開しましょう。"
-                        : "すぐに勝者を知らせたい場合、どちらの構成を選びますか？"}
-              </p>
               {insert ? (
                 <button onClick={() => setConfiguration(REFERENCE_ASYNC_CONFIGURATION)}>
                   受付の後にSQSを追加
@@ -319,9 +305,6 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
             {extended && (
               <>
                 <h2>発展課題 2人が同時に攻撃したら？</h2>
-                <p>
-                  今の構成でアオイとレンの攻撃を同時に受付へ送り、押した順と確定した順を調べます。
-                </p>
                 <button disabled={busy || !!trouble} onClick={() => void execute()}>
                   2人の攻撃を同時に送る
                 </button>

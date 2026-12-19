@@ -107,16 +107,17 @@ export const worldBossPage = (page: Page) => {
 
   const settle = () => page.waitForTimeout(SETTLE_MS);
 
-  const historyText = async (): Promise<string> =>
-    (await page.getByRole("region", { name: /履歴（観測番号の順）/ }).innerText()).replace(
+  const historyText = async (): Promise<string> => {
+    await page.getByText("攻撃順・観測履歴", { exact: true }).click();
+    return (await page.getByRole("region", { name: /履歴（観測番号の順）/ }).innerText()).replace(
       /\s+/g,
       " ",
     );
-
+  };
   const startExperiment = async (experimentId: string): Promise<void> => {
     await page.getByRole("combobox", { name: "実験メニュー" }).selectOption(experimentId);
     await page.locator(`button[data-experiment-id=${experimentId}]`).click();
-    await page.getByText("実行中の実行").waitFor({ timeout: ACTION_TIMEOUT_MS });
+    await page.locator("#active-run-heading").waitFor({ timeout: ACTION_TIMEOUT_MS });
   };
 
   return {

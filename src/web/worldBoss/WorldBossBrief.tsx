@@ -65,7 +65,6 @@ export const WorldBossBrief = ({
         Eventsの動作はアプリ内で再現します。DynamoDBとSQSはエミュレーターで動きます。テーブル{" "}
         <code>{WORLD_BOSS_TABLE_NAME}</code> には実行IDごとに記録します。
       </p>
-      <p className="requirement-note">結果を見て、自分の要件を満たしたか判断してください。</p>
     </details>
     <button type="button" className="quiet" onClick={onExample}>
       対戦例を見る

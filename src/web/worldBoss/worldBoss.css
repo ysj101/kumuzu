@@ -130,10 +130,6 @@
   border-bottom: 1px solid var(--line);
 }
 
-:where(.world-boss-workbench) .match-board[data-guided="true"] {
-  grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.2fr) minmax(0, 1.4fr);
-}
-
 :where(.world-boss-workbench) .match-board > * + * {
   border-left: 1px solid var(--line);
 }
@@ -142,30 +138,18 @@
   border-bottom: 0;
 }
 
-:where(.world-boss-workbench) .match-board > .guide {
-  align-self: stretch;
-  align-content: start;
-  border-bottom: 0;
+:where(.world-boss-workbench) .run-area summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
 }
 
-@media (max-width: 1280px) {
-  :where(.world-boss-workbench) .match-board[data-guided="true"] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  }
-
-  :where(.world-boss-workbench) .match-board > .guide {
-    grid-column: 1 / -1;
-    border-bottom: 1px solid var(--line);
-  }
-
-  :where(.world-boss-workbench) .match-board > .guide + * {
-    border-left: 0;
-  }
+:where(.world-boss-workbench) .boss-history {
+  overflow-x: auto;
 }
 
 @media (max-width: 960px) {
-  :where(.world-boss-workbench) .match-board,
-  :where(.world-boss-workbench) .match-board[data-guided="true"] {
+  :where(.world-boss-workbench) .match-board {
     grid-template-columns: 1fr;
   }
 
@@ -728,12 +712,13 @@
   width: 32px;
   height: 32px;
 }
-.world-boss-columns .requirement ul {
+.world-boss-columns .requirement > ul,
+.world-boss-columns .requirement > details ul {
   padding-left: 1.3em;
   list-style: disc;
   line-height: 1.8;
 }
-.world-boss-columns .requirement details {
+.world-boss-columns .requirement > details {
   border-top: 1px solid var(--line);
   padding-top: var(--space-2);
 }
@@ -791,7 +776,7 @@
     padding: 12px 16px;
     gap: 4px;
   }
-  .world-boss-columns .requirement details {
+  .world-boss-columns .requirement > details {
     padding-top: 0;
   }
   .world-boss-columns .palette {
@@ -806,4 +791,19 @@
 .world-boss-columns .palette-item:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+.world-boss-columns .assessment ul {
+  padding: 0;
+  list-style: none;
+}
+
+.world-boss-columns .run-section.boss-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.world-boss-columns .boss-run .run-details:not([open]) {
+  width: auto;
 }

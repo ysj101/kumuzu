@@ -65,6 +65,10 @@ test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の
     const { page } = scene;
     const status = page.locator(".requirement .assessment li[data-assessment-status=achieved]");
     await status.waitFor();
+    assert.match(await page.locator(".boss-result").innerText(), /HP 2・勝者 未確定/);
+    assert.equal(await page.locator("[data-confirmed-hp]").isVisible(), false);
+    await page.getByText("端末と比較", { exact: true }).click();
+    assert.ok(await page.locator("[data-confirmed-hp]").isVisible());
     assert.equal(await page.locator(".assessment").count(), 1);
     assert.equal(await status.locator("p").first().isVisible(), false);
     await status.locator("summary").click();
@@ -209,6 +213,7 @@ test("E6：AWS を止めると攻撃は失敗して成功を作らず、起こ�
 
     await notice.getByRole("button", { name: "再試行" }).click();
     await notice.waitFor({ state: "detached" });
+    await scene.page.getByText("実行履歴・比較").click();
     await scene.page.locator("select[data-rerun-target]").selectOption("referenceSync");
     await scene.page.locator("button[data-rerun-source]").first().click();
     const comparison = scene.page.getByRole("region", { name: "二つの実行の比較" });
@@ -272,7 +277,8 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
   await inBrowser("boss-design", async ({ page, origin }) => {
     await page.goto(origin + "/challenges/world-boss/design/?mode=browser");
     const hint = page.getByText("同時に攻撃したら、誰を勝者にする？");
-    await hint.waitFor();
+    await page.locator(".component-card").first().waitFor();
+    assert.equal(await hint.count(), 0);
     assert.equal(await page.locator(".component-card").count(), 2);
     assert.equal(await page.locator(".operation-label").count(), 0);
     const aoi = page.getByRole("article", { name: "アオイの端末" });
@@ -283,12 +289,12 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
     ]) {
       await page.setViewportSize(viewport);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width);
-      for (const item of [page.getByText("最後の一撃は1人だけ"), hint, connect]) {
+      for (const item of [page.getByText("最後の一撃は1人だけ"), connect]) {
         assert.ok(await item.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight));
       }
     }
     assert.equal(await page.locator("details[open]").count(), 0);
-    assert.equal(await page.locator(".boss-starter .hint").count(), 1);
+    assert.equal(await page.locator(".boss-starter .hint").count(), 0);
     assert.equal(await page.locator("#runs-heading").count(), 0);
     assert.doesNotMatch(
       await page.locator(".world-boss-columns").innerText(),
@@ -344,9 +350,18 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
       .getByRole("article", { name: /DynamoDB/ })
       .getByRole("button", { name: "ここへつなぐ" })
       .click();
-    await page.getByText("実験を選ぼう").waitFor();
+    await page.locator(".boss-starter [data-execution-mode=sync]").waitFor();
     await worldBossPage(page).startExperiment("E2");
-    await page.locator("#runs-heading").waitFor();
+    await page.locator("#runs-heading").waitFor({ state: "attached" });
+    for (const width of [375, 1265]) {
+      await page.setViewportSize({ width, height: 812 });
+      assert.equal(await page.locator(".requirement .assessment").count(), 1);
+      assert.equal(await page.locator(".run-area .assessment").count(), 0);
+      assert.equal(await page.locator(".run-area details[open]").count(), 0);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      assert.ok(await page.locator(".terminal").first().isVisible());
+      assert.ok(!(await page.locator("#runs-heading").isVisible()));
+    }
   });
 });
 

@@ -86,7 +86,7 @@ export const TerminalPanel = (props: TerminalPanelProps) => {
       data-player-id={display.playerId}
     >
       <h3>{name}の端末</h3>
-      <DisplayMethodNote display={props.display} />
+
       <dl className="terminal-facts">
         <div>
           <dt>表示HP</dt>
@@ -96,7 +96,7 @@ export const TerminalPanel = (props: TerminalPanelProps) => {
           </dd>
         </div>
         <div>
-          <dt>最終受信バージョン</dt>
+          <dt>受信版</dt>
           <dd data-last-received-version={display.lastReceivedVersion}>
             {display.lastReceivedVersion}
           </dd>
@@ -109,28 +109,18 @@ export const TerminalPanel = (props: TerminalPanelProps) => {
         <button type="button" className="primary" disabled={props.busy} onClick={props.onPress}>
           攻撃する
         </button>
-        <button
-          type="button"
-          className="quiet"
-          disabled={props.busy || props.display.method === "notification"}
-          onClick={props.onRefresh}
-        >
-          表示を更新
-        </button>
+        {props.display.method === "reread" && (
+          <button type="button" className="quiet" disabled={props.busy} onClick={props.onRefresh}>
+            表示を更新
+          </button>
+        )}
       </div>
-      {props.display.method === "notification" && (
-        <p className="hint" data-refresh="notApplicable">
-          「表示を更新」は適用不能（通知の構成では、端末は確定状態を読み直しません）
-        </p>
-      )}
       {props.holdArmed && (
         <p className="rig-tag">
           実験装置が、次の攻撃を{HOLD_POINT_LABEL.beforeAcceptance}で止めます
         </p>
       )}
-      {display.attacks.length === 0 ? (
-        <p className="hint">まだ攻撃していません。</p>
-      ) : (
+      {display.attacks.length > 0 && (
         <ul className="terminal-attacks" aria-label={`${name}の攻撃の状態`}>
           {display.attacks.map((attack) => (
             <AttackLine
@@ -150,7 +140,11 @@ export const TerminalPanel = (props: TerminalPanelProps) => {
           {reading.failedRefresh.reason}
         </p>
       )}
-      <ReceivedNote reading={reading} />
+      <details>
+        <summary>受信の詳細</summary>
+        <DisplayMethodNote display={props.display} />
+        <ReceivedNote reading={reading} />
+      </details>
     </article>
   );
 };
