@@ -133,7 +133,7 @@ test("集計ワーカーが空のキューを待つあいだ、受信の繰り�
     const { page } = scene;
     const terminal = await openTerminal(scene);
     const view = worldBossPage(page);
-    await view.button(/世界ボス戦/).click();
+    await view.button(/最後の一撃は誰のもの？/).click();
     await view.button("対戦例を見る").click();
     await view.button("構成を自分で試す").click();
     await view.startExperiment("E3");

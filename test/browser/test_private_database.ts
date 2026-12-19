@@ -357,7 +357,7 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
   });
 });
 
-test("お題の一覧から開け、注文配送と世界ボス戦の画面も今までどおり開ける", async () => {
+test("お題の一覧から開け、注文配送と「最後の一撃は誰のもの？」の画面も今までどおり開ける", async () => {
   await inBrowser("private-database-picker", async ({ page, origin }) => {
     await page.goto(origin + "/?mode=browser");
     await page.getByRole("heading", { name: "お題", exact: true }).waitFor();
@@ -371,7 +371,7 @@ test("お題の一覧から開け、注文配送と世界ボス戦の画面も�
       .getByRole("button", { name: "SQS キュー" })
       .waitFor();
     await page.getByRole("button", { name: "お題を選び直す" }).click();
-    await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    await page.getByRole("button", { name: /最後の一撃は誰のもの？/ }).click();
     await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
   });
 });

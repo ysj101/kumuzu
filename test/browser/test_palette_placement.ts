@@ -58,11 +58,11 @@ test("パレットからの配置は中断や図外で追加せず、プレビ�
   });
 });
 
-test("世界ボス戦でもスクロールした構成図にDynamoDBを配置できる", async () => {
+test("「最後の一撃は誰のもの？」でもスクロールした構成図にDynamoDBを配置できる", async () => {
   await inBrowser("place-boss", async (scene) => {
     const { page } = scene;
     await openInBrowserMode(scene);
-    await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    await page.getByRole("button", { name: /最後の一撃は誰のもの？/ }).click();
     await page.getByRole("button", { name: "対戦例を見る" }).click();
     await page.getByRole("button", { name: "構成を自分で試す" }).click();
     const area = page.getByRole("region", { name: "構成" });

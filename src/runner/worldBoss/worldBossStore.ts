@@ -12,7 +12,7 @@ export type VerdictCommit =
   | { status: "alreadyRecorded"; result: AttackResult }
   | { status: "bossChanged" };
 
-// 世界ボス戦の保存先。項目は実行ID で分かれ、ある実行への操作は別の実行に現れない
+// 「最後の一撃は誰のもの？」の保存先。項目は実行ID で分かれ、ある実行への操作は別の実行に現れない
 export type WorldBossStore = {
   // 繰り返し呼べる。戻ったあとは読み書きできる
   ensureTable: () => Promise<void>;

@@ -1,4 +1,4 @@
-/* 世界ボス戦。教材が提供するローカル処理は、AWS のリソースと見分けられるよう地の色と札で示す */
+/* ゲーム側の処理は、AWS のリソースと見分けられるよう地の色と札で示す */
 
 :where(.world-boss-workbench) .component-card[data-origin="local"] {
   border-color: var(--muted);
@@ -710,7 +710,14 @@
   }
 }
 
-.world-boss-columns .requirement-title,
+.world-boss-columns .requirement-title {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 20px;
+}
+
 .boss-start-row {
   display: flex;
   flex-wrap: wrap;

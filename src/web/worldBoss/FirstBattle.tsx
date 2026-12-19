@@ -317,7 +317,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
             </button>
             {extended && (
               <>
-                <h2>発展課題 最後の一撃は誰のもの？</h2>
+                <h2>発展課題 2人が同時に攻撃したら？</h2>
                 <p>
                   今の構成でアオイとレンの攻撃を同時に受付へ送り、押した順と確定した順を調べます。
                 </p>

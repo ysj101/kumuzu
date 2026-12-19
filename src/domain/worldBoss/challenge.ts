@@ -35,7 +35,7 @@ export const worldBossChallengeSchema = z.object({
 export type WorldBossChallenge = z.infer<typeof worldBossChallengeSchema>;
 
 export const WORLD_BOSS_CHALLENGE: WorldBossChallenge = {
-  title: "世界ボス戦の攻撃を受け付けよう",
+  title: "最後の一撃は誰のもの？",
   brief:
     "世界中のプレイヤーが一体のボスを攻撃します。攻撃ボタンにはすぐ手応えがほしい。仲間と同じHPを削っている様子も見たい。そして討伐時には「最後の一撃」の称号を一人に贈りたい。あなたなら、攻撃の受付、HPの更新、称号の確定をどう設計しますか？",
   addedConditions: ["一方のプレイヤーだけ通知が遅れたら？", "最後の二人が同時に押したら？"],
@@ -43,4 +43,4 @@ export const WORLD_BOSS_CHALLENGE: WorldBossChallenge = {
   attackDamage: ATTACK_DAMAGE,
 };
 
-export const WORLD_BOSS_SUMMARY = "HPの計算が止まっている間も、攻撃を受け付けるには？";
+export const WORLD_BOSS_SUMMARY = "残りHPが1のボスに、2人が同時に攻撃したら？";

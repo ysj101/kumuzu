@@ -310,7 +310,7 @@ async function browserOrders(page: Page) {
   console.log(JSON.stringify({ first, second, third, outside: outside.length }));
 }
 
-// ブラウザ内で、世界ボス戦 E1（同期・読直し、HP3 でアオイが攻撃）を流し、終了してから新しい一局を始める
+// ブラウザ内で、「最後の一撃は誰のもの？」 E1（同期・読直し、HP3 でアオイが攻撃）を流し、終了してから新しい一局を始める
 async function browserE1(page: Page) {
   const button = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: typeof name === "string" });
@@ -329,7 +329,7 @@ async function browserE1(page: Page) {
     .getByRole("region", { name: "実行環境" })
     .getByText("実行できます")
     .waitFor({ timeout: 180000 });
-  await button(/世界ボス戦/).click();
+  await button(/最後の一撃は誰のもの？/).click();
   await button("構成を自分で試す").click();
   await button("参照の同期構成を読み込む").click();
   await page.locator("button[data-experiment-id=E1]").click();
@@ -390,7 +390,7 @@ async function browserRig(page: Page) {
     .getByRole("region", { name: "実行環境" })
     .getByText("実行できます")
     .waitFor({ timeout: 180000 });
-  await button(/世界ボス戦/).click();
+  await button(/最後の一撃は誰のもの？/).click();
   await button("構成を自分で試す").click();
   await button("参照の同期構成を読み込む").click();
   await page.locator("button[data-experiment-id=E2]").click();
@@ -447,7 +447,7 @@ async function browserE3(page: Page) {
     .getByRole("region", { name: "実行環境" })
     .getByText("実行できます")
     .waitFor({ timeout: 180000 });
-  await button(/世界ボス戦/).click();
+  await button(/最後の一撃は誰のもの？/).click();
   await button("構成を自分で試す").click();
   await button("参照の同期構成を読み込む").click();
   await button("案内なしで新しい実行を開始").click();
@@ -519,7 +519,7 @@ async function browserE4(page: Page) {
     .getByRole("region", { name: "実行環境" })
     .getByText("実行できます")
     .waitFor({ timeout: 180000 });
-  await button(/世界ボス戦/).click();
+  await button(/最後の一撃は誰のもの？/).click();
   await button("構成を自分で試す").click();
   await page.locator("button[data-experiment-id=E4]").click();
   await button("アオイへの通知を保留").click({ timeout: 60000 });
@@ -563,7 +563,7 @@ async function browserE6(page: Page) {
     .getByRole("region", { name: "実行環境" })
     .getByText("実行できます")
     .waitFor({ timeout: 180000 });
-  await button(/世界ボス戦/).click();
+  await button(/最後の一撃は誰のもの？/).click();
   await button("構成を自分で試す").click();
   await page.locator("button[data-experiment-id=E4]").click();
   await button("アオイへの通知を保留").click({ timeout: 60000 });

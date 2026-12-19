@@ -5,7 +5,7 @@ type Probe = { label: string; method: "GET" | "POST"; path: string; body?: strin
 const PROBES: Probe[] = [
   { label: "疎通", method: "GET", path: "/api/health" },
   { label: "注文配送の履歴", method: "GET", path: "/api/runs" },
-  { label: "世界ボス戦の記録", method: "GET", path: "/api/world-boss/runs" },
+  { label: "「最後の一撃は誰のもの？」の記録", method: "GET", path: "/api/world-boss/runs" },
   { label: "AWS の状態", method: "GET", path: "/api/emulator" },
   { label: "壊れた JSON", method: "POST", path: "/api/runs/input", body: "{" },
   { label: "構成として読めない", method: "POST", path: "/api/design/apply", body: '{"nodes":"x"}' },

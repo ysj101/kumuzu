@@ -1,4 +1,4 @@
-# AWS Emulator の実機確認（世界ボス戦）
+# AWS Emulator の実機確認（「最後の一撃は誰のもの？」）
 
 [docs/world-boss.md](world-boss.md) §6 の T02 と §4「参照構成のデータ更新」の記録。確認した版は 1.0.1046（2026-12-04 公開、コミット `b781565bf7905b502dfd7e495b136ef677cac3cc`）。手元のイメージの版は `docker run --rm --entrypoint aws-emulator kumuzu-aws-emulator -v` で表示でき、下の確認コマンドも最初に同じ内容を出力する。
 
@@ -88,7 +88,7 @@ HP1 のボスに対し、別ID の攻撃のトランザクションを `Promise.
 | 別の攻撃を送信 → 受信 → すぐ `DeleteMessage` → 可視性タイムアウトより長く待ち受ける `ReceiveMessage` | 何も受信しない（削除したメッセージは再配信されない） |
 | `DeleteQueue` のあとで `SendMessage` | `QueueDoesNotExist` |
 
-## 世界ボス戦にとっての意味
+## 「最後の一撃は誰のもの？」にとっての意味
 
 **参照構成は、仕様の候補どおり DynamoDB のトランザクションで成立する。代替方式は要らない。**
 

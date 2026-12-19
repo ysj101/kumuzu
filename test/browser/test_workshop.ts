@@ -4,13 +4,13 @@ import { inBrowser, openInBrowserMode, useBrowserSession } from "./browser_harne
 
 useBrowserSession();
 
-test("ロゴで設計画面と世界ボス戦からトップに戻れる", async () => {
+test("ロゴで設計画面と「最後の一撃は誰のもの？」からトップに戻れる", async () => {
   await inBrowser("brand-home", async (scene) => {
     const { page } = scene;
     await page.setViewportSize({ width: 375, height: 812 });
     await openInBrowserMode(scene);
     const home = page.getByRole("button", { name: "KUZUMU トップに戻る" });
-    for (const name of [/注文を配送担当/, /世界ボス戦/]) {
+    for (const name of [/注文を配送担当/, /最後の一撃は誰のもの？/]) {
       await page.getByRole("button", { name }).click();
       await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
       await home.press("Enter");
@@ -134,9 +134,16 @@ test("ブラウザの履歴でお題をたどり、以前の自由入力を履�
     await page.getByRole("button", { name: /注文を配送担当/ }).click();
     assert.equal(page.url(), origin + "/challenges/orders/?mode=browser");
     await page.goBack();
-    await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    await page.getByRole("button", { name: /最後の一撃は誰のもの？/ }).click();
     assert.equal(page.url(), origin + "/challenges/world-boss/design/?mode=browser");
+    const title = page.getByRole("heading", {
+      level: 1,
+      name: "最後の一撃は誰のもの？",
+      exact: true,
+    });
+    await title.waitFor();
     await page.getByRole("button", { name: "対戦例を見る" }).click();
+    await title.waitFor();
     assert.equal(page.url(), origin + "/challenges/world-boss/?mode=browser");
     await page.getByRole("button", { name: "構成を自分で試す" }).click();
     assert.equal(page.url(), origin + "/challenges/world-boss/design/?mode=browser");

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="360" height="220" viewBox="0 0 360 220" stroke-linecap="round" stroke-linejoin="round" role="img">
-  <title>世界ボス戦</title>
+  <title>最後の一撃は誰のもの？</title>
   <style>
 text { font-family: "Hiragino Sans","Yu Gothic","Noto Sans CJK JP",system-ui,sans-serif; }
 
@@ -41,7 +41,7 @@ text { font-family: "Hiragino Sans","Yu Gothic","Noto Sans CJK JP",system-ui,san
     <path d="M0 -15 Q2 -2 13 0 Q2 2 0 15 Q-2 2 -13 0 Q-2 -2 0 -15Z" fill="white" stroke="#211e3b" stroke-width="3"/>
   </g>
   <path d="M4 148H356V194Q356 211 340 211H20Q4 211 4 194Z" fill="white" stroke="#211e3b" stroke-width="3"/>
-  <text x="21" y="190" fill="#211e3b" font-size="29" font-weight="800" text-anchor="start">世界ボス戦</text>
+  <text x="21" y="187" fill="#211e3b" font-size="23" font-weight="800" text-anchor="start">最後の一撃は誰のもの？</text>
   <circle cx="320" cy="179" r="19" fill="#5934d9" stroke="none" stroke-width="3"/>
   <path d="M311 179H329L322 172M329 179L322 186" fill="none" stroke="white" stroke-width="3"/>
 </svg>
