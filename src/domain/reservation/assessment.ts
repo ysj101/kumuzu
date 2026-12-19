@@ -61,7 +61,7 @@ function validTransition(
   return same(expected, step);
 }
 
-export function assessReservation(sale: Sale, ended = false): Assessment[] {
+export function assessReservation(sale: Sale, extended: boolean, ended = false): Assessment[] {
   const { history } = sale;
   let previous = initial;
   let violation: string | undefined;
@@ -126,5 +126,58 @@ export function assessReservation(sale: Sale, ended = false): Assessment[] {
                 : "A・B の申込を受け付けてください。",
     },
   ];
+  const sequence = ["apply", "allocate", "resend", "expire", "reassign", "success", "late"];
+  const sequenceNames = [
+    "受付",
+    "割り当て",
+    "再送",
+    "15秒経過",
+    "再割り当て",
+    "決済成功",
+    "30秒後の通知",
+  ];
+  const mismatch = history.findIndex((step, index) =>
+    index < sequence.length ? step.action !== sequence[index] : step.action !== "resend",
+  );
+  const extendedFailure =
+    violation ??
+    (mismatch >= 0
+      ? `操作${mismatch + 1}は期待する${sequenceNames[mismatch] ?? "再送"}と異なる順序です。`
+      : ended && history.length < sequence.length
+        ? "追加要件の指定手順を完了せずに実行を終了しました。"
+        : undefined);
+  const complete = history.length >= sequence.length && !extendedFailure;
+  base.push({
+    id: "reservation-delayed-payment",
+    title: "追加要件：再送・期限切れ・再割り当て後の遅延通知",
+    status: !extended
+      ? "out-of-scope"
+      : extendedFailure
+        ? "unmet"
+        : complete
+          ? "achieved"
+          : "unobserved",
+    reason: !extended
+      ? "追加要件はまだ開いていません。"
+      : (extendedFailure ??
+        (complete
+          ? `最初の${holder}の再送で状態不変、15秒の期限切れで在庫1個に回復。次の${purchase}の購入確定後、30秒後の成功通知でも購入者は変わらず${holder}は返金要確認。`
+          : `指定順の${history.length}/${sequence.length}操作を観測。未実行の操作が残っています。`)),
+    nextAction: !extended
+      ? "追加要件を開いてください。"
+      : extendedFailure
+        ? "同じ方式で再挑戦し、受付 → 割り当て → 再送 → 15秒経過 → 再割り当て → 決済成功 → 30秒後の通知を試してください。"
+        : complete
+          ? "前の判定を残して同じ方式で再挑戦し、結果を比較できます。"
+          : [
+              "A・B の申込を受け付けてください。",
+              "購入権を割り当ててください。",
+              "最初の決済待ちで同じ申込を再送してください。",
+              "15秒経過で予約を期限切れにしてください。",
+              "次の人に割り当ててください。",
+              "次の人の決済成功を実行してください。",
+              "最初の人の30秒後の成功通知を届けてください。",
+            ][history.length],
+  });
   return base;
 }

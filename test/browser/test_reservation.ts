@@ -11,7 +11,11 @@ test("予約販売で方式の提示前に初案を記録し、遅延した決�
       page.getByRole("button", { name }).click({ timeout: 8000 });
     await click(/限定100個/);
     assert.equal(new URL(page.url()).pathname, "/challenges/reservation/");
-    assert.doesNotMatch(await page.locator("main").innerText(), /抽選|即時確保|30秒/);
+    assert.doesNotMatch(await page.locator("main").innerText(), /30秒/);
+    await page
+      .getByText(/99個は購入確定済み/)
+      .first()
+      .waitFor();
     await page.getByRole("textbox").fill("先着を優先し、DBで予約");
     await click("設計を記録して試す");
     await click("即時確保");

@@ -31,8 +31,10 @@ function ordinary(method: Method = "instant", first: Buyer = "A"): Sale {
   });
   return sale;
 }
-function assessment(sale: Sale, id: string, ended = false) {
-  const result = assessReservation(sale, ended).find((item) => item.id === `reservation-${id}`);
+function assessment(sale: Sale, id: string, extended = true, ended = false) {
+  const result = assessReservation(sale, extended, ended).find(
+    (item) => item.id === `reservation-${id}`,
+  );
   assert.ok(result);
   assert.ok(result.reason);
   assert.ok(result.nextAction);
@@ -60,8 +62,8 @@ test("#204: 実行途中は未観測と次の操作、購入確定なしでの�
   sale.history = fixture().history.slice(0, 2);
   assert.equal(assessment(sale, "capacity").status, "unobserved");
   assert.match(assessment(sale, "capacity").nextAction, /決済成功/);
-  assert.equal(assessment(sale, "capacity", true).status, "unmet");
-  assert.match(assessment(sale, "capacity", true).reason, /購入確定なし/);
+  assert.equal(assessment(sale, "capacity", true, true).status, "unmet");
+  assert.match(assessment(sale, "capacity", true, true).reason, /購入確定なし/);
 });
 
 test("#204: 先着B・両者確保・受付なしの割り当ては不一致", () => {
@@ -93,4 +95,64 @@ test("#204: 決済成功時と購入後の購入者入れ替わりを検出す�
   const switched = ordinary();
   switched.history.push({ action: "resend", A: "売り切れ", B: "購入確定", note: "入れ替わり" });
   assert.equal(assessment(switched, "capacity").status, "unmet");
+});
+
+test("#205: 再送→15秒→再割り当て→次の購入→30秒の通知を先着と抽選の両向きで評価", () => {
+  for (const [method, first] of [
+    ["instant", "A"],
+    ["draw", "A"],
+    ["draw", "B"],
+  ] as const) {
+    const sale = fixture(method, first);
+    assert.equal(assessment(sale, "delayed-payment").status, "achieved");
+    assert.equal(assessment(sale, "capacity").status, "achieved");
+    assert.match(assessment(sale, "delayed-payment").reason, /在庫1個.*30秒.*返金要確認/);
+    assert.equal(assessment(sale, "delayed-payment", false).status, "out-of-scope");
+  }
+});
+
+test("#205: 未実行の段階は未観測で次の操作を案内し、早期終了は未達成", () => {
+  for (let length = 0; length < 7; length++) {
+    const sale = fixture();
+    sale.history = sale.history.slice(0, length);
+    const result = assessment(sale, "delayed-payment");
+    assert.equal(result.status, "unobserved");
+    assert.ok(result.nextAction);
+    assert.equal(assessment(sale, "delayed-payment", true, true).status, "unmet");
+  }
+});
+
+test("#205: 通常決済・再送省略・期限切れ前の通知・失敗への置換は達成にしない", () => {
+  assert.equal(assessment(ordinary(), "delayed-payment").status, "unmet");
+  for (const index of [2, 3, 4, 5]) {
+    const omitted = fixture();
+    omitted.history.splice(index, 1);
+    assert.equal(assessment(omitted, "delayed-payment").status, "unmet");
+  }
+  const early = fixture();
+  const payment = early.history[5];
+  const notification = early.history[6];
+  assert.ok(payment && notification);
+  [early.history[5], early.history[6]] = [notification, payment];
+  assert.equal(assessment(early, "delayed-payment").status, "unmet");
+  const failed = fixture();
+  const expiration = failed.history[3];
+  assert.ok(expiration);
+  expiration.action = "failure";
+  assert.equal(assessment(failed, "delayed-payment").status, "unmet");
+});
+
+test("#205: 正しい操作名でも再送の変化・在庫未解放・通知で購入者変更・返金未確認は不一致", () => {
+  for (const [index, patch] of [
+    [2, { A: "期限切れ" }],
+    [3, { A: "決済待ち" }],
+    [6, { A: "購入確定", B: "売り切れ" }],
+    [6, { A: "期限切れ" }],
+  ] as const) {
+    const sale = fixture();
+    const step = sale.history[index];
+    assert.ok(step);
+    Object.assign(step, patch);
+    assert.equal(assessment(sale, "delayed-payment").status, "unmet");
+  }
 });
