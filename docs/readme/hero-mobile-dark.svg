@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="480" viewBox="0 0 520 480" role="img" aria-labelledby="title desc">
+<title id="title">kumuzu — Don't just draw the cloud. Make it move.</title>
+<desc id="desc">An illustrative order event passes through an SNS topic to two SQS queues for shipping and audit.</desc>
+<defs>
+ <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.8" fill="#446078" opacity=".37"/></pattern>
+ <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0 0L6 3.5L0 7" fill="none" stroke="#58738c" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+ <style>
+ text { font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+ .mono { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; }
+ .packet { opacity:0; }
+ @media (prefers-reduced-motion: no-preference) {
+  .in { animation: input 1.1s 0.5s ease-in-out both; }
+  .ship { animation: shipping 1.35s 1.6s ease-in-out both; }
+  .audit { animation: auditing 1.35s 1.85s ease-in-out both; }
+  .result { animation: reveal 0.45s 3.2s ease-out both; }
+  @keyframes input { 0% {opacity:0;transform:translate(0px,0px)} 12%{opacity:1} 88%{opacity:1} 100%{opacity:0;transform:translate(75px,0px)} }
+  @keyframes shipping { 0% {opacity:0;transform:translate(0px,0px)} 12%{opacity:1} 33%{transform:translate(27px,0px)} 68%{transform:translate(27px,-49px)} 88%{opacity:1} 100%{opacity:0;transform:translate(60px,-49px)} }
+  @keyframes auditing { 0% {opacity:0;transform:translate(0px,0px)} 12%{opacity:1} 33%{transform:translate(27px,0px)} 68%{transform:translate(27px,49px)} 88%{opacity:1} 100%{opacity:0;transform:translate(60px,49px)} }
+  @keyframes reveal { from{opacity:0} to{opacity:1} }
+ }
+ </style>
+</defs>
+<rect width="520" height="480" rx="18" fill="#101c2b"/>
+<rect width="520" height="480" rx="18" fill="url(#grid)"/>
+<rect x=".5" y=".5" width="519" height="479" rx="18" fill="none" stroke="#2c465e"/>
+<g transform="translate(32 30)">
+ <text x="2" y="16" font-size="13" font-weight="600" letter-spacing="2" fill="#a7bfd4">CLOUD ARCHITECTURE PLAYGROUND</text>
+ <text x="-3" y="80" font-size="70" font-weight="800" letter-spacing="-4" fill="#ecf6ff">kumuzu<tspan fill="#ffb563">.</tspan></text>
+ <text x="2" y="114" font-size="23" font-weight="600" fill="#ecf6ff">Don't just draw the cloud.</text>
+ <text x="2" y="143" font-size="23" font-weight="600" fill="#ecf6ff">Make it move.</text>
+
+</g>
+<g transform="translate(23 188)">
+ <rect width="464" height="278" rx="12" fill="#142438" stroke="#2c465e"/>
+ <path d="M0 45H464" stroke="#2c465e"/>
+ <circle cx="19" cy="23" r="4" fill="#ffb563"/>
+ <text x="30" y="27" class="mono" font-size="12" font-weight="600" fill="#a7bfd4">orders / example</text>
+ <text x="447" y="27" text-anchor="end" class="mono" font-size="11" fill="#a7bfd4">SNS → SQS</text>
+ <g stroke="#58738c" stroke-width="1.7" fill="none" marker-end="url(#arrow)">
+  <path d="M119 139H191"/>
+  <path d="M253 139H280V90H313"/>
+  <path d="M253 139H280V188H313"/>
+ </g>
+ <rect x="18" y="112" width="101" height="54" rx="8" fill="#192d42" stroke="#2c465e"/>
+ <g fill="none" stroke="#a7bfd4" stroke-width="1.7" stroke-linejoin="round"><rect x="31" y="125" width="19" height="14" rx="2"/><path d="M31 127L40.5 134L50 127"/></g>
+ <text x="58" y="133" font-size="14" font-weight="650" fill="#ecf6ff">Order</text>
+ <text x="31" y="153" class="mono" font-size="10" fill="#a7bfd4">order-001</text>
+ <rect x="193" y="110" width="60" height="58" rx="10" fill="#b83f79"/>
+ <g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="223" cy="139" r="5"/><path d="M223 134V124M218 139H208M228 139H238M223 144V154"/><circle cx="223" cy="123" r="2"/><circle cx="207" cy="139" r="2"/><circle cx="239" cy="139" r="2"/><circle cx="223" cy="155" r="2"/></g>
+ <text x="223" y="187" font-size="13" text-anchor="middle" font-weight="650" fill="#ecf6ff">SNS topic</text>
+ <g transform="translate(315 59)"><rect width="132" height="62" rx="9" fill="#192d42" stroke="#2c465e"/><rect x="10" y="13" width="36" height="36" rx="6" fill="#b83f79"/><g fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"><rect x="18" y="23" width="20" height="16" rx="2"/><path d="M23 28H33M23 34H33"/></g><text x="55" y="28" font-size="13" font-weight="650" fill="#ecf6ff">Shipping</text><text x="55" y="44" font-size="11" fill="#a7bfd4">SQS queue</text></g><g transform="translate(315 157)"><rect width="132" height="62" rx="9" fill="#192d42" stroke="#2c465e"/><rect x="10" y="13" width="36" height="36" rx="6" fill="#b83f79"/><g fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"><rect x="18" y="23" width="20" height="16" rx="2"/><path d="M23 28H33M23 34H33"/></g><text x="55" y="28" font-size="13" font-weight="650" fill="#ecf6ff">Audit</text><text x="55" y="44" font-size="11" fill="#a7bfd4">SQS queue</text></g>
+ <g fill="#ffb563" stroke="#142438" stroke-width="1.5">
+  <g transform="translate(119 139)"><circle class="packet in" r="5"/></g>
+  <g transform="translate(253 139)"><circle class="packet ship" r="5"/><circle class="packet audit" r="5"/></g>
+ </g>
+ <g class="result">
+  <rect x="18" y="235" width="429" height="28" rx="6" fill="#1d3b39"/>
+  <circle cx="32" cy="249" r="6" fill="#71dbb0"/>
+  <path d="M29 249L31 251L35.5 246.5" stroke="#142438" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="46" y="253" font-size="12" font-weight="650" fill="#71dbb0">Order received by both queues</text>
+  <text x="435" y="253" class="mono" font-size="10" text-anchor="end" fill="#71dbb0">EXAMPLE</text>
+ </g>
+</g>
+</svg>
