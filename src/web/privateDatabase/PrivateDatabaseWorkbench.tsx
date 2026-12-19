@@ -1,11 +1,7 @@
 import { assessPrivateDatabase } from "../../domain/privateDatabase/assessment.ts";
 import { AssessmentPanel } from "../AssessmentPanel.tsx";
 import { databaseObservationOf } from "./assessmentObservation.ts";
-import {
-  databaseRolesOf,
-  retainDatabaseRoles,
-  type DatabaseRoles,
-} from "../../domain/privateDatabase/roles.ts";
+import { databaseChoices, type DatabaseRoles } from "../../domain/privateDatabase/roles.ts";
 import { DatabaseRolePanel } from "./DatabaseRolePanel.tsx";
 import { useState } from "react";
 import { privateDatabaseChallenge } from "../../domain/privateDatabase/challenge.ts";
@@ -24,14 +20,20 @@ import { useAppliedConfiguration } from "./useAppliedConfiguration.ts";
 import { useReadBackHistory } from "./useReadBackHistory.ts";
 import "./privateDatabase.css";
 
-const EMPTY_CONFIGURATION: PrivateDatabaseConfiguration = { elements: [], ...WITHOUT_CONNECTIONS };
-const REQUIREMENT_NOTE = "読み戻した設定から判定します。実通信は流しません。";
+const EMPTY_CONFIGURATION: PrivateDatabaseConfiguration = {
+  elements: [],
+  ...WITHOUT_CONNECTIONS,
+  internet: { position: { x: 16, y: 12 } },
+};
+const REQUIREMENT_NOTE =
+  "インターネットから Web、Web から DB へ矢印でつなぎます。読み戻した設定から判定し、実通信は流しません。";
 
 export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) => {
   const [configuration, setConfiguration] = useState(EMPTY_CONFIGURATION);
   const [followUp, setFollowUp] = useState(false);
   const [selectedRoles, setSelectedRoles] = useState<Partial<DatabaseRoles>>({});
-  const roles = databaseRolesOf(configuration, selectedRoles);
+  const choices = databaseChoices(configuration, selectedRoles);
+  const roles = { webId: choices.web.id, databaseId: choices.database.id };
   const environment = useExecutionEnvironment();
   const environmentReady = environment.state === "ready";
   const application = useAppliedConfiguration(configuration, environmentReady);
@@ -66,18 +68,18 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
           configuration={configuration}
           application={application}
           onChange={(next) => {
-            setSelectedRoles((previous) => retainDatabaseRoles(configuration, previous));
+            const nextChoices = databaseChoices(next, selectedRoles);
+            setSelectedRoles({
+              webId: nextChoices.web.manual,
+              databaseId: nextChoices.database.manual,
+            });
             if (resourceKeyOf(configuration) !== resourceKeyOf(next))
               readBackHistory.invalidateAssessment();
             setConfiguration(next);
           }}
         />
         <div>
-          <DatabaseRolePanel
-            configuration={configuration}
-            roles={roles}
-            onChange={setSelectedRoles}
-          />
+          <DatabaseRolePanel choices={choices} onChange={setSelectedRoles} />
           <ReadBackPanel
             configuration={configuration}
             history={readBackHistory}

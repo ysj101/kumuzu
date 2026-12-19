@@ -105,6 +105,16 @@ const placeVpc = (configuration: Configuration, id: string, point: Point): Place
   const placement = vpcPlacementAt(framesOf(configuration), point);
   if (!placement.placed) return placement;
   const bounds = clampedToCanvas(centeredAt(point, sizeOf("vpc")));
+  if (configuration.internet) {
+    const mark = internetBoundsOf(configuration.internet);
+    if (
+      bounds.x < mark.x + mark.width &&
+      bounds.x + bounds.width > mark.x &&
+      bounds.y < mark.y + mark.height &&
+      bounds.y + bounds.height > mark.y
+    )
+      bounds.y = mark.y + mark.height + 16;
+  }
   return added(configuration, {
     kind: "vpc",
     id,

@@ -7,7 +7,7 @@ type InputFormProps = {
   design: Design;
   sampleInput: string;
   busy: boolean;
-  guided?: boolean;
+  targetId: string | null;
   highlight?: boolean;
   onSend: (nodeId: string, payload: string) => void;
 };
@@ -17,15 +17,11 @@ export const InputForm = ({
   sampleInput,
   busy,
   onSend,
-  guided,
+  targetId,
   highlight,
 }: InputFormProps) => {
-  const [selectedNodeId, setSelectedNodeId] = useState("");
   const [payload, setPayload] = useState(sampleInput);
-  const target = guided
-    ? design.nodes.find((n) => n.kind === "snsTopic")
-    : (design.nodes.find((node) => node.id === selectedNodeId) ?? design.nodes[0]);
-
+  const target = design.nodes.find((node) => node.id === targetId);
   return (
     <section className="run-section" aria-labelledby="input-heading">
       <h2 id="input-heading">
@@ -33,23 +29,12 @@ export const InputForm = ({
         入力を流す
       </h2>
       {target === undefined ? (
-        <p className="hint">構成図にサービスを置くと、入力先を選べます。</p>
+        <p className="hint">構成図の「注文する」をSNSまたはSQSにつなぐと送信できます。</p>
       ) : (
         <>
-          <label className="field">
-            <span>入力先</span>
-            <select
-              disabled={guided}
-              value={target.id}
-              onChange={(event) => setSelectedNodeId(event.target.value)}
-            >
-              {design.nodes.map((node) => (
-                <option key={node.id} value={node.id}>
-                  {node.label}（{SERVICE_KIND_LABEL[node.kind]}）
-                </option>
-              ))}
-            </select>
-          </label>
+          <p>
+            入力先 <strong>{target.label}</strong>（{SERVICE_KIND_LABEL[target.kind]}）
+          </p>
           <label className="field">
             <span>流すデータ</span>
             <textarea

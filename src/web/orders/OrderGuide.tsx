@@ -35,7 +35,7 @@ export const OrderGuide = ({
   return (
     <header ref={header} className="order-guide">
       <div role="status">
-        <strong>{done ? "✓ 完了" : number + " / 5"}</strong>
+        <strong>{done ? "✓ 完了" : number + " / 6"}</strong>
         <div>
           <h1>{title}</h1>
           <p>{hint}</p>

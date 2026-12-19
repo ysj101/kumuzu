@@ -5,7 +5,6 @@ import type { InputRecord, ReceiveRecord, RunRecord } from "./runRecord.ts";
 import { resourceNameOf } from "./resourceName.ts";
 
 import type { OrderRoles } from "./roles.ts";
-export { defaultOrderRoles, retainOrderRoles } from "./roles.ts";
 
 export const hasOrderId = (payload: string): boolean => {
   try {
@@ -68,13 +67,14 @@ export const assessOrders = (
   design: Design,
   records: readonly RunRecord[],
   roles: OrderRoles,
+  followUp = false,
 ): Assessment[] => {
   const basic: Assessment = {
     id: "orders-basic",
     title: "基本要件：今回の注文を配送が受信",
     status: "unobserved",
     reason: "現在の構成で orderId 付き JSON を送信して配送担当で受信してください。",
-    nextAction: "役割を指定し、注文を送信して配送キューを受信する。",
+    nextAction: "配送先を確認し、注文を送信して配送キューで受信する。",
   };
   const extra: Assessment = {
     id: "orders-audit",
@@ -83,17 +83,10 @@ export const assessOrders = (
     reason: "配送と監査は別のキューで、配送、監査の順に SNS の同じ発行を受信します。",
     nextAction: "SNS から発行し、配送、監査の順に受信する。",
   };
-  const result = [basic, extra];
+  const result = followUp ? [basic, extra] : [basic];
   const isQueue = (id: string | null) =>
     design.nodes.some((n) => n.id === id && n.kind === "sqsQueue");
   if (!isQueue(roles.delivery)) return result;
-  if (roles.delivery === roles.audit) {
-    for (const assessment of result) {
-      assessment.status = "unmet";
-      assessment.reason = "配送と監査には別のキューを指定してください。同じ要素は兼任できません。";
-    }
-    return result;
-  }
   const index = records.findLastIndex((r) => r.kind === "input");
   const sent = records[index];
   if (!sent || sent.kind !== "input" || !currentOrderConfiguration(sent.configuration, design))
@@ -125,6 +118,12 @@ export const assessOrders = (
         ? "配送キューの受信結果は空です。新しい注文を送信して再受信してください。"
         : "本文、メッセージ ID または現在の購読経路が今回の注文と一致しません。";
   if (basic.status === "achieved") delete basic.nextAction;
+  if (!followUp) return result;
+  if (roles.audit === roles.delivery) {
+    extra.status = "unmet";
+    extra.reason = "監査には配送とは別のキューを指定してください。";
+    return result;
+  }
   if (!isQueue(roles.audit)) return result;
   if (sent.operation !== "publish") {
     extra.status = "unmet";

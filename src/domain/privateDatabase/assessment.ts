@@ -91,12 +91,12 @@ export const assessPrivateDatabase = (
       return {
         id,
         title,
-        status: roleProblem === null ? "unobserved" : "unmet",
+        status: "unobserved",
         reason: problem ?? "現在の構成は未確認です",
         nextAction:
           roleProblem === null
             ? "現在の構成で「調べる」を実行してください"
-            : "異なる有効な EC2 を Web と DB に指定してください",
+            : "Web と DB の接続と判定対象を確認してください",
       };
     const server = serverOf(observation.result, role);
     if (server?.status !== "located")
@@ -169,14 +169,14 @@ export const assessPrivateDatabase = (
       return {
         id,
         title,
-        status: roleProblem === null ? "unobserved" : "unmet",
+        status: "unobserved",
         reason:
           (problem ?? result?.reason ?? "現在の構成でこの組をまだ確かめていません") +
           "。実通信は未検証です。",
         nextAction:
           roleProblem === null
             ? "「届くかを確かめる」でこの組を確認してください"
-            : "異なる有効な EC2 を Web と DB に指定してください",
+            : "Web と DB の接続と判定対象を確認してください",
       };
     const reachable = result.status === "reachable";
     const achieved = reachable === expected;
