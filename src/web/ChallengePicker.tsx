@@ -15,9 +15,9 @@ import { unsupportedReasonOf } from "./runtime/challengeSupport.ts";
 import { Brand, StepArt, Workshop } from "./Workshop.tsx";
 
 const steps = [
-  ["お題を選ぶ", "収録お題から試したいものを選びます。"],
-  ["サービスをつなぐ", "AWSサービスを配置し、データの通り道を作ります。"],
-  ["データを流す", "実行結果を見ながら、予想と違ったところを探します。"],
+  ["要件を読む", "お題を選び、何を実現したいのか、どんな制約があるのかを整理します。"],
+  ["構成を考える", "何を優先するかを決め、必要なAWSサービスを組み合わせます。"],
+  ["設計を見直す", "動かして要件を満たせるか確かめ、別の構成と比べます。"],
 ];
 type ChallengePickerProps = {
   onOpen: (challenge: Challenge) => void;
@@ -84,14 +84,14 @@ export const ChallengePicker = ({
       <section className="hero">
         <div className="intro">
           <h1>
-            組んで、動かす。
+            自分で設計し、
             <br />
-            <span>設計がわかる。</span>
+            <span>動かして試す。</span>
           </h1>
           <p>
-            AWSのサービスをブロックのようにつないで、
+            要件に合わせてAWSのサービスを組み合わせよう。
             <br className="wide-break" />
-            データを流そう。どこに届くか、予想できる？
+            なぜその構成を選んだのか、話し合ってみよう。
           </p>
           <div className="actions">
             <button className="start" onClick={onStartGuide} disabled={designUnsupported !== null}>
@@ -127,7 +127,7 @@ export const ChallengePicker = ({
           {help ? (
             <>
               <p>
-                収録お題を選びます。サービスは構成図にドラッグして配置できます。クリックすると自動で配置します。カードの枠か「つなぐ」から相手のカードへドラッグします。「つなぐ」→「ここへつなぐ」の順に押しても接続できます。
+                お題の要件を読み、どんな構成なら実現できるか考えます。サービスは構成図にドラッグして配置できます。クリックすると自動で配置します。カードの枠か「つなぐ」から相手のカードへドラッグします。「つなぐ」→「ここへつなぐ」の順に押しても接続できます。
               </p>
               <p>
                 注文配送のお題では、入力を流したあとに「受信して調べる」を押し、届いた注文IDを確認します。
