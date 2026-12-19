@@ -9,7 +9,8 @@ import {
   type Subnet,
   type Vpc,
 } from "../../domain/privateDatabase/configuration.ts";
-import { extraIngress, hasIngress, INTERNET_SOURCE, type Ingress } from "./ingress.ts";
+import { INTERNET_SOURCE, type Ingress } from "../../domain/privateDatabase/ingress.ts";
+import { extraIngress, hasIngress } from "./ingress.ts";
 import type {
   ObservedInstance,
   ObservedInternetGateway,

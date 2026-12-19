@@ -7,7 +7,7 @@ import type {
   ConfigurationElement,
   PrivateDatabaseConfiguration,
 } from "../../domain/privateDatabase/configuration.ts";
-import type { Ingress } from "./ingress.ts";
+import type { Ingress } from "../../domain/privateDatabase/ingress.ts";
 import type { ApplyPlan, ApplyStep, ResourceIds, ResourceKind } from "./planApply.ts";
 
 // outcomes は plan.steps と同じ並び。resources は実行のあとで分かっている AWS の ID

@@ -5,7 +5,7 @@ import {
   type ConfigurationElement,
   type PrivateDatabaseConfiguration,
 } from "../src/domain/privateDatabase/configuration.ts";
-import { INTERNET_SOURCE, type Ingress } from "../src/runner/privateDatabase/ingress.ts";
+import { INTERNET_SOURCE, type Ingress } from "../src/domain/privateDatabase/ingress.ts";
 import { planApply, type ApplyStep } from "../src/runner/privateDatabase/planApply.ts";
 import {
   EMPTY_NETWORK,

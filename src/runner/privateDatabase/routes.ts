@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 import { privateDatabaseConfigurationSchema } from "../../domain/privateDatabase/configuration.ts";
+import { privateDatabaseReachabilityRequestSchema } from "../../domain/privateDatabase/reachability.ts";
 import { parseRequestBody } from "../requestBody.ts";
 import { applyConfiguration } from "./applyConfiguration.ts";
 import type { PrivateNetwork } from "./privateNetwork.ts";
+import { reachabilityOfConfiguration } from "./reachabilityOfConfiguration.ts";
 import { readBackConfiguration } from "./readBackConfiguration.ts";
 
 const HTTP_BAD_REQUEST = 400;
@@ -31,6 +33,13 @@ export const createPrivateDatabaseRoutes = (network: PrivateNetwork): Hono => {
     const parsed = await parseRequestBody(context, privateDatabaseConfigurationSchema);
     return parsed.ok
       ? context.json(await serialized(() => readBackConfiguration(network, parsed.body)))
+      : context.json({ error: parsed.error }, HTTP_BAD_REQUEST);
+  });
+  // 届くかどうかも、反映と読み戻しと同じ順番に入れる
+  app.post("/reachability", async (context) => {
+    const parsed = await parseRequestBody(context, privateDatabaseReachabilityRequestSchema);
+    return parsed.ok
+      ? context.json(await serialized(() => reachabilityOfConfiguration(network, parsed.body)))
       : context.json({ error: parsed.error }, HTTP_BAD_REQUEST);
   });
   return app;

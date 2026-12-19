@@ -37,11 +37,13 @@ const APPLIED: PrivateDatabaseApplyResult = {
 const located = (subnetElementId: string, present: boolean): ServerReadBack => ({
   status: "located",
   instanceResourceId: "i-1",
-  subnet: { elementId: subnetElementId, resourceId: "subnet-1" },
+  publicIp: false,
+  subnet: { elementId: subnetElementId, resourceId: "subnet-1", vpcResourceId: "vpc-1" },
   routeTable: { resourceId: "rtb-1", association: present ? "subnet" : "main" },
   internetRoute: present
     ? { state: "active", internetGatewayResourceId: "igw-1" }
     : { state: "absent" },
+  securityGroup: null,
 });
 
 const readBackOf = (servers: Record<string, ServerReadBack>): PrivateDatabaseReadBack => ({

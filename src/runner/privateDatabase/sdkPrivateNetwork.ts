@@ -38,12 +38,8 @@ import {
 } from "@aws-sdk/client-ec2";
 import { reportingUnreachable, type BackendConnection } from "../reportingUnreachable.ts";
 import { required } from "../requiredField.ts";
-import {
-  ingressOfPermissions,
-  INTERNET_CIDR_BLOCK,
-  TCP_PROTOCOL,
-  type Ingress,
-} from "./ingress.ts";
+import type { Ingress } from "../../domain/privateDatabase/ingress.ts";
+import { ingressOfPermissions, INTERNET_CIDR_BLOCK, TCP_PROTOCOL } from "./ingress.ts";
 import {
   ELEMENT_TAG_KEY,
   type InternetRouteReading,

@@ -66,7 +66,7 @@ export type ConfigurationElement = z.infer<typeof configurationElementSchema>;
 const internetSchema = z.object({ position: z.object({ x: z.number(), y: z.number() }) });
 export type Internet = z.infer<typeof internetSchema>;
 
-const connectionSourceSchema = z.discriminatedUnion("kind", [
+export const connectionSourceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("internet") }),
   z.object({ kind: z.literal("ec2Instance"), id: elementIdSchema }),
 ]);

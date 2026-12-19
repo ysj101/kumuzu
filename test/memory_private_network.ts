@@ -1,4 +1,5 @@
-import { extraIngress, hasIngress, type Ingress } from "../src/runner/privateDatabase/ingress.ts";
+import type { Ingress } from "../src/domain/privateDatabase/ingress.ts";
+import { extraIngress, hasIngress } from "../src/runner/privateDatabase/ingress.ts";
 import type {
   InstanceLaunch,
   InternetRouteReading,

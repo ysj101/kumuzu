@@ -17,7 +17,7 @@ pnpm emulator:start
 pnpm test:integration          # AWS Emulator
 ```
 
-EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` と `node --test test/integration/test_emulator_ec2.ts`。
+EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` と `node --test test/integration/test_emulator_ec2.ts`。到達性の分析との答え合わせだけを流すときは `node --test test/integration/test_emulator_private_database_reachability.ts`。
 
 二つの実行環境に、同じ契約テスト（`test/ec2_contract.ts`）を通す。
 
@@ -86,6 +86,14 @@ EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` �
 | 網の口で起動したインスタンスの `DescribeInstances` | `SecurityGroups` は空で、網の口の `Groups` にグループが入る | どちらにも入る | あり（#191 の反映の試験） |
 | パブリック IP（インターネットへの経路が無いサブネット） | 付く | 同じ | 試験なし |
 | 起動直後の `PublicIpAddress` | 返る（`State` は `running`） | 返る（`State` は `pending`） | あり（#191 の反映の試験） |
+| `CreateNetworkInsightsPath` → `StartNetworkInsightsAnalysis` | 無い | 成功。`DescribeNetworkInsightsAnalyses` は最初 `running` を返し、繰り返すと `succeeded` になる | あり（#193 の答え合わせの試験） |
+| 到達性の分析（インターネットゲートウェイ → パブリック IP とグループの許可があるインスタンス） | 無い | `NetworkPathFound` は真 | あり（#193 の答え合わせの試験） |
+| 到達性の分析（インターネットへの経路が無いサブネットのインスタンスへ） | 無い | 偽。`NO_ROUTE_TO_DESTINATION` と、送り先のサブネットが使う経路表を返す | あり（#193 の答え合わせの試験） |
+| 到達性の分析（グループがそのポートを許可していないインスタンスへ） | 無い | 偽。`ENI_SG_RULES_MISMATCH` と、グループ・網の口・ポートを返す | あり（#193 の答え合わせの試験） |
+| 到達性の分析（パブリック IP の無いインスタンスへ、経路と許可はある） | 無い | **真**。本物の AWS と違い、送り先のパブリック IP を見ない | 試験なし（#193 の答え合わせは、この段を外して比べる） |
+| 到達性の分析（別の VPC のインスタンスどうし、送り先の許可は `0.0.0.0/0`） | 無い | **真**。本物の AWS と違い、インスタンスどうしの VPC の境目を見ない | 試験なし（#193 の答え合わせは、この段を外して比べる） |
+| 到達性の分析（送り元が送り先の VPC に付いていないインターネットゲートウェイ） | 無い | 偽。`NO_ROUTE_TO_DESTINATION` | 試験なし |
+| `DeleteNetworkInsightsAnalysis` → `DeleteNetworkInsightsPath` | 無い | 成功 | あり（#193 の答え合わせの試験の後始末） |
 | 既定の VPC | `172.31.0.0/16` の既定の VPC がある | 同じ | 試験なし |
 | 既定のセキュリティグループ | VPC ごとに `default` が一つある。タグは無い | 同じ | 試験なし |
 | 要素の ID | 乱数の 16 進 | 0 で埋めた 16 進（例 `vpc-000000000000000df`）。作るたびに値が増えていた | 試験なし |
@@ -102,6 +110,18 @@ EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` �
 - **グループを消させない厳しさが違う。** AWS Emulator は、ほかのグループの規則から参照されているグループと、終了していないインスタンスが使っているグループを消させない。Moto はどちらも消す。反映（#191）は厳しい側に合わせ、許可を取り消し、インスタンスを終了してからグループを消す
 - **別の VPC のグループを送り元にできるかが違う。** AWS Emulator は本物と同じく断る。Moto は通してしまう。反映（#191）は、送り元と送り先が別の VPC の接続には許可を置かない。#189 の範囲外「VPC 間は届かない」に沿う
 - **送り先の外れた経路の状態が違う。** エミュレーターは、送り先のゲートウェイを VPC から外すと経路を `blackhole` で返す。Moto は `active` のまま返す。読み戻し（#174）は `blackhole` を「経路なし」とするので、同じ操作でもブラウザ版では「経路あり」と出る
+- **到達性の分析はエミュレーターにしかない。** Moto は `CreateNetworkInsightsPath` を持たない。主に使われるのはブラウザ版なので、届くかどうかは kumuzu が読み戻した設定から判断し（#193）、エミュレーターの分析は答え合わせにだけ使う
+
+## 到達性の分析との答え合わせ（#193）
+
+`test/integration/test_emulator_private_database_reachability.ts` が、種から構成を生成して AWS Emulator に反映し、組ごとに kumuzu の判断と `NetworkPathFound` を比べる。種は実行のたびに表示し、`KUMUZU_SEED` で同じ構成を再現できる。
+
+判断の段のうち、**経路**（`internetRoute`）と**許可**（`ingress`）は分析と一致した。残る二つの段は、エミュレーターの分析が見ないので答え合わせから外してある。
+
+- **送り先のパブリック IP**（`publicIp`）。経路と許可がそろっていれば、パブリック IP の無いインスタンスにも分析は真を返す。本物の AWS では、インターネットゲートウェイはパブリック IP の無いインスタンスへ通信を渡せない。kumuzu は AWS の決まりに合わせてこの段を見る
+- **インスタンスどうしの VPC の境目**（`sameVpc`）。別の VPC のインスタンスどうしでも、送り先のグループが `0.0.0.0/0` を許可していれば分析は真を返す。本物の AWS では、ピアリングの無い VPC 間は届かない。kumuzu は #189 の範囲外「VPC 間は届かない」に沿ってこの段を見る
+
+どちらもエミュレーターの癖で、kumuzu の判断のほうが AWS の決まりに近い。試験を緩めるのではなく、分析が見ない段だけを外し、その二つは単体試験（`test/test_private_database_reachability.ts`）で確かめている。段を一つずつ外して試験が落ちることも確かめた。経路と許可を外すと答え合わせの試験が落ち、パブリック IP と VPC の境目を外すと単体試験だけが落ちる。
 
 本物のブラウザの Worker での EC2 の呼び出しは、#134 のブラウザ試験（`test/browser/test_private_database.ts`）が構成を反映して確かめている。
 

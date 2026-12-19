@@ -6,6 +6,7 @@ import {
   DeleteInternetGatewayCommand,
   DescribeInstancesCommand,
   DescribeRouteTablesCommand,
+  DescribeSecurityGroupsCommand,
   DetachInternetGatewayCommand,
   type EC2Client,
   type EC2ClientConfig,
@@ -16,22 +17,42 @@ import type {
   LocatedServer,
   PrivateDatabaseReadBack,
 } from "../src/domain/privateDatabase/readBack.ts";
+import type { ReachabilityQuery } from "../src/domain/privateDatabase/reachability.ts";
+import { reachabilityOfConfiguration } from "../src/runner/privateDatabase/reachabilityOfConfiguration.ts";
 import { readBackConfiguration } from "../src/runner/privateDatabase/readBackConfiguration.ts";
+import { ELEMENT_TAG_KEY } from "../src/runner/privateDatabase/privateNetwork.ts";
 import {
+  byElements,
   configurationOf,
+  connectedConfiguration,
   contractTest,
+  DATABASE_PORT,
   filter,
   fullConfiguration,
   INTERNET_CIDR_BLOCK,
   resourceIdIn,
+  WEB_PORT,
   type Scenario,
 } from "./private_database_contract_scenario.ts";
-import { instanceOf } from "./private_database_fixtures.ts";
+import { fromInstance, FROM_INTERNET, instanceOf } from "./private_database_fixtures.ts";
 
 const locatedIn = (readBack: PrivateDatabaseReadBack, elementId: string): LocatedServer => {
   const server = readBack.servers[elementId];
   assert.ok(server?.status === "located", `${elementId}: ${JSON.stringify(server)}`);
   return server;
+};
+
+// 読み戻しとは別に、エミュレーターに直接問い合わせた、EC2 の要素 ID ごとのセキュリティグループ
+const securityGroupIdsOf = async (client: EC2Client, elementIds: string[]) => {
+  const { SecurityGroups = [] } = await client.send(
+    new DescribeSecurityGroupsCommand(byElements(elementIds)),
+  );
+  return Object.fromEntries(
+    SecurityGroups.map(({ GroupId, Tags = [] }) => [
+      Tags.find(({ Key }) => Key === ELEMENT_TAG_KEY)?.Value,
+      GroupId,
+    ]),
+  );
 };
 
 // 読み戻しとは別に、エミュレーターに直接問い合わせた経路表
@@ -114,6 +135,8 @@ export const describePrivateDatabaseReadBackContract = (
         filter("vpc-id", resourceIdIn(result.applied, s.vpc.id)),
         filter("association.main", "true"),
       ]);
+      const groupIds = await securityGroupIdsOf(client, [s.web.id, s.database.id]);
+      const vpcId = resourceIdIn(result.applied, s.vpc.id);
       const [internetGatewayId] = associated?.internetGatewayIds ?? [];
       assert.ok(internetGatewayId?.startsWith("igw-"), JSON.stringify(associated));
       assert.deepEqual(main?.internetGatewayIds, []);
@@ -125,16 +148,24 @@ export const describePrivateDatabaseReadBackContract = (
       assert.deepEqual(locatedIn(result, s.web.id), {
         status: "located",
         instanceResourceId: resourceIdIn(result.applied, s.web.id),
-        subnet: { elementId: s.publicSubnet.id, resourceId: publicSubnetId },
+        publicIp: false,
+        subnet: { elementId: s.publicSubnet.id, resourceId: publicSubnetId, vpcResourceId: vpcId },
         routeTable: { resourceId: associated?.routeTableId, association: "subnet" },
         internetRoute: { state: "active", internetGatewayResourceId: internetGatewayId },
+        securityGroup: { resourceId: groupIds[s.web.id], ingress: [] },
       });
       assert.deepEqual(locatedIn(result, s.database.id), {
         status: "located",
         instanceResourceId: resourceIdIn(result.applied, s.database.id),
-        subnet: { elementId: s.privateSubnet.id, resourceId: privateSubnetId },
+        publicIp: false,
+        subnet: {
+          elementId: s.privateSubnet.id,
+          resourceId: privateSubnetId,
+          vpcResourceId: vpcId,
+        },
         routeTable: { resourceId: main?.routeTableId, association: "main" },
         internetRoute: { state: "absent" },
+        securityGroup: { resourceId: groupIds[s.database.id], ingress: [] },
       });
     },
   );
@@ -173,6 +204,47 @@ export const describePrivateDatabaseReadBackContract = (
       assert.deepEqual(
         [admin.subnet, admin.routeTable, admin.internetRoute],
         [database.subnet, database.routeTable, { state: "absent" }],
+      );
+    },
+  );
+
+  contractTest(
+    implementation,
+    clientConfig,
+    "接続とパブリック IP を置いた構成では、インターネットから Web には届き、データベースには届かないと判断する",
+    async (network, _client, s) => {
+      const configuration = connectedConfiguration(s);
+      const queries: ReachabilityQuery[] = [
+        { from: FROM_INTERNET, to: s.web.id, port: WEB_PORT },
+        { from: FROM_INTERNET, to: s.database.id, port: DATABASE_PORT },
+        { from: fromInstance(s.web.id), to: s.database.id, port: DATABASE_PORT },
+      ];
+
+      const { readBack, verdicts } = await reachabilityOfConfiguration(network, {
+        configuration,
+        queries,
+      });
+
+      const database = locatedIn(readBack, s.database.id);
+      assert.deepEqual(
+        verdicts.map(({ reachability }) => reachability.status),
+        ["reachable", "unreachable", "reachable"],
+      );
+      const toDatabase = verdicts[1]?.reachability;
+      assert.ok(toDatabase?.status === "unreachable", JSON.stringify(toDatabase));
+      assert.deepEqual(
+        toDatabase.stages.map(({ check, met }) => [check, met]),
+        [
+          ["internetRoute", false],
+          ["publicIp", false],
+          ["ingress", false],
+        ],
+      );
+      // 根拠には、読み戻した経路表とグループの ID が入る
+      assert.match(toDatabase.stages[0]?.detail ?? "", new RegExp(database.routeTable.resourceId));
+      assert.match(
+        toDatabase.stages[2]?.detail ?? "",
+        new RegExp(database.securityGroup?.resourceId ?? "読めなかった"),
       );
     },
   );
