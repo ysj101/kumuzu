@@ -28,7 +28,9 @@ jobs:
   build:
     name: 静的サイトを作って確かめる
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 75
+    env:
+      CARGO_BUILD_JOBS: 2
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -42,9 +44,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: actions/cache@v6.1.0
+        id: emulator
+        if: hashFiles('scripts/ensureWasm.mjs') != ''
         with:
-          path: public/browser-aws
-          key: browser-aws-${{ hashFiles('src/browserAws/distribution/manifest.json') }}
+          path: |
+            .kumuzu/wasm.sha256
+            public/browser-aws/*.wasm
+            public/browser-aws/wasm-licenses.txt
+          key: emulator-${{ hashFiles('wasm/**') }}
+      - if: hashFiles('scripts/ensureWasm.mjs') != '' && steps.emulator.outputs.cache-hit != 'true'
+        run: pnpm wasm:build
       - run: pnpm build:static --base ${{ env.BASE_PATH }}
       - run: pnpm exec playwright install --with-deps chromium
       # 配る前に、同じサブパスで配って両お題を開ける・外へ送らない・再訪で取り直さないことを確かめる

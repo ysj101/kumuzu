@@ -46,3 +46,13 @@ Docker 結合試験 70 件とブラウザ用の共通試験で以下を比較し
 - SNS は購読を残して許可を外すと配送を止める。再許可で再開する。購読一覧の順序には依存しない。WASM ではポリシー設定後の同名 CreateQueue が QueueNameExists になるため、属性指定がない場合に既存 URL を引く。
 - DynamoDB は ACTIVE を待ってから条件付き書き込みを行う。失敗した取引は部分更新を残さず、決定打の再送は勝者を増やさない。
 - EC2 は両方とも外したゲートウェイへの経路を blackhole と返す。WASM の固定版は ReplaceRoute が未実装のため、そのエラーに限り DeleteRoute と CreateRoute で復旧する。この2操作は原子的ではない。作成に失敗した場合は反映失敗を表示し、再反映で再作成する。
+
+## Pages への切り替えと切り戻し
+
+静的サイトの既定は WASM。初めてのチェックアウトでは `pnpm build:static --base /kumuzu/` が配布物を準備する。CI は wasm ディレクトリの内容をキーに、WASM、検証用ダイジェストとライセンス表示をキャッシュする。公開後は次のコマンドで、4題を一つずつ直接開き、WASM 取得の失敗、再試行、操作、再読み込み、再操作を確かめる。失敗の再現はテスト用ブラウザ内だけで行う。
+
+```sh
+KUMUZU_PUBLIC_URL=https://ysj101.github.io/kumuzu/ node --test test/static/test_pages_recovery.ts
+```
+
+切り戻す場合は、切り替え前の Deploy 成功履歴からコミットを選び、そのコミットに含まれる CI と配布手順で再公開する。現行のワークフローは WASM 固有の処理を含むため、旧版を配る際は Deploy の ref に旧コミットを指定したときに旧版のビルド手順を使う。
