@@ -7,7 +7,7 @@ import { fakeAwsWorker, READY } from "./fake_aws_worker.ts";
 
 const TOPIC_ARN = "arn:aws:sns:us-east-1:123456789012:orders";
 
-test("Worker を作り直すと、依頼が新しい Worker に届く", async () => {
+test("Worker を作り直すと、依頼が新しい Worker に届く", async (t) => {
   const first = fakeAwsWorker();
   const second = fakeAwsWorker();
   const current: { client: AwsWorkerClient } = { client: first.client };
@@ -17,8 +17,7 @@ test("Worker を作り直すと、依頼が新しい Worker に届く", async ()
     current.client = worker.client;
     worker.events.receive(READY);
     const pending = gateway.listSubscriptions(TOPIC_ARN);
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    assert.equal(worker.sent.length, 1);
+    await t.waitFor(() => assert.equal(worker.sent.length, 1), { timeout: 5000 });
     worker.events.receive({
       type: "response",
       requestId: 1,
