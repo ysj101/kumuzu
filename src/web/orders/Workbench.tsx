@@ -36,7 +36,7 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
   const roles = { ...defaultOrderRoles(design), ...selectedRoles };
   const queues = design.nodes.filter((node) => node.kind === "sqsQueue");
   const [source, setSource] = useState<string | null>(null);
-  const step = guided ? guideStep(design, history.records, application, source) : undefined;
+  const step = guided ? guideStep(design, history.records, application, source, roles) : undefined;
   return (
     <div className="workbench orders-workbench">
       <WorkbenchHeader onLeave={onLeave} />

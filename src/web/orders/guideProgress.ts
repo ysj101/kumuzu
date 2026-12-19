@@ -1,3 +1,9 @@
+import {
+  assessOrders,
+  currentOrderConfiguration,
+  defaultOrderRoles,
+} from "../../domain/orders/assessment.ts";
+import type { OrderRoles } from "../../domain/orders/roles.ts";
 import type { Design } from "../../domain/orders/design.ts";
 import type { RunRecord } from "../../domain/orders/runRecord.ts";
 import { connectionStatusOf } from "./design/elementStatus.ts";
@@ -42,10 +48,11 @@ export function guideStep(
   records: RunRecord[],
   application: DesignApplication,
   source: string | null,
+  roles: OrderRoles = defaultOrderRoles(design),
 ): GuideStep {
   const topic = design.nodes.find((n) => n.kind === "snsTopic");
   if (!topic) return "snsTopic";
-  const queue = design.nodes.find((n) => n.kind === "sqsQueue");
+  const queue = design.nodes.find((n) => n.kind === "sqsQueue" && n.id === roles.delivery);
   if (!queue) return "sqsQueue";
   const route = (c: { sourceNodeId: string; targetNodeId: string }) =>
     c.sourceNodeId === topic.id && c.targetNodeId === queue.id;
@@ -55,24 +62,19 @@ export function guideStep(
   if (status.state === "failed") return "retry";
   if (status.state !== "available") return "preparing";
   // 注文IDや本文が同じでも、別の発行やキューへの直接送信は完了にしない。
-  const index = records.findLastIndex(
-    (r) =>
-      r.kind === "input" &&
-      r.target.nodeId === topic.id &&
-      r.outcome.status === "accepted" &&
-      r.configuration.connections.some(route),
-  );
+  const index = records.findLastIndex((r) => r.kind === "input");
   const sent = records[index];
-  if (sent?.outcome.status !== "accepted") return "publish";
-  const { messageId } = sent.outcome;
-  for (const record of records.slice(index + 1)) {
-    if (record.target.nodeId !== queue.id || record.outcome.status !== "received") continue;
-    const delivery = record.outcome.messages.find(
-      (m) => m.deliveredBy?.publishedMessageId === messageId,
-    )?.deliveredBy;
-    if (!delivery) continue;
-    // 以前の接続で受信済みの注文は再受信できないので、新しい線で発行し直す。
-    return delivery.connectionId && delivery.connectionId !== line.id ? "publish" : "complete";
-  }
+  if (
+    sent?.kind !== "input" ||
+    sent.operation !== "publish" ||
+    sent.target.nodeId !== topic.id ||
+    sent.outcome.status !== "accepted"
+  )
+    return "publish";
+  const basic = assessOrders(design, records, roles)[0];
+  if (basic?.status === "achieved") return "complete";
+  if (basic?.status === "unmet") return "publish";
+  // 旧構成の発行は受信だけでは回復できない。
+  if (!currentOrderConfiguration(sent.configuration, design)) return "publish";
   return "receive";
 }
