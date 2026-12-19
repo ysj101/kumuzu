@@ -56,6 +56,7 @@ export const ChallengePicker = ({
   onOpenPrivateDatabase,
   onStartGuide,
 }: ChallengePickerProps) => {
+  const picker = useRef<HTMLElement>(null);
   const choices = useRef<HTMLHeadingElement>(null);
   const guide = useRef<HTMLDialogElement>(null);
   const [help, setHelp] = useState(false);
@@ -70,9 +71,9 @@ export const ChallengePicker = ({
   const privateDatabaseUnsupported = unsupportedReasonOf(mode, "privateDatabase");
 
   return (
-    <main className="picker" data-runtime-state={environment.state}>
+    <main ref={picker} className="picker" data-runtime-state={environment.state}>
       <header className="home-header">
-        <Brand onHome={() => window.scrollTo(0, 0)} />
+        <Brand onHome={() => picker.current?.scrollIntoView()} />
         <nav aria-label="ガイド">
           <button onClick={() => showGuide(false)}>デモのサービス</button>
           <button onClick={() => showGuide(true)}>

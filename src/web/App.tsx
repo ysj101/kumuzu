@@ -1,5 +1,5 @@
 import { ReservationWorkbench } from "./reservation/ReservationWorkbench.tsx";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { pathOf, screenAt, type Screen as Opened } from "./challengePaths.ts";
 import { ChallengePicker } from "./ChallengePicker.tsx";
 import { AwsTerminal } from "./terminal/AwsTerminal.tsx";
@@ -54,6 +54,7 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
 };
 
 export const App = () => {
+  const content = useRef<HTMLDivElement>(null);
   const [opened, setOpened] = useState<Opened>(currentScreen);
   function navigate(next: Opened) {
     // 自分で入力した要件は履歴の各エントリだけに持たせ、URLには載せない。
@@ -71,13 +72,15 @@ export const App = () => {
     if (opened.screen === "picker" && window.location.pathname !== base) {
       window.history.replaceState(null, "", base + window.location.search);
     }
-    window.scrollTo(0, 0);
+    content.current?.scrollTo(0, 0);
   }, [opened]);
   const [terminalOpen, setTerminalOpen] = useState(false);
 
   return (
-    <div className={terminalOpen ? "terminal-open" : undefined}>
-      <Screen opened={opened} onOpen={navigate} />
+    <div className="app-layout">
+      <div ref={content} className="app-content">
+        <Screen opened={opened} onOpen={navigate} />
+      </div>
       <AwsTerminal open={terminalOpen} onOpenChange={setTerminalOpen} />
     </div>
   );

@@ -147,3 +147,46 @@ test("集計ワーカーが空のキューを待つあいだ、受信の繰り�
     await terminal.getByText(/^ReceiveMessage \S+ → 200 1 件/).waitFor();
   });
 });
+
+test("ターミナルの開閉でページ全体がスクロールせず、設計画面の下端まで使える", async () => {
+  await inBrowser("terminal-fit", async (scene) => {
+    const { page } = scene;
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openInBrowserMode(scene);
+    await page.getByRole("button", { name: /注文を配送担当/ }).click();
+    const open = page.getByRole("button", { name: "ターミナルを開く" });
+    const panel = page.getByRole("region", { name: /ターミナル/ });
+    const checkPage = async () => {
+      const size = await page.evaluate(() => [
+        document.documentElement.scrollHeight - innerHeight,
+        document.documentElement.scrollWidth - innerWidth,
+      ]);
+      assert.deepEqual(size, [0, 0]);
+    };
+    await open.click();
+    await checkPage();
+    for (const selector of [".app-content", ".workbench-columns"]) {
+      assert.equal(
+        await page.locator(selector).evaluate((el) => el.scrollHeight - el.clientHeight),
+        0,
+      );
+    }
+    const top = await panel.evaluate((el) => el.getBoundingClientRect().top);
+    for (const selector of [".requirement", ".design-area", ".run-area"]) {
+      assert.ok(
+        (await page.locator(selector).evaluate((el) => el.getBoundingClientRect().bottom)) <= top,
+      );
+    }
+    await panel.getByRole("button", { name: "閉じる" }).click();
+    await checkPage();
+    assert.equal(
+      await page.locator(".design-area").evaluate((el) => el.getBoundingClientRect().bottom),
+      720,
+    );
+    await page.setViewportSize({ width: 375, height: 667 });
+    await open.click();
+    await checkPage();
+    await page.getByRole("region", { name: "結果を調べる" }).scrollIntoViewIfNeeded();
+    await checkPage();
+  });
+});
