@@ -17,7 +17,7 @@ import "./privateDatabase.css";
 
 const EMPTY_CONFIGURATION: PrivateDatabaseConfiguration = { elements: [], ...WITHOUT_CONNECTIONS };
 const REQUIREMENT_NOTE =
-  "達成したかどうかは、要件を決めた人が判断します。KUZUMU が示すのは、置いた構成と、エミュレーターから読み戻した各サーバーの所属と経路です。";
+  "達成したかどうかは、要件を決めた人が判断します。KUZUMU が示すのは、置いた構成と、エミュレーターから読み戻した各サーバーの所属と経路、その設定から判断した届くかどうかです。通信は流しません。";
 
 export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) => {
   const [configuration, setConfiguration] = useState(EMPTY_CONFIGURATION);

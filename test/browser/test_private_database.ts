@@ -7,6 +7,7 @@ import {
   areaCanvasOf,
   arrowOf,
   boxOf,
+  checkReachability,
   dragTo,
   drawArrow,
   entryOf,
@@ -15,9 +16,11 @@ import {
   openChallengeFromPicker,
   placeWebAndDatabase,
   pointIn,
+  publishWebAndConnectDatabase,
   readBack,
   readBackPanelOf,
   serverFactIn,
+  verdictIn,
   type Box,
 } from "./private_database_page.ts";
 
@@ -200,9 +203,7 @@ test("調べると、経路を関連付けたサブネットの Web サーバー
   await inBrowser("private-database-read-back", async ({ page, origin }) => {
     const canvas = await openAreaCanvas(page, origin);
     const panel = readBackPanelOf(page);
-    await panel
-      .getByText(/経路表を読み戻します。通信は流さないので、届くかどうかは示しません/)
-      .waitFor();
+    await panel.getByText(/所属サブネットと経路表を読み戻します。通信は流しません/).waitFor();
     assert.equal(await panel.getByRole("button", { name: "調べる" }).isDisabled(), true);
     const { publicSubnet, database } = await placeWebAndDatabase(page, canvas);
 
@@ -285,6 +286,53 @@ test("追加要件のとおり、管理画面のサーバーをデータベー�
     assert.equal(database.route, "なし");
     assert.deepEqual(admin, database);
     assert.equal((await serverFactIn(entry, "server-1")).route, "あり");
+  });
+});
+
+test("Web を公開しデータベースを公開しない構成で確かめると、インターネットから Web には届き、データベースには理由つきで届かず、Web からデータベースには届く", async () => {
+  await inBrowser("private-database-reachability", async ({ page, origin }) => {
+    const canvas = await openAreaCanvas(page, origin);
+    const panel = readBackPanelOf(page);
+    await panel.getByText(/通信は流さず、エミュレーターから読んだ/).waitFor();
+    await publishWebAndConnectDatabase(page, canvas);
+
+    const toWeb = await verdictIn(
+      await checkReachability(panel, { from: "インターネット", to: "server-1", port: "HTTPS 443" }),
+    );
+
+    assert.equal(toWeb.route, "インターネット → server-1:443");
+    assert.equal(toWeb.status, "届く");
+    assert.equal(toWeb.stages.length, 3);
+    assert.match(toWeb.stages.join("\n"), /インターネットへの経路[\s\S]*active な経路があります/);
+    assert.match(toWeb.stages.join("\n"), /パブリック IP[\s\S]*パブリック IP があります/);
+    assert.match(toWeb.stages.join("\n"), /許可[\s\S]*0\.0\.0\.0\/0 から TCP 443 を許可/);
+
+    const toDatabase = await verdictIn(
+      await checkReachability(panel, {
+        from: "インターネット",
+        to: "server-2",
+        port: "PostgreSQL 5432",
+      }),
+    );
+
+    assert.equal(toDatabase.route, "インターネット → server-2:5432");
+    assert.equal(toDatabase.status, "届かない");
+    assert.match(toDatabase.stages.join("\n"), /0\.0\.0\.0\/0 の経路がありません/);
+    assert.match(toDatabase.stages.join("\n"), /パブリック IP がありません/);
+    assert.match(toDatabase.stages.join("\n"), /TCP 5432 を許可する規則がありません/);
+
+    const webToDatabase = await verdictIn(
+      await checkReachability(panel, { from: "server-1", to: "server-2", port: "PostgreSQL 5432" }),
+    );
+
+    assert.equal(webToDatabase.route, "server-1 → server-2:5432");
+    assert.equal(webToDatabase.status, "届く");
+    assert.match(webToDatabase.stages.join("\n"), /同じ VPC[\s\S]*local の経路で届きます/);
+    assert.match(webToDatabase.stages.join("\n"), /グループ sg-\S+ から TCP 5432 を許可/);
+
+    // 判断は、同じ結果に並ぶ所属と経路から決まる
+    assert.equal((await serverFactIn(entryOf(panel, 3), "server-2")).route, "なし");
+    assert.match((await entryOf(panel, 3).getAttribute("aria-label")) ?? "", /構成 1/);
   });
 });
 

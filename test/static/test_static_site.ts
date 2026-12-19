@@ -8,14 +8,17 @@ import manifestJson from "../../src/browserAws/distribution/manifest.json" with 
 import { distributionManifestSchema } from "../../src/browserAws/distribution/manifestSchema.ts";
 import {
   boxOf,
+  checkReachability,
   dragTo,
   entryOf,
   openChallengeFromPicker,
   placeWebAndDatabase,
   pointIn,
+  publishWebAndConnectDatabase,
   readBack,
   readBackPanelOf,
   serverFactIn,
+  verdictIn,
 } from "../browser/private_database_page.ts";
 
 // pnpm build:static --base <BASE> で作った dist を、同じサブパスで静的に配って確かめる
@@ -318,6 +321,62 @@ test("静的サイトで領域のお題を一覧から開き、所属と経路�
     assert.deepEqual(outside, []);
   } catch (error) {
     await shot("private-database-failure");
+    throw error;
+  } finally {
+    await page.close();
+  }
+});
+
+test("静的配信版で、Web を公開しデータベースを公開しない構成の届くかどうかを、組ごとに確かめられる", async () => {
+  assert.ok(state.browser);
+  await mkdir(evidenceDirectory, { recursive: true });
+  const page = await state.browser.newPage({ viewport: { width: 1600, height: 1100 } });
+  const outside: string[] = [];
+  page.on("request", (request) => {
+    if (isOutsideOf(new URL(request.url()))) outside.push(request.url());
+  });
+  const shot = (label: string) =>
+    page.screenshot({ path: path.join(evidenceDirectory, `${label}.png`), fullPage: true });
+  try {
+    await page.goto(`${state.origin}${BASE}`);
+    const canvas = await openChallengeFromPicker(page);
+    const panel = readBackPanelOf(page);
+    await publishWebAndConnectDatabase(page, canvas);
+
+    const toWeb = await verdictIn(
+      await checkReachability(panel, { from: "インターネット", to: "server-1", port: "HTTPS 443" }),
+    );
+    assert.deepEqual(
+      { route: toWeb.route, status: toWeb.status },
+      { route: "インターネット → server-1:443", status: "届く" },
+    );
+    await shot("private-database-4-reachable");
+
+    const toDatabase = await verdictIn(
+      await checkReachability(panel, {
+        from: "インターネット",
+        to: "server-2",
+        port: "PostgreSQL 5432",
+      }),
+    );
+    assert.deepEqual(
+      { route: toDatabase.route, status: toDatabase.status },
+      { route: "インターネット → server-2:5432", status: "届かない" },
+    );
+    assert.match(toDatabase.stages.join("\n"), /0\.0\.0\.0\/0 の経路がありません/);
+    await shot("private-database-5-unreachable");
+
+    const webToDatabase = await verdictIn(
+      await checkReachability(panel, { from: "server-1", to: "server-2", port: "PostgreSQL 5432" }),
+    );
+    assert.deepEqual(
+      { route: webToDatabase.route, status: webToDatabase.status },
+      { route: "server-1 → server-2:5432", status: "届く" },
+    );
+    await shot("private-database-6-server-to-server");
+    assert.deepEqual(outside, []);
+  } catch (error) {
+    await shot("private-database-reachability-failure");
     throw error;
   } finally {
     await page.close();

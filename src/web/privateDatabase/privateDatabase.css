@@ -486,6 +486,121 @@
   line-height: 1.6;
 }
 
+/* 届くかを確かめた判断。届く・届かないは、経路の有無と同じ緑と青で示す */
+
+:where(.private-database-workbench) .reachability-form,
+:where(.private-database-workbench) .reachability-choices {
+  width: 100%;
+  display: grid;
+  gap: var(--space-2);
+}
+
+:where(.private-database-workbench) .reachability-choices label {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+:where(.private-database-workbench) .reachability-choices select {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+:where(.private-database-workbench) .reachability-verdicts,
+:where(.private-database-workbench) .reachability-stages {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+  list-style: none;
+}
+
+:where(.private-database-workbench) .reachability-verdicts {
+  gap: var(--space-2);
+}
+
+:where(.private-database-workbench) .reachability-verdict {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+:where(.private-database-workbench) .reachability-verdict[data-status="reachable"] {
+  border-left-color: var(--subnet-public);
+}
+
+:where(.private-database-workbench) .reachability-verdict[data-status="unreachable"] {
+  border-left-color: var(--subnet-private);
+}
+
+:where(.private-database-workbench) .reachability-verdict[data-status="unread"] {
+  border-left-color: var(--failed);
+}
+
+:where(.private-database-workbench) .reachability-verdict-head {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: 13px;
+}
+
+:where(.private-database-workbench) .reachability-status {
+  margin-left: auto;
+  font-weight: 700;
+}
+
+:where(.private-database-workbench) [data-status="reachable"] .reachability-status {
+  color: var(--subnet-public);
+}
+
+:where(.private-database-workbench) [data-status="unreachable"] .reachability-status {
+  color: var(--subnet-private);
+}
+
+:where(.private-database-workbench) [data-status="unread"] .reachability-status {
+  color: var(--failed);
+}
+
+:where(.private-database-workbench) .reachability-stages {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+:where(.private-database-workbench) .reachability-stages li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--space-2);
+}
+
+:where(.private-database-workbench) .reachability-stage {
+  color: var(--subnet-public);
+  font-weight: 700;
+}
+
+:where(.private-database-workbench) .reachability-stage::before {
+  content: "✓ ";
+}
+
+:where(.private-database-workbench) [data-met="false"] .reachability-stage {
+  color: var(--subnet-private);
+}
+
+:where(.private-database-workbench) [data-met="false"] .reachability-stage::before {
+  content: "✕ ";
+}
+
 /* 矢印：インターネットの印と EC2 から EC2 へ、許可するポートを添えて引く */
 
 :where(.private-database-workbench) .area-glyph[data-kind="internet"] {
