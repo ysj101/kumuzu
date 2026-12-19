@@ -153,7 +153,7 @@ export const ChallengePicker = ({
           <p>
             要件に合わせてAWSのサービスを組み合わせよう。
             <br className="wide-break" />
-            なぜその構成を選んだのか、話し合ってみよう。
+            なぜその構成を選んだのか、考えてみよう。
           </p>
           <div className="actions">
             <button className="start" onClick={onStartGuide} disabled={designUnsupported !== null}>
