@@ -5,6 +5,7 @@ import {
   isVpc,
   type PrivateDatabaseConfiguration,
 } from "../../domain/privateDatabase/configuration.ts";
+import { ResetDiagramButton } from "../design/ResetDiagramButton.tsx";
 import { CanvasTitle } from "../design/CanvasHeading.tsx";
 import { connectingRoleOf } from "../design/connectingRole.ts";
 import { ConnectionArrowMarker } from "../design/ConnectionArrow.tsx";
@@ -18,6 +19,7 @@ import { arrowBoxesOf, ConnectionLabel, ConnectionStroke } from "./AreaConnectio
 import { AreaFrame } from "./AreaFrame.tsx";
 import { AreaPalette } from "./AreaPalette.tsx";
 import {
+  EMPTY_CONFIGURATION,
   arrowEndsOf,
   connectElements,
   dropPointFor,
@@ -222,7 +224,24 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
             見出しをドラッグして動かし、枠の右下の角で大きさを変えます
           </span>
         )}
-        <span>{summaryOf(configuration)}</span>
+        <div className="canvas-actions">
+          <span>{summaryOf(configuration)}</span>
+          <ResetDiagramButton
+            disabled={
+              configuration === EMPTY_CONFIGURATION &&
+              !placingKind &&
+              !refusal &&
+              !connectingFrom &&
+              !pendingArrow
+            }
+            onReset={() => {
+              forget();
+              setPlacingKind(null);
+              setRefusal(null);
+              onChange(EMPTY_CONFIGURATION);
+            }}
+          />
+        </div>
       </div>
       <AreaPalette
         placingKind={placingKind}

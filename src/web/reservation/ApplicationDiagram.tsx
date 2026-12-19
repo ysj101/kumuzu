@@ -1,3 +1,4 @@
+import { ResetDiagramButton } from "../design/ResetDiagramButton.tsx";
 import { buyers, methods, type Method } from "../../domain/reservation/sale.ts";
 
 export function ApplicationDiagram({
@@ -12,7 +13,10 @@ export function ApplicationDiagram({
   const end = method === "instant" ? 25 : 75;
   return (
     <section aria-label="申込の構成図">
-      <h2>申込の構成図</h2>
+      <header>
+        <h2>申込の構成図</h2>
+        <ResetDiagramButton disabled={busy || method === null} onReset={() => onChange(null)} />
+      </header>
       <p>受付方式を選ぶと、A・B の申込が同じ受付につながります。申込は A → B の順です。</p>
       <div className="sale-path">
         <div>

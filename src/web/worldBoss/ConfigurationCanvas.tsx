@@ -1,4 +1,4 @@
-import { placePart, removePart } from "./designDraft.ts";
+import { EMPTY_BATTLE_DESIGN, placePart, removePart } from "./designDraft.ts";
 import { CanvasHeading } from "../design/CanvasHeading.tsx";
 import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
 import {
@@ -28,12 +28,20 @@ export const ConfigurationCanvas = ({
   onChange,
 }: ConfigurationCanvasProps) => {
   const connecting = useConnecting(configuration, onChange);
+  const editing = connecting.sourceNodeId || connecting.choice || connecting.refusal;
+  const load = (next: WorldBossConfiguration) => {
+    connecting.cancel();
+    connecting.dismissRefusal();
+    onChange(next);
+  };
   const size = canvasSizeOf({ nodes: [...INITIAL_CONFIGURATION.nodes, ...configuration.nodes] });
 
   return (
     <section className="design-area" aria-label="構成">
       <CanvasHeading
         hint={null}
+        resetDisabled={configuration === EMPTY_BATTLE_DESIGN && !editing}
+        onReset={() => load(EMPTY_BATTLE_DESIGN)}
         nodes={configuration.nodes.length}
         connections={configuration.connections.length}
       />
@@ -51,11 +59,7 @@ export const ConfigurationCanvas = ({
                 ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
             );
         }}
-        onLoad={(loaded) => {
-          connecting.cancel();
-          connecting.dismissRefusal();
-          onChange(loaded);
-        }}
+        onLoad={load}
       />
       {connecting.refusal !== null && (
         <p className="refusal" role="alert">

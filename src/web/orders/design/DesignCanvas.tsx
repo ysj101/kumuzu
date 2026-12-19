@@ -6,6 +6,7 @@ import { PaletteItem } from "../../design/PaletteItem.tsx";
 import { CanvasHeading, EmptyCanvas } from "../../design/CanvasHeading.tsx";
 import { useState } from "react";
 import {
+  EMPTY_DESIGN,
   SERVICE_KIND_LABEL,
   serviceKindSchema,
   type Design,
@@ -87,7 +88,16 @@ export const DesignCanvas = ({
 
   return (
     <section ref={ref} className="design-area" aria-label="構成">
-      <CanvasHeading nodes={design.nodes.length} connections={design.connections.length} />
+      <CanvasHeading
+        nodes={design.nodes.length}
+        connections={design.connections.length}
+        resetDisabled={!design.nodes.length && !connectingFrom && !refusal}
+        onReset={() => {
+          setConnectingFrom(null);
+          setRefusal(null);
+          onChange(EMPTY_DESIGN);
+        }}
+      />
       <div className="palette">
         {serviceKindSchema.options.map((kind) => (
           <PaletteItem
