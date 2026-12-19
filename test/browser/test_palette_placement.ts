@@ -63,6 +63,7 @@ test("世界ボス戦でもスクロールした構成図にDynamoDBを配置で
     const { page } = scene;
     await openInBrowserMode(scene);
     await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    await page.getByRole("button", { name: "対戦例を見る" }).click();
     await page.getByRole("button", { name: "構成を自分で試す" }).click();
     const area = page.getByRole("region", { name: "構成" });
     const viewport = area.locator(".canvas-scroll");

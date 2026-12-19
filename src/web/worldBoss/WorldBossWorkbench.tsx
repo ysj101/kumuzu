@@ -38,10 +38,12 @@ const recordOf = (records: RunRecord[] | null, runId: RunId | null): RunRecord |
 export const WorldBossWorkbench = ({
   onLeave,
   advanced,
+  onExample,
   onExplore,
 }: {
   onLeave: () => void;
   advanced: boolean;
+  onExample: () => void;
   onExplore: () => void;
 }) => {
   const environment = useExecutionEnvironment();
@@ -101,7 +103,7 @@ export const WorldBossWorkbench = ({
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
       <div className="workbench-columns world-boss-columns">
-        <WorldBossBrief>
+        <WorldBossBrief onExample={onExample}>
           <DeclarationForm draft={declaration} onChange={setDeclaration} />
         </WorldBossBrief>
         <ConfigurationCanvas

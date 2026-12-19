@@ -4,7 +4,13 @@ import type { ReactNode } from "react";
 import { WORLD_BOSS_CHALLENGE } from "../../domain/worldBoss/challenge.ts";
 import { LOCAL_COMPONENT_NOTE } from "../../domain/worldBoss/component.ts";
 
-export const WorldBossBrief = ({ children }: { children: ReactNode }) => (
+export const WorldBossBrief = ({
+  children,
+  onExample,
+}: {
+  children: ReactNode;
+  onExample: () => void;
+}) => (
   <aside className="requirement" aria-label="お題の要件">
     <h1 className="requirement-title">
       <StepArt index={0} />
@@ -40,5 +46,8 @@ export const WorldBossBrief = ({ children }: { children: ReactNode }) => (
         が示すのは、構成・流した入力・観察した結果です。
       </p>
     </details>
+    <button type="button" className="quiet" onClick={onExample}>
+      対戦例を見る
+    </button>
   </aside>
 );

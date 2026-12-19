@@ -74,6 +74,7 @@ test("世界ボス戦で端末から受付に線を引く", async () => {
     const { page } = scene;
     await openInBrowserMode(scene);
     await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    await page.getByRole("button", { name: "対戦例を見る" }).click();
     await page.getByRole("button", { name: "構成を自分で試す" }).click();
     const source = page.getByRole("article", { name: "アオイの端末" });
     const target = page.getByRole("article", { name: "受付", exact: true });
