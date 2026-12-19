@@ -236,7 +236,6 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
                   <p>
                     実験では確保から15秒で在庫を戻します。決済失敗と、期限後の成功通知を比べてください。
                   </p>
-                  undefined
                 </aside>
               ) : (
                 <button onClick={openExtended}>追加要件を開く</button>
