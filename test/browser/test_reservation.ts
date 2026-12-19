@@ -95,7 +95,7 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     await page.getByRole("button", { name: "購入権を割り当てる", exact: true }).waitFor();
     assert.equal(await current.locator("tbody tr").count(), 2);
     await click("購入権を割り当てる");
-    await current.getByText(/先着でAだけが決済待ち/).waitFor();
+    await current.getByText(/先着で A だけが決済待ち/).waitFor();
     await click("決済成功");
     await current.getByText(/A の購入が確定/).waitFor();
     await click("追加要件を開く");
@@ -155,7 +155,7 @@ test("#204: 購入権と購入確定の判定を操作後に読み上げる", as
     assert.equal(await assessment.getAttribute("aria-atomic"), "true");
     await click("A・B の申込を受付");
     await click("購入権を割り当てる");
-    await record.getByText(/先着でAだけが決済待ち/).waitFor();
+    await record.getByText(/先着で A だけが決済待ち/).waitFor();
     await click("決済成功");
     await record.getByText(/A の購入が確定/).waitFor();
   });
