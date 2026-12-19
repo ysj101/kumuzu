@@ -21,30 +21,31 @@ type ComponentCardProps = ConnectActions & {
 export const ComponentCard = (props: ComponentCardProps) => {
   const { node, connectingRole } = props;
   const dragHandlers = useCardDrag(node.position, props.onMove);
-  const local = isLocalComponentKind(node.kind);
+  const fixedName = isLocalComponentKind(node.kind);
+  const player = isPlayer(node.kind);
 
   return (
     <article
       className="node-card component-card"
-      data-origin={local ? "local" : "aws"}
+      data-origin={player ? "local" : "aws"}
       id={`boss-card-${node.id}`}
       tabIndex={-1}
       data-connecting={connectingRole}
       data-node-id={node.id}
-      aria-label={local ? node.label : `${COMPONENT_KIND_LABEL[node.kind]} ${node.label}`}
+      aria-label={fixedName ? node.label : `${COMPONENT_KIND_LABEL[node.kind]} ${node.label}`}
       style={{ left: node.position.x, top: node.position.y, width: NODE_WIDTH }}
     >
       <div className="node-handle" {...dragHandlers}>
         <ComponentGlyph kind={node.kind} sizePx={CARD_GLYPH_SIZE_PX} />
-        <span className={local ? "local-title" : undefined}>
-          {local ? node.label : COMPONENT_KIND_LABEL[node.kind]}
+        <span className={fixedName ? "local-title" : undefined}>
+          {fixedName ? node.label : COMPONENT_KIND_LABEL[node.kind]}
         </span>
       </div>
-      {!local && <NameField key={node.label} label={node.label} onRename={props.onRename} />}
+      {!fixedName && <NameField key={node.label} label={node.label} onRename={props.onRename} />}
       <div className="node-actions">
         <ConnectButton {...props} />
-        {isPlayer(node.kind) && <small>攻撃 → 受付</small>}
-        {!isPlayer(node.kind) && <RemoveButton label={node.label} onRemove={props.onRemove} />}
+        {player && <small>攻撃を送信</small>}
+        {!player && <RemoveButton label={node.label} onRemove={props.onRemove} />}
       </div>
     </article>
   );
