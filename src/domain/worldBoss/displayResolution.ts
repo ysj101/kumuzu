@@ -32,7 +32,7 @@ export const DISPLAY_METHOD_LABEL: Record<DisplayMethod, string> = {
 export const DISPLAY_METHOD_SUMMARY: Record<DisplayMethod, string> = {
   reread: "端末の表示は読直しで作ります（各端末が「表示を更新」で確定状態を読み直します）",
   notification:
-    "端末の表示は通知で作ります（確定のたびに通知配送が各端末へ届け、端末は届いた最新バージョンを表示します）",
+    "端末の表示は通知で作ります（確定のたびにAppSync Eventsが各端末へ届け、端末は届いた最新バージョンを表示します）",
 };
 
 export const UNDECLARED_REREAD_NOTE =
@@ -166,7 +166,7 @@ const handOverProblemsOf = (
   }
   const updater = nodeOf(snapshot, route.updaterNodeId);
   const fromUpdater = handOvers.some((line) => line.sourceNodeId === route.updaterNodeId);
-  const missing = `${nameOf(updater)}から${nameOf(notifier)}への${HAND_OVER}がありません。この構成で HP を確定するのは${nameOf(updater)}なので、ここから通知配送へ渡します`;
+  const missing = `${nameOf(updater)}から${nameOf(notifier)}への${HAND_OVER}がありません。この構成で HP を確定するのは${nameOf(updater)}なので、ここから${nameOf(notifier)}へ渡します`;
   return [
     ...(fromUpdater ? [] : [problemAt("missingConnection", route.updaterNodeId, missing)]),
     ...handOvers

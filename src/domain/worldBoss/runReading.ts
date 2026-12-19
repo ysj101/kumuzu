@@ -31,13 +31,13 @@ const NO_INAPPLICABLE_STEP = "なし";
 const SEPARATOR = "／";
 
 const MODE_DETAIL: Record<ResolvedExecution["mode"], string> = {
-  sync: "受付が確定結果を待って応答",
-  async: "受付はキューへの登録で応答し、集計ワーカーが確定",
+  sync: "Lambda（受付）が確定結果を待って応答",
+  async: "Lambda（受付）はSQSへの登録で応答し、Lambda（集計）が確定",
 };
 
 const DISPLAY_DETAIL: Record<ResolvedExecution["display"]["method"], string> = {
   reread: "各端末が確定状態を読み直す",
-  notification: "通知配送が届けた最新バージョンを表示",
+  notification: "AppSync Eventsが届けた最新バージョンを表示",
 };
 
 // 端末に返った応答の読み方。確定を待った応答か、受付済みかを区別する

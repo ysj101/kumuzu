@@ -103,12 +103,12 @@ test("構成の違いは、実行の形・表示の作り方・図の線の差�
   assert.match(rowOf(comparison, "configuration", /実行の形/).right.text, /^非同期（/);
   assert.equal(comparison.sameConfiguration, false);
   assert.deepEqual(comparison.lineDifferences.onlyInLeft, [
-    "「受付」から「boss-state」への「HP を条件付き更新」",
+    "「Lambda（受付）」から「boss-state」への「HP を条件付き更新」",
   ]);
   assert.deepEqual(comparison.lineDifferences.onlyInRight.toSorted(), [
-    "「attack-queue」から「集計ワーカー」への「格納された攻撃を受信」",
-    "「受付」から「attack-queue」への「受理した攻撃を格納」",
-    "「集計ワーカー」から「boss-state」への「HP を条件付き更新」",
+    "「Lambda（受付）」から「attack-queue」への「受理した攻撃を格納」",
+    "「Lambda（集計）」から「boss-state」への「HP を条件付き更新」",
+    "「attack-queue」から「Lambda（集計）」への「格納された攻撃を受信」",
   ]);
 });
 

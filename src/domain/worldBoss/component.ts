@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { PLAYER_LABEL, type PlayerId } from "./player.ts";
 
-// 教材が提供するローカル処理。AWS のサービスや広域ネットワークを再現したものではない
+// 端末と、アプリ内で動作を再現する Lambda・AppSync Events。各役割は1個まで。
 export const localComponentKindSchema = z.enum([
   "aoiTerminal",
   "renTerminal",
@@ -29,9 +29,9 @@ export const TERMINAL_KIND_OF_PLAYER: Record<PlayerId, LocalComponentKind> = {
 export const COMPONENT_KIND_LABEL: Record<ComponentKind, string> = {
   aoiTerminal: `${PLAYER_LABEL.aoi}の端末`,
   renTerminal: `${PLAYER_LABEL.ren}の端末`,
-  reception: "受付",
-  tallyWorker: "集計ワーカー",
-  notifier: "通知配送",
+  reception: "Lambda（受付）",
+  tallyWorker: "Lambda（集計）",
+  notifier: "AppSync Events",
   dynamoDbTable: "DynamoDB テーブル",
   sqsQueue: "SQS キュー",
 };

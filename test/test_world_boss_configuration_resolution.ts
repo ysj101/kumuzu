@@ -71,13 +71,13 @@ test("使わない部品が図に置かれていても、同期構成として�
 
 test("参照の同期構成から線を 1 本ずつ外すと、その線が出るはずの端点が示される", () => {
   const cases: [string, string, string, RegExp][] = [
-    [AOI, RECEPTION, AOI, /「アオイの端末」から「受付」への「攻撃を送る」がありません/],
-    [REN, RECEPTION, REN, /「レンの端末」から「受付」への「攻撃を送る」がありません/],
+    [AOI, RECEPTION, AOI, /「アオイの端末」から「Lambda（受付）」への「攻撃を送る」がありません/],
+    [REN, RECEPTION, REN, /「レンの端末」から「Lambda（受付）」への「攻撃を送る」がありません/],
     [
       RECEPTION,
       TABLE,
       RECEPTION,
-      /「受付」から「DynamoDB テーブル」への「HP を条件付き更新」がありません$/,
+      /「Lambda（受付）」から「DynamoDB テーブル」への「HP を条件付き更新」がありません$/,
     ],
   ];
 
@@ -138,25 +138,25 @@ test("参照の非同期構成は、キューと集計ワーカーを通す非�
 
 test("参照の非同期構成から線を 1 本ずつ外すと、その線が出るはずの端点が示される", () => {
   const cases: [string, string, string, RegExp][] = [
-    [AOI, RECEPTION, AOI, /「アオイの端末」から「受付」への「攻撃を送る」がありません/],
-    [REN, RECEPTION, REN, /「レンの端末」から「受付」への「攻撃を送る」がありません/],
+    [AOI, RECEPTION, AOI, /「アオイの端末」から「Lambda（受付）」への「攻撃を送る」がありません/],
+    [REN, RECEPTION, REN, /「レンの端末」から「Lambda（受付）」への「攻撃を送る」がありません/],
     [
       RECEPTION,
       ASYNC_QUEUE,
       RECEPTION,
-      /「受付」から「SQS キュー」への「受理した攻撃を格納」がありません$/,
+      /「Lambda（受付）」から「SQS キュー」への「受理した攻撃を格納」がありません$/,
     ],
     [
       ASYNC_QUEUE,
       WORKER,
       ASYNC_QUEUE,
-      /「attack-queue」から「集計ワーカー」への「格納された攻撃を受信」がありません$/,
+      /「attack-queue」から「Lambda（集計）」への「格納された攻撃を受信」がありません$/,
     ],
     [
       WORKER,
       TABLE,
       WORKER,
-      /「集計ワーカー」から「DynamoDB テーブル」への「HP を条件付き更新」がありません$/,
+      /「Lambda（集計）」から「DynamoDB テーブル」への「HP を条件付き更新」がありません$/,
     ],
   ];
 
@@ -191,7 +191,7 @@ test("非同期の線が 1 本だけの構成は、残りの線が出るはず�
   assert.match(problems[0]?.message ?? "", /パレットから「SQS キュー」を置いてつなぎます$/);
   assert.match(
     problems[1]?.message ?? "",
-    /「SQS キュー」から「集計ワーカー」への「格納された攻撃を受信」がありません$/,
+    /「SQS キュー」から「Lambda（集計）」への「格納された攻撃を受信」がありません$/,
   );
 });
 
@@ -260,7 +260,7 @@ test("受付が格納するキューと集計ワーカーが読むキューが�
   );
   assert.match(
     problems[0]?.message ?? "",
-    /「集計ワーカー」は「attack-queue-1」から受信しています/,
+    /「Lambda（集計）」は「attack-queue-1」から受信しています/,
   );
 });
 
@@ -289,7 +289,10 @@ test("実行の形ごとに、図がどう実行されるかの説明がある",
 });
 
 test("ローカル処理部品が欠けた構成の解決は、どの部品が無いかを含むエラーになる", () => {
-  assert.throws(() => resolveConfiguration({ nodes: [], connections: [] }), /「受付」がありません/);
+  assert.throws(
+    () => resolveConfiguration({ nodes: [], connections: [] }),
+    /「Lambda（受付）」がありません/,
+  );
 });
 
 test("スナップショットは座標と線の ID を含まず、要素の並び順によらない", () => {

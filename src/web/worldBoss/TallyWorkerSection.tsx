@@ -67,7 +67,8 @@ export const TallyWorkerSection = ({ run, onOperated }: TallyWorkerSectionProps)
   return (
     <section className="run-section" aria-labelledby="tally-worker-heading">
       <h2 id="tally-worker-heading">
-        集計ワーカー（{OBSERVATION_SOURCE_LABEL.experimentRig}で停止・再開）
+        {COMPONENT_KIND_LABEL.tallyWorker} の集計ワーカー（{OBSERVATION_SOURCE_LABEL.experimentRig}
+        で停止・再開）
       </h2>
       <QueueBindingNote run={run} />
       <WorkerFact status={worker.status} />

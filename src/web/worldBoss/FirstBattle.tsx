@@ -1,3 +1,4 @@
+import { COMPONENT_KIND_LABEL } from "../../domain/worldBoss/component.ts";
 import { useState } from "react";
 import { WORLD_BOSS_CHALLENGE } from "../../domain/worldBoss/challenge.ts";
 import { resolveConfiguration } from "../../domain/worldBoss/configurationResolution.ts";
@@ -115,7 +116,7 @@ const Route = ({ queued, record }: { queued: boolean; record: RunRecord | null }
   return (
     <div className="lesson-route">
       <NodeResult
-        title="受付"
+        title={COMPONENT_KIND_LABEL.reception}
         kind="reception"
         description={queued ? "登録を待って応答" : "更新を待って応答"}
         status={queued ? (sent ? "受付済み" : "未確認") : confirmed ? "命中確定" : "未確認"}
@@ -133,7 +134,7 @@ const Route = ({ queued, record }: { queued: boolean; record: RunRecord | null }
           />
           <Link>受信</Link>
           <NodeResult
-            title="集計処理"
+            title={COMPONENT_KIND_LABEL.tallyWorker}
             kind="tallyWorker"
             description="HPを計算"
             status={
@@ -226,7 +227,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
           <Route queued={queued} record={record} />
           <p className="hint">
             {record && !(extended && race) && <code>{AOI_FIRST_ATTACK_ID} </code>}
-            部品を選ぶと実行記録が開きます。集計を止めると、ゲーム側のHP計算だけが止まります。
+            部品を選ぶと実行記録が開きます。Lambdaの処理はアプリ内で再現します。
           </p>
         </section>
         <div className="lesson-controls" aria-live="polite">
@@ -299,13 +300,13 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
               </thead>
               <tbody>
                 <tr>
-                  <th>受付 → DynamoDB</th>
+                  <th>Lambda（受付） → DynamoDB</th>
                   <td>{attackResponseReadingOf(direct, AOI_FIRST_ATTACK_ID).text}</td>
                   <td>{savedState(direct)}</td>
                   <td>停止なし</td>
                 </tr>
                 <tr>
-                  <th>受付 → SQS → 集計 → DynamoDB</th>
+                  <th>Lambda（受付） → SQS → Lambda（集計） → DynamoDB</th>
                   <td>{attackResponseReadingOf(paused, AOI_FIRST_ATTACK_ID).text}</td>
                   <td>{savedState(paused)}</td>
                   <td>{savedState(resumed)}</td>

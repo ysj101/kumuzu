@@ -1,3 +1,4 @@
+import { COMPONENT_KIND_LABEL } from "./component.ts";
 import { z } from "zod";
 
 export const observationPointSchema = z.enum([
@@ -50,9 +51,9 @@ export type ObservationSource = z.infer<typeof observationSourceSchema>;
 export const OBSERVATION_SOURCE_LABEL: Record<ObservationSource, string> = {
   terminal: "端末",
   experimentRig: "実験装置",
-  reception: "受付",
-  worker: "集計ワーカー",
-  notifier: "通知配送",
+  reception: COMPONENT_KIND_LABEL.reception,
+  worker: COMPONENT_KIND_LABEL.tallyWorker,
+  notifier: COMPONENT_KIND_LABEL.notifier,
   sqs: "SQS",
   database: "DB",
 };

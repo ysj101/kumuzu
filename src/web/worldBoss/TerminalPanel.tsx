@@ -41,7 +41,7 @@ const ReceivedNote = ({ reading }: { reading: TerminalReading }) => (
 
 const DISPLAY_METHOD_NOTE: Record<TerminalDisplaySetup["method"], string> = {
   reread: "「表示を更新」で、この端末が確定状態を読み直す",
-  notification: "通知配送から届いた最新バージョンを表示する",
+  notification: "AppSync Eventsから届いた最新バージョンを表示する",
 };
 
 // この実行で、この端末の表示がどう作られるか

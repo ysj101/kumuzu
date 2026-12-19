@@ -290,11 +290,11 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
     await page.getByRole("button", { name: /アオイの端末.*攻撃を送る/ }).click();
     assert.ok(await aoi.evaluate((el) => el === document.activeElement));
     await problems.click();
-    await page.getByRole("button", { name: "受付", exact: true }).press("Enter");
+    await page.getByRole("button", { name: "Lambda（受付）", exact: true }).press("Enter");
     await connect.press("Enter");
     await page.getByText("接続先を選択").waitFor();
     const target = page
-      .getByRole("article", { name: "受付", exact: true })
+      .getByRole("article", { name: "Lambda（受付）", exact: true })
       .getByRole("button", { name: "ここへつなぐ" });
     await target.press("Enter");
     await page.getByText(/接続不足 2件/).waitFor();
@@ -328,7 +328,7 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
     await page.getByText(/接続不足 1件/).waitFor();
     await page.getByRole("button", { name: "DynamoDB テーブル" }).click();
     await page
-      .getByRole("article", { name: "受付", exact: true })
+      .getByRole("article", { name: "Lambda（受付）", exact: true })
       .getByRole("button", { name: "つなぐ" })
       .click();
     await page
@@ -341,17 +341,17 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
   });
 });
 
-test("「最後の一撃は誰のもの？」でゲーム側とAWSの部品の役割を必要なときに読める", async () => {
+test("「最後の一撃は誰のもの？」でAWSサービスの役割を必要なときに読める", async () => {
   await inBrowser("boss-roles", async ({ page, origin }) => {
     await page.goto(origin + "/challenges/world-boss/design/?mode=browser");
     const help = page.getByText("部品の役割", { exact: true });
     await help.waitFor();
-    const role = page.getByText("HPの変化を端末に知らせます。");
+    const role = page.getByText("HPの更新を購読中の端末に配信します。");
     assert.equal(await role.isVisible(), false);
     await help.click();
     await role.waitFor();
     const brief = await page.getByRole("complementary", { name: "お題の要件" }).innerText();
-    assert.match(brief, /ゲーム側の処理/);
+    assert.match(brief, /LambdaとAppSync Eventsの動作はアプリ内で再現/);
     assert.match(brief, /AWSサービス/);
     assert.doesNotMatch(await page.locator(".world-boss-columns").innerText(), /教材/);
   });
