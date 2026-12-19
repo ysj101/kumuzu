@@ -1,0 +1,103 @@
+import type { Assessment, AssessmentStatus } from "../assessment.ts";
+import { confirmedSnapshotSchema, type ConfirmedSnapshot } from "./bossState.ts";
+import { latestConfirmedObservationOf } from "./confirmedObservation.ts";
+import type { ExperimentStep } from "./experimentProcedure.ts";
+import { observationLogSchema, type ObservationEvent } from "./observationEvent.ts";
+import type { WorldBossRun } from "./run.ts";
+import { executionOfRun } from "./stepApplicability.ts";
+import { terminalReadingOf } from "./terminalDisplayLog.ts";
+
+export type WorldBossAssessmentKind = "free";
+export type AssessmentRecord = {
+  observations: ObservationEvent[];
+  executedSteps: ExperimentStep[];
+};
+
+export const WORLD_BOSS_CRITERIA: Record<WorldBossAssessmentKind, string> = {
+  free: "最新のDBと両端末がHP 0、決定打は1件で勝者と攻撃IDが一致する",
+};
+
+const winnerMatches = (snapshot: ConfirmedSnapshot): boolean => {
+  const decisive = snapshot.attackResults.filter((r) => r.outcome === "hitConfirmed" && r.decisive);
+  const hit = decisive[0];
+  return (
+    snapshot.boss.confirmedHp === 0 &&
+    decisive.length === 1 &&
+    snapshot.boss.lastHit?.decisiveAttackId === hit?.attackId &&
+    snapshot.boss.lastHit?.winnerPlayerId === hit?.playerId
+  );
+};
+
+export const assessWorldBoss = (
+  run: WorldBossRun,
+  record: AssessmentRecord | null,
+  kind: WorldBossAssessmentKind,
+): Assessment => {
+  const result = (status: AssessmentStatus, reason: string, nextAction?: string): Assessment => ({
+    id: `world-boss-${kind}`,
+    title: WORLD_BOSS_CRITERIA[kind],
+    status,
+    reason,
+    ...(nextAction ? { nextAction } : {}),
+  });
+  const missing = (reason: string) =>
+    result("unobserved", reason, "同じ実行で必要な操作を行い、確定状態を観察してください。");
+  const mismatch = (reason: string) =>
+    result("unmet", reason, "観測履歴と構成を確認し、条件をそろえて新しく実行してください。");
+  const execution = executionOfRun(run.configuration);
+  if (!execution) return missing("実行開始時の構成を解決できません。");
+  if (!record) return missing("この実行の観測記録を読み出していません。");
+  const parsed = observationLogSchema.safeParse(record.observations);
+  if (!parsed.success || record.observations.some((e) => e.runId !== run.runId))
+    return missing("実行IDまたは観測番号が一致しない記録は使えません。");
+  const events = record.observations.toSorted((a, b) => a.sequence - b.sequence);
+  const read = latestConfirmedObservationOf(events);
+  if (read.status !== "observed")
+    return missing(
+      read.status === "readFailed" ? `最新のDB読出しに失敗：${read.reason}` : "DBは未読です。",
+    );
+  if (read.laterObservationCount !== 0)
+    return missing("DB読出し後に操作があり、確定状態が古くなっています。");
+  const snapshot = read.confirmed;
+  if (!confirmedSnapshotSchema.safeParse(snapshot).success)
+    return mismatch("勝者と決定打の記録が一致しません。");
+  const { boss } = snapshot;
+  const players = ["aoi", "ren"] as const;
+  const terminalsAt = (sequence: number) =>
+    players.map((player) =>
+      terminalReadingOf(
+        run.initialHp,
+        events.filter((e) => e.sequence <= sequence),
+        player,
+      ),
+    );
+  const displaysMatch = (hp: number) => {
+    const terminals = terminalsAt(Infinity);
+    if (terminals.some((t) => t.failedRefresh || t.reflectedAtSequence === null))
+      return missing("両端末の表示を正常に観察できていません。");
+    if (
+      terminals.some(
+        (t) => t.display.displayedHp !== hp || t.display.lastReceivedVersion !== boss.stateVersion,
+      )
+    )
+      return result(
+        "unmet",
+        "DBと両端末のHPまたは状態バージョンが一致していません。",
+        "両端末の「表示を更新」、または保留した通知の解放を行ってください。",
+      );
+    return null;
+  };
+  const finish = (valid: boolean, reason: string) =>
+    valid
+      ? result("achieved", `実行 ${run.runId}・DB観測 #${read.sequence}：${reason}`)
+      : mismatch(reason);
+  if (kind === "free") {
+    if (boss.confirmedHp !== 0)
+      return missing("討伐前です。HP 0になった後で確定状態を観察してください。");
+    return (
+      displaysMatch(0) ??
+      finish(winnerMatches(snapshot), "HP共有と唯一の決定打・勝者を照合しました。")
+    );
+  }
+  return missing("必要な観測が不足しています。");
+};
