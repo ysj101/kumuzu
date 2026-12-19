@@ -15,7 +15,7 @@ AWSアカウントの登録やインストールは不要です。「お題を�
 <details>
 <summary>開発者向けの起動手順と資料</summary>
 
-Node.js 24以上、pnpm、Dockerが必要です。[mise](https://mise.jdx.dev/) を使う場合は、`mise.toml` を確認してから `mise trust` と `mise install` を実行してください。
+Node.js 26以上、pnpm、Dockerが必要です。[mise](https://mise.jdx.dev/) を使う場合は、`mise.toml` を確認してから `mise trust` と `mise install` を実行してください。
 
 ```bash
 pnpm install

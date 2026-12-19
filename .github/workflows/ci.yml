@@ -14,7 +14,7 @@ concurrency:
 
 env:
   PNPM_VERSION: 10.30.2
-  NODE_VERSION: 24
+  NODE_VERSION: 26
 
 jobs:
   checks:
