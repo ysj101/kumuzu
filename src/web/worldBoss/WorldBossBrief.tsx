@@ -6,16 +6,20 @@ import { ComponentGlyph } from "./ComponentGlyph.tsx";
 import { COMPONENT_KIND_LABEL } from "../../domain/worldBoss/component.ts";
 
 const roles = [
-  ["reception", "攻撃を受け取り、端末に返事をします。"],
-  ["tallyWorker", "受け付けた攻撃を後から集計し、HPと勝者を確定します。"],
-  ["notifier", "HPの変化を端末に知らせます。"],
+  ["reception", "関数URLで攻撃を受け取り、端末に応答します。"],
+  ["tallyWorker", "SQSから届いた攻撃でHPと勝者を確定します。"],
+  ["notifier", "HPの更新を購読中の端末に配信します。"],
+  ["dynamoDbTable", "HPと勝者を保存します。"],
+  ["sqsQueue", "集計待ちの攻撃を預かります。"],
 ] as const;
 
 export const WorldBossBrief = ({
   children,
+  assessment,
   onExample,
 }: {
   children: ReactNode;
+  assessment: ReactNode;
   onExample: () => void;
 }) => (
   <aside className="requirement" aria-label="お題の要件">
@@ -28,6 +32,7 @@ export const WorldBossBrief = ({
       <li>全員でHPを共有</li>
       <li>最後の一撃は1人だけ</li>
     </ul>
+    {assessment}
     <details>
       <summary>追加条件</summary>
       <ul>
@@ -43,7 +48,7 @@ export const WorldBossBrief = ({
     <details>
       <summary>部品の役割</summary>
       <p>端末は攻撃を送り、ボスのHPを表示します。</p>
-      <h2 className="requirement-heading">ゲーム側の処理</h2>
+      <h2 className="requirement-heading">AWSサービス</h2>
       <dl className="part-roles">
         {roles.map(([kind, description]) => (
           <div key={kind}>
@@ -55,13 +60,11 @@ export const WorldBossBrief = ({
           </div>
         ))}
       </dl>
-      <h2 className="requirement-heading">AWSサービス</h2>
-      <p>DynamoDBはデータを保存し、SQSは処理待ちのメッセージを預かります。</p>
       <p className="requirement-note">
-        どちらもエミュレーターで動きます。テーブル <code>{WORLD_BOSS_TABLE_NAME}</code>{" "}
-        には実行IDごとに記録します。
+        LambdaとAppSync
+        Eventsの動作はアプリ内で再現します。DynamoDBとSQSはエミュレーターで動きます。テーブル{" "}
+        <code>{WORLD_BOSS_TABLE_NAME}</code> には実行IDごとに記録します。
       </p>
-      <p className="requirement-note">結果を見て、自分の要件を満たしたか判断してください。</p>
     </details>
     <button type="button" className="quiet" onClick={onExample}>
       対戦例を見る

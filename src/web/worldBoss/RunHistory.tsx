@@ -111,7 +111,7 @@ const RunRow = (props: RowProps) => {
       <td>
         <RunIdCode runId={run.runId} />
         <span className="run-state">{run.endedAt === null ? "進行中" : "終了"}</span>
-        {active && <span className="run-state">下に表示中</span>}
+        {active && <span className="run-state">表示中</span>}
       </td>
       <td data-configuration-summary>{configurationSummaryOf(record) ?? "解決できません"}</td>
       <td>{run.initialHp}</td>

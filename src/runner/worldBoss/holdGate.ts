@@ -19,7 +19,7 @@ import type {
 import type { ExperimentStep, HoldPoint } from "../../domain/worldBoss/experimentProcedure.ts";
 import type { UnnumberedObservation } from "../../domain/worldBoss/observationEvent.ts";
 import { rememberStep } from "./experimentRig.ts";
-import { receiveAttack } from "./attackReception.ts";
+import { invokeReceptionLambda } from "./receptionLambda.ts";
 import {
   failureOf,
   type RunAlreadyEnded,
@@ -74,7 +74,11 @@ const deliverToReception = async (
   dependencies: WorldBossDependencies,
   { runId, ...submitted }: Attack,
 ): Promise<SubmitAttackResponse> => {
-  const response = await receiveAttack(dependencies, runId, submitted);
+  const response = await invokeReceptionLambda(dependencies, runId, {
+    requestContext: { http: { method: "POST" } },
+    body: JSON.stringify(submitted),
+  });
+  if (response.status === "invalidRequest") return { status: "failed", reason: response.error };
   if (response.status === "unknownRun" || response.status === "runEnded") {
     return {
       status: "failed",

@@ -11,12 +11,17 @@ import {
   type SnapshotNode,
 } from "./configurationLines.ts";
 import type { ConfigurationProblem } from "./configurationResolution.ts";
-import { playerIdSchema } from "./player.ts";
+import { playerIdSchema, type PlayerId } from "./player.ts";
 
 // 端末の表示の作り方。declared が false の読直しは、表示の線を 1 本も描いていない図の既定
 export type TerminalDisplaySetup =
   | { method: "reread"; declared: boolean }
-  | { method: "notification"; notifierNodeId: string; publisherNodeId: string };
+  | {
+      method: "notification";
+      notifierNodeId: string;
+      publisherNodeId: string;
+      subscribers: PlayerId[];
+    };
 export type DisplayMethod = TerminalDisplaySetup["method"];
 
 export const DISPLAY_METHOD_LABEL: Record<DisplayMethod, string> = {
@@ -27,7 +32,7 @@ export const DISPLAY_METHOD_LABEL: Record<DisplayMethod, string> = {
 export const DISPLAY_METHOD_SUMMARY: Record<DisplayMethod, string> = {
   reread: "端末の表示は読直しで作ります（各端末が「表示を更新」で確定状態を読み直します）",
   notification:
-    "端末の表示は通知で作ります（確定のたびに通知配送が各端末へ届け、端末は届いた最新バージョンを表示します）",
+    "端末の表示は通知で作ります（確定のたびにAppSync Eventsが各端末へ届け、端末は届いた最新バージョンを表示します）",
 };
 
 export const UNDECLARED_REREAD_NOTE =
@@ -42,7 +47,12 @@ export type DisplayResolution = {
   problems: ConfigurationProblem[];
 };
 
-type TerminalLines = { terminal: SnapshotNode; reads: SnapshotConnection[]; notified: boolean };
+type TerminalLines = {
+  playerId: PlayerId;
+  terminal: SnapshotNode;
+  reads: SnapshotConnection[];
+  notified: boolean;
+};
 type DisplayLines = {
   notifier: SnapshotNode;
   terminals: TerminalLines[];
@@ -62,6 +72,7 @@ const displayLinesOf = (snapshot: Snapshot): DisplayLines => {
   const terminals = playerIdSchema.options.map((playerId) => {
     const terminal = localNodeOf(snapshot, TERMINAL_KIND_OF_PLAYER[playerId]);
     return {
+      playerId,
       terminal,
       reads: linesFrom(snapshot, terminal.id, "readConfirmedState"),
       notified: notifiedNodeIds.includes(terminal.id),
@@ -155,7 +166,7 @@ const handOverProblemsOf = (
   }
   const updater = nodeOf(snapshot, route.updaterNodeId);
   const fromUpdater = handOvers.some((line) => line.sourceNodeId === route.updaterNodeId);
-  const missing = `${nameOf(updater)}から${nameOf(notifier)}への${HAND_OVER}がありません。この構成で HP を確定するのは${nameOf(updater)}なので、ここから通知配送へ渡します`;
+  const missing = `${nameOf(updater)}から${nameOf(notifier)}への${HAND_OVER}がありません。この構成で HP を確定するのは${nameOf(updater)}なので、ここから${nameOf(notifier)}へ渡します`;
   return [
     ...(fromUpdater ? [] : [problemAt("missingConnection", route.updaterNodeId, missing)]),
     ...handOvers
@@ -179,6 +190,9 @@ const notificationOf = (
       method: "notification",
       notifierNodeId: notifier.id,
       publisherNodeId: route.updaterNodeId,
+      subscribers: lines.terminals
+        .filter(({ notified }) => notified)
+        .map(({ playerId }) => playerId),
     },
     problems,
   };

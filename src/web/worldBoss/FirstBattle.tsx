@@ -1,3 +1,4 @@
+import { COMPONENT_KIND_LABEL } from "../../domain/worldBoss/component.ts";
 import { useState } from "react";
 import { WORLD_BOSS_CHALLENGE } from "../../domain/worldBoss/challenge.ts";
 import { resolveConfiguration } from "../../domain/worldBoss/configurationResolution.ts";
@@ -115,7 +116,7 @@ const Route = ({ queued, record }: { queued: boolean; record: RunRecord | null }
   return (
     <div className="lesson-route">
       <NodeResult
-        title="受付"
+        title={COMPONENT_KIND_LABEL.reception}
         kind="reception"
         description={queued ? "登録を待って応答" : "更新を待って応答"}
         status={queued ? (sent ? "受付済み" : "未確認") : confirmed ? "命中確定" : "未確認"}
@@ -133,7 +134,7 @@ const Route = ({ queued, record }: { queued: boolean; record: RunRecord | null }
           />
           <Link>受信</Link>
           <NodeResult
-            title="集計処理"
+            title={COMPONENT_KIND_LABEL.tallyWorker}
             kind="tallyWorker"
             description="HPを計算"
             status={
@@ -224,10 +225,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
             </span>
           </header>
           <Route queued={queued} record={record} />
-          <p className="hint">
-            {record && !(extended && race) && <code>{AOI_FIRST_ATTACK_ID} </code>}
-            部品を選ぶと実行記録が開きます。集計を止めると、ゲーム側のHP計算だけが止まります。
-          </p>
+          <p className="hint">部品を開くと実行記録を確認できます。</p>
         </section>
         <div className="lesson-controls" aria-live="polite">
           {trouble ? (
@@ -250,17 +248,6 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
             </>
           ) : (
             <>
-              <p>
-                {insert
-                  ? "HPの更新を待たずに応答するには、処理待ちの攻撃をどこに置きますか？"
-                  : !queued
-                    ? "アオイの攻撃を1件送り、受付が何を待ってから応答するか確かめましょう。"
-                    : !paused
-                      ? "HPを1に戻し、集計処理を止めてから同じ攻撃を送ります。"
-                      : !resumed
-                        ? "受付の応答と保存されたHPを確認し、攻撃を送り直さずに集計を再開しましょう。"
-                        : "すぐに勝者を知らせたい場合、どちらの構成を選びますか？"}
-              </p>
               {insert ? (
                 <button onClick={() => setConfiguration(REFERENCE_ASYNC_CONFIGURATION)}>
                   受付の後にSQSを追加
@@ -299,13 +286,13 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
               </thead>
               <tbody>
                 <tr>
-                  <th>受付 → DynamoDB</th>
+                  <th>Lambda（受付） → DynamoDB</th>
                   <td>{attackResponseReadingOf(direct, AOI_FIRST_ATTACK_ID).text}</td>
                   <td>{savedState(direct)}</td>
                   <td>停止なし</td>
                 </tr>
                 <tr>
-                  <th>受付 → SQS → 集計 → DynamoDB</th>
+                  <th>Lambda（受付） → SQS → Lambda（集計） → DynamoDB</th>
                   <td>{attackResponseReadingOf(paused, AOI_FIRST_ATTACK_ID).text}</td>
                   <td>{savedState(paused)}</td>
                   <td>{savedState(resumed)}</td>
@@ -318,9 +305,6 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
             {extended && (
               <>
                 <h2>発展課題 2人が同時に攻撃したら？</h2>
-                <p>
-                  今の構成でアオイとレンの攻撃を同時に受付へ送り、押した順と確定した順を調べます。
-                </p>
                 <button disabled={busy || !!trouble} onClick={() => void execute()}>
                   2人の攻撃を同時に送る
                 </button>

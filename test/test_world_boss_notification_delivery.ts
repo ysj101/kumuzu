@@ -14,7 +14,10 @@ import {
 import type { TerminalDisplay } from "../src/domain/worldBoss/terminalDisplay.ts";
 import { terminalReadingOf } from "../src/domain/worldBoss/terminalDisplayLog.ts";
 import { initialTerminalDisplayOf } from "../src/domain/worldBoss/terminalDisplayProgress.ts";
-import { deliverToTerminal } from "../src/runner/worldBoss/notificationDelivery.ts";
+import {
+  deliverToTerminal,
+  notifyConfirmedState,
+} from "../src/runner/worldBoss/notificationDelivery.ts";
 import {
   holdNotifications,
   readNotificationStatus,
@@ -83,6 +86,15 @@ const pointsOf = (log: ObservationLog): unknown[] =>
 
 const notificationPointsOf = (log: ObservationLog): unknown[] =>
   pointsOf(log.filter((event) => event.point.startsWith("notification")));
+
+test("AppSync Eventsは構成図で接続したLambdaからの更新だけを配信する", async () => {
+  const { dependencies, runId } = await notifiedExperiment();
+  const confirmed = await pressFromTerminal(dependencies, runId, REN_ATTACK);
+  assert.equal(confirmed.status, "confirmed");
+  const before = dependencies.observations.read(runId).length;
+  notifyConfirmedState(dependencies, runId, "worker", confirmed);
+  assert.equal(dependencies.observations.read(runId).length, before);
+});
 
 test("通知の構成では、確定のたびに通知配送が二人の端末へ更新を届け、端末が見せた内容が残る", async () => {
   const { dependencies, runId } = await notifiedExperiment();

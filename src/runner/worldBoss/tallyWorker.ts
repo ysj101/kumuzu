@@ -1,9 +1,8 @@
 import type { RunId } from "../../domain/worldBoss/attack.ts";
-import { attackOfMessageBody } from "../../domain/worldBoss/attackMessage.ts";
-import { runFailureReasonOf } from "../../domain/worldBoss/runFailureReason.ts";
+import { invokeTallyLambda } from "./tallyLambda.ts";
 import { describeError } from "../describeError.ts";
 import type { HeldMessage, MessagingGateway } from "../messagingGateway.ts";
-import { confirmAndRecord, type ConfirmationDependencies } from "./attackReception.ts";
+import type { ConfirmationDependencies } from "./attackReception.ts";
 
 // 中断すれば止められるので、待ち受けは長くてよい。エミュレーターへの要求の時間切れよりは短くする
 export const RECEIVE_WAIT_SECONDS = 5;
@@ -22,49 +21,25 @@ export type TallyCycleReport =
   | { outcome: "receiveFailed"; trouble: string }
   | { outcome: "troubled"; trouble: string };
 
-const NO_TROUBLE = null;
-
-// 確定できた攻撃のメッセージだけを消す。確定できなかった攻撃は消さず、再配信でもう一度確定を試みる
-const confirmThenDelete = async (
-  dependencies: TallyCycleDependencies,
-  { runId, queueUrl }: TallyQueue,
-  message: HeldMessage,
-): Promise<string | null> => {
-  const reading = attackOfMessageBody(message.body, runId);
-  if (!reading.readable) {
-    await dependencies.gateway.deleteMessage(queueUrl, message.receiptHandle);
-    return `読めないメッセージ ${message.messageId} を破棄しました: ${reading.reason}`;
-  }
-  const response = await confirmAndRecord(dependencies, reading.attack, "worker");
-  if (response.status !== "confirmed") {
-    return `攻撃 ${reading.attack.attackId} を確定できなかったので、メッセージ ${message.messageId} を削除せず再配信に任せます: ${runFailureReasonOf(response)}`;
-  }
-  await dependencies.gateway.deleteMessage(queueUrl, message.receiptHandle);
-  return NO_TROUBLE;
-};
-
-const troubleOfMessage = async (
-  dependencies: TallyCycleDependencies,
-  queue: TallyQueue,
-  message: HeldMessage,
-): Promise<string | null> => {
-  try {
-    return await confirmThenDelete(dependencies, queue, message);
-  } catch (error) {
-    return `メッセージ ${message.messageId} を削除できませんでした。再配信されます: ${describeError(error)}`;
-  }
-};
-
+// SQSのイベントソースマッピングを模擬し、再試行が必要な項目だけを残す。
 const settleInOrder = async (
   dependencies: TallyCycleDependencies,
-  queue: TallyQueue,
+  { runId, queueUrl }: TallyQueue,
   messages: HeldMessage[],
 ): Promise<string[]> => {
-  const troubles: string[] = [];
+  if (!messages.length) return [];
+  const { batchItemFailures, troubles } = await invokeTallyLambda(dependencies, runId, {
+    Records: messages,
+  });
+  const retry = new Set(batchItemFailures.map((item) => item.itemIdentifier));
   for (const message of messages) {
-    const trouble = await troubleOfMessage(dependencies, queue, message);
-    if (trouble !== NO_TROUBLE) {
-      troubles.push(trouble);
+    if (retry.has(message.messageId)) continue;
+    try {
+      await dependencies.gateway.deleteMessage(queueUrl, message.receiptHandle);
+    } catch (error) {
+      troubles.push(
+        `メッセージ ${message.messageId} を削除できませんでした。再配信されます: ${describeError(error)}`,
+      );
     }
   }
   return troubles;

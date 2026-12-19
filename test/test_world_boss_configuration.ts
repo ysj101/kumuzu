@@ -107,7 +107,7 @@ test("操作は、決まった端点の組にだけ引ける", () => {
 test("引けない組には理由を返す：向きが逆、操作を受ける側から、引ける先の案内", () => {
   assert.match(
     refusalBetween("reception", "aoiTerminal"),
-    /向きが逆です。「アオイの端末」から「受付」へ「攻撃を送る」/,
+    /向きが逆です。「アオイの端末」から「Lambda（受付）」へ「攻撃を送る」/,
   );
   assert.match(
     refusalBetween("dynamoDbTable", "sqsQueue"),
@@ -115,7 +115,7 @@ test("引けない組には理由を返す：向きが逆、操作を受ける�
   );
   assert.match(
     refusalBetween("aoiTerminal", "sqsQueue"),
-    /「アオイの端末」から引けるのは、「受付」への「攻撃を送る」、「DynamoDB テーブル」への「確定状態を読み直す」です/,
+    /「アオイの端末」から引けるのは、「Lambda（受付）」への「攻撃を送る」、「DynamoDB テーブル」への「確定状態を読み直す」です/,
   );
   assert.match(
     refusalBetween("reception", "tallyWorker"),

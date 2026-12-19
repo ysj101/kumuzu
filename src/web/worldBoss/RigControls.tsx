@@ -4,13 +4,10 @@ import {
   notificationHoldActionOf,
   notificationReleaseActionOf,
 } from "../../domain/worldBoss/experimentGuide.ts";
-import { HOLD_POINT_LABEL } from "../../domain/worldBoss/experimentProcedure.ts";
 import type { TerminalNotificationStatus } from "../../domain/worldBoss/notificationControl.ts";
 import { pendingVersionsTextOf } from "../../domain/worldBoss/notificationLog.ts";
 import { OBSERVATION_SOURCE_LABEL } from "../../domain/worldBoss/observationPoint.ts";
 import { PLAYER_LABEL, playerIdSchema, type PlayerId } from "../../domain/worldBoss/player.ts";
-import { NOTIFICATION_HOLD_NOT_APPLICABLE_REASON } from "../../domain/worldBoss/stepApplicability.ts";
-
 const MIN_SIMULTANEOUS_RELEASE_COUNT = 2;
 
 // notifications は、通知で表示を作る実行での、端末ごとの通知の保留の状態。読直しの実行では null
@@ -43,7 +40,7 @@ const HoldArming = ({ armedPlayerIds, busy, onArmHold }: HoldArmingProps) => (
             disabled={busy}
             onClick={() => onArmHold(playerId)}
           >
-            {PLAYER_LABEL[playerId]}の次の攻撃に保留を仕掛ける
+            {PLAYER_LABEL[playerId]}の次の攻撃を保留
           </button>
         </li>
       ),
@@ -129,21 +126,12 @@ type NotificationHoldsProps = Pick<
 const NotificationHolds = ({ notifications, ...rest }: NotificationHoldsProps) => (
   <div className="notification-holds" aria-label="端末への通知の保留">
     <h3>端末への通知の保留</h3>
-    {notifications === null ? (
-      <p className="fact fact-unobserved" data-notification-holds="notApplicable">
-        適用不能：{NOTIFICATION_HOLD_NOT_APPLICABLE_REASON}
-      </p>
-    ) : (
-      <>
-        <p className="hint">
-          保留した端末への通知は、配送されずに溜まります。解放すると、溜まった順に届きます。
-        </p>
-        <ul className="rig-list" data-notification-holds="applicable">
-          {notifications.map((status) => (
-            <NotificationHold key={status.playerId} status={status} {...rest} />
-          ))}
-        </ul>
-      </>
+    {notifications && (
+      <ul className="rig-list" data-notification-holds="applicable">
+        {notifications.map((status) => (
+          <NotificationHold key={status.playerId} status={status} {...rest} />
+        ))}
+      </ul>
     )}
   </div>
 );
@@ -153,17 +141,9 @@ export const RigControls = (props: RigControlsProps) => {
   return (
     <section className="run-section rig" aria-labelledby="rig-heading">
       <h2 id="rig-heading">{OBSERVATION_SOURCE_LABEL.experimentRig}（遅延の再現）</h2>
-      <p className="hint">
-        攻撃する前に保留を設定すると、次の攻撃が{HOLD_POINT_LABEL.beforeAcceptance}
-        で止まります。解放するタイミングで届く順を変えられます。
-      </p>
       <HoldArming {...props} />
-      {held.length === 0 ? (
-        <p className="hint">保留中の攻撃はありません。</p>
-      ) : (
-        <HeldAttacks held={held} {...props} />
-      )}
-      <NotificationHolds {...props} />
+      {held.length > 0 && <HeldAttacks held={held} {...props} />}
+      {props.notifications && <NotificationHolds {...props} />}
     </section>
   );
 };

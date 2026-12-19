@@ -5,15 +5,9 @@ import {
   type TallyWorkerState,
   type WorkerStatusResponse,
 } from "../../domain/worldBoss/experimentControl.ts";
-import { OBSERVATION_SOURCE_LABEL } from "../../domain/worldBoss/observationPoint.ts";
 import type { WorldBossRun } from "../../domain/worldBoss/run.ts";
 import { queueBindingOf } from "../../domain/worldBoss/storageBinding.ts";
 import { useTallyWorker } from "./useTallyWorker.ts";
-
-const STATE_NOTE: Record<TallyWorkerState, string> = {
-  running: "キューを待ち受けていて、届いた攻撃を確定します。",
-  stopped: "再開するまでキューを受信しません。攻撃は受付済みのまま、キューに残ります。",
-};
 
 const QueueBindingNote = ({ run }: { run: WorldBossRun }) => {
   const resolution = resolveConfiguration(run.configuration);
@@ -44,9 +38,7 @@ const WorkerFact = ({ status }: { status: WorkerStatusResponse | null }) => {
   }
   return (
     <div className="fact fact-observed" data-worker-state={status.state}>
-      <p>
-        {TALLY_WORKER_STATE_LABEL[status.state]}：{STATE_NOTE[status.state]}
-      </p>
+      <p>{TALLY_WORKER_STATE_LABEL[status.state]}</p>
       {status.lastTrouble !== null && (
         <p className="fact-failed">最後に出会った問題：{status.lastTrouble}</p>
       )}
@@ -66,10 +58,11 @@ export const TallyWorkerSection = ({ run, onOperated }: TallyWorkerSectionProps)
 
   return (
     <section className="run-section" aria-labelledby="tally-worker-heading">
-      <h2 id="tally-worker-heading">
-        集計ワーカー（{OBSERVATION_SOURCE_LABEL.experimentRig}で停止・再開）
-      </h2>
-      <QueueBindingNote run={run} />
+      <h2 id="tally-worker-heading">{COMPONENT_KIND_LABEL.tallyWorker}</h2>
+      <details>
+        <summary>キューの詳細</summary>
+        <QueueBindingNote run={run} />
+      </details>
       <WorkerFact status={worker.status} />
       <div className="attack-buttons">
         <button

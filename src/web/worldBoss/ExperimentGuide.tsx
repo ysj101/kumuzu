@@ -30,10 +30,8 @@ type ExperimentGuideProps = {
 export const ExperimentGuide = ({ experiment, record, execution }: ExperimentGuideProps) => {
   const guide = experimentGuideOf(experiment.procedure.steps, record, execution);
   return (
-    <section className="run-section guide" aria-labelledby="guide-heading">
-      <h2 id="guide-heading">
-        {experiment.id}「{experiment.title}」の進め方
-      </h2>
+    <details className="run-section guide">
+      <summary>実験手順・{experiment.title}</summary>
       <p className="guide-question">予想してから進める：{experiment.question}</p>
       <ol className="guide-steps">
         {guide.steps.map((step, index) => {
@@ -56,9 +54,9 @@ export const ExperimentGuide = ({ experiment, record, execution }: ExperimentGui
       </ol>
       {guide.nextStepIndex === null && (
         <p className="fact fact-observed" data-guide-finished="true">
-          手順はすべて済みました。観察パネルと「押した順・確定した順」を見比べ、予想と違ったところを探してください。
+          手順完了
         </p>
       )}
-    </section>
+    </details>
   );
 };

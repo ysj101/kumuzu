@@ -45,11 +45,11 @@ test("E2 の履歴は、押下・保留・解放・受付・確定・端末反�
       [2, "実験装置で保留", AOI_ATTACK_ID],
       [3, "端末に表示", AOI_ATTACK_ID],
       [4, "端末で押下", REN_ATTACK_ID],
-      [5, "受付に到達", REN_ATTACK_ID],
+      [5, "Lambda（受付）に到達", REN_ATTACK_ID],
       [6, "DB で確認", REN_ATTACK_ID],
       [7, "端末に表示", REN_ATTACK_ID],
       [8, "実験装置で解放", AOI_ATTACK_ID],
-      [9, "受付に到達", AOI_ATTACK_ID],
+      [9, "Lambda（受付）に到達", AOI_ATTACK_ID],
       [10, "DB で確認", AOI_ATTACK_ID],
       [11, "端末に表示", AOI_ATTACK_ID],
       [12, "DB で確認", null],
@@ -94,7 +94,7 @@ test("失敗した観測は、失敗した場所と理由で履歴に残る", ()
   assert.deepEqual(
     historyRowsOf(log).map((row) => [row.status, row.provenance, row.detail]),
     [
-      ["failed", "受付で失敗", "接続できません"],
+      ["failed", "Lambda（受付）で失敗", "接続できません"],
       ["failed", "実験装置で失敗", "AWS Emulator に接続できません"],
     ],
   );
@@ -116,7 +116,7 @@ test("出所の文言は、出所と観測点から作る", () => {
   assert.equal(provenanceOf("experimentRig", "held", "observed"), "実験装置で保留");
   assert.equal(provenanceOf("database", "confirmed", "observed"), "DB で確認");
   assert.equal(provenanceOf("sqs", "accepted", "observed"), "SQS に到達");
-  assert.equal(provenanceOf("worker", "confirmed", "failed"), "集計ワーカーで失敗");
+  assert.equal(provenanceOf("worker", "confirmed", "failed"), "Lambda（集計）で失敗");
 });
 
 test("E2 の順序から、アオイが先に押し、レンが先に受付に届いて先に確定したと読める", () => {

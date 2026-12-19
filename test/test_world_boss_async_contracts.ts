@@ -226,7 +226,7 @@ test("履歴は、SQS への送信成功と、実験装置による集計ワー�
     [
       "実験装置で集計ワーカーを停止",
       "端末で押下",
-      "受付に到達",
+      "Lambda（受付）に到達",
       "SQS への送信成功",
       "端末に表示",
       "DB で確認",
@@ -236,7 +236,7 @@ test("履歴は、SQS への送信成功と、実験装置による集計ワー�
     ],
   );
   assert.equal(rows.find((row) => row.point === "enqueued")?.detail, "MessageId message-aoi-1");
-  assert.equal(provenanceOf("reception", "enqueued", "failed"), "受付で失敗");
+  assert.equal(provenanceOf("reception", "enqueued", "failed"), "Lambda（受付）で失敗");
 });
 
 test("案内は、集計ワーカーの停止と再開を区画の操作として示し、観測記録から済みを判定する", () => {

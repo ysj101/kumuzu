@@ -401,9 +401,9 @@ test("通知の配送・保留・解放は、出所つきで履歴に読める",
     [
       ["実験装置で通知の保留を開始", "aoi", null],
       ["実験装置で保留", "aoi", null],
-      ["通知配送から端末へ配送", "ren", null],
+      ["AppSync Events から端末へ配送", "ren", null],
       ["実験装置で通知を解放", "aoi", null],
-      ["通知配送から端末へ配送", "aoi", null],
+      ["AppSync Events から端末へ配送", "aoi", null],
     ],
   );
   assert.match(rows[1]?.detail ?? "", /通知を配送せずに保留：確定HP 0／状態バージョン 1／.*レン/);

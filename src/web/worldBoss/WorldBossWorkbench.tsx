@@ -29,6 +29,7 @@ import { RunSummary } from "./RunSummary.tsx";
 import { TallyWorkerSection } from "./TallyWorkerSection.tsx";
 import { TroubleNotice } from "./TroubleNotice.tsx";
 import { useWorldBossRun } from "./useWorldBossRun.ts";
+import { WorldBossAssessments } from "./WorldBossAssessments.tsx";
 import { WorldBossBrief } from "./WorldBossBrief.tsx";
 import "./worldBoss.css";
 
@@ -65,6 +66,8 @@ export const WorldBossWorkbench = ({
       : `${EXECUTION_MODE_LABEL[execution.mode]}・${DISPLAY_METHOD_LABEL[execution.display.method]}`;
   const left = recordOf(records, pair.leftRunId);
   const right = recordOf(records, pair.rightRunId);
+  const currentRun =
+    active && isSameWorldBossConfiguration(active.run.configuration, snapshot) ? active : null;
   const ended = active !== null && active.run.endedAt !== null;
 
   // 図の構成では観察したい場面が現れない実験は、参照構成を図に読み込んでから始める
@@ -108,17 +111,24 @@ export const WorldBossWorkbench = ({
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
       <div className="workbench-columns world-boss-columns">
-        <WorldBossBrief onExample={onExample}>
+        <WorldBossBrief
+          onExample={onExample}
+          assessment={
+            currentRun && (
+              <WorldBossAssessments
+                key={currentRun.run.runId}
+                run={currentRun.run}
+                record={currentRun.record}
+                experimentId={currentRun.experiment?.id}
+              />
+            )
+          }
+        >
           <DeclarationForm draft={declaration} onChange={setDeclaration} />
         </WorldBossBrief>
-        <ConfigurationCanvas
-          configuration={configuration}
-          problems={problems}
-          onChange={setConfiguration}
-        />
+        <ConfigurationCanvas configuration={configuration} onChange={setConfiguration} />
         <section className="run-area" aria-label="実行と観察">
           <RunStarter
-            activeExperimentId={active?.experiment?.id}
             environment={environment.state}
             problems={problems}
             execution={execution}
@@ -134,8 +144,10 @@ export const WorldBossWorkbench = ({
                 busy={worldBossRun.busy}
                 onEnd={() => void worldBossRun.endActive()}
               />
-              {!ended && <TallyWorkerSection run={active.run} onOperated={reloadRecord} />}
-              {isSameWorldBossConfiguration(active.run.configuration, snapshot) ? (
+              {currentRun && execution?.mode === "async" && !ended && (
+                <TallyWorkerSection run={active.run} onOperated={reloadRecord} />
+              )}
+              {currentRun ? (
                 <MatchBoard
                   active={active}
                   match={{ ...worldBossRun, busy: worldBossRun.busy || ended }}
@@ -145,23 +157,28 @@ export const WorldBossWorkbench = ({
               )}
             </>
           )}
-          <RunHistory
-            records={records}
-            activeRunId={active?.run.runId ?? null}
-            drawnSummary={drawnSummary}
-            busy={worldBossRun.busy}
-            pair={pair}
-            rerunReport={worldBossRun.rerunReport}
-            onSelect={(side, runId) => setPair({ ...pair, [side]: runId })}
-            onRerun={(sourceRunId, target) => void rerun(sourceRunId, target)}
-            onReload={() => void reloadRecord()}
-          />
-          {left !== undefined && right !== undefined && (
-            <RunComparisonView
-              left={left}
-              right={right}
-              onClose={() => setPair(NOTHING_COMPARED)}
-            />
+          {(records?.length !== 0 || worldBossRun.rerunReport) && (
+            <details className="run-section boss-history">
+              <summary>実行履歴・比較</summary>
+              <RunHistory
+                records={records}
+                activeRunId={active?.run.runId ?? null}
+                drawnSummary={drawnSummary}
+                busy={worldBossRun.busy}
+                pair={pair}
+                rerunReport={worldBossRun.rerunReport}
+                onSelect={(side, runId) => setPair({ ...pair, [side]: runId })}
+                onRerun={(sourceRunId, target) => void rerun(sourceRunId, target)}
+                onReload={() => void reloadRecord()}
+              />
+              {left !== undefined && right !== undefined && (
+                <RunComparisonView
+                  left={left}
+                  right={right}
+                  onClose={() => setPair(NOTHING_COMPARED)}
+                />
+              )}
+            </details>
           )}
         </section>
       </div>

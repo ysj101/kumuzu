@@ -24,7 +24,7 @@ const INITIAL_HP_STEP = 1;
 type RunStarterProps = {
   problems: ConfigurationProblem[];
   execution: ResolvedExecution | null;
-  activeExperimentId?: string;
+
   busy: boolean;
   environment: ExecutionEnvironment["state"];
   onStart: (initialHp: number, experiment: MenuExperiment | null) => void;
@@ -66,7 +66,7 @@ export const RunStarter = ({
   problems,
   execution,
   busy,
-  activeExperimentId,
+
   environment,
   onStart,
 }: RunStarterProps) => {
@@ -120,22 +120,12 @@ export const RunStarter = ({
           </span>
         )}
       </div>
-      {experiment && experiment.id !== activeExperimentId && (
-        <p className="hint">{experiment.question}</p>
-      )}
       <div className="boss-start-row">
         {!execution && !reference && <ProblemList problems={problems} />}
         {reference && (
           <strong role="status">
             今の図を{REFERENCE_CONFIGURATION_LABEL[reference]}に置き換えます。
           </strong>
-        )}
-        {environment !== "ready" && (
-          <span role="status">
-            {environment === "unavailable"
-              ? "実行環境に接続できません。画面上部を確認してください。"
-              : "実行環境を準備中…"}
-          </span>
         )}
         {!initialHp.success && <span role="alert">初期HPは正の整数で入力してください。</span>}
         <button
