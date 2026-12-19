@@ -48,8 +48,13 @@ export type RouteTableReading = {
   vpcResourceId: string;
   main: boolean;
   associatedSubnetResourceIds: string[];
-  // 0.0.0.0/0 の経路の送り先
-  internetGatewayResourceIds: string[];
+  internetRoutes: InternetRouteReading[];
+};
+
+// 0.0.0.0/0 の経路の送り先と、エミュレーターが示す経路の状態
+export type InternetRouteReading = {
+  internetGatewayResourceId: string;
+  state: "active" | "blackhole";
 };
 
 export const EMPTY_NETWORK: ObservedNetwork = {

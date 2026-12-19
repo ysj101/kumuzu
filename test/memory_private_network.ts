@@ -1,4 +1,5 @@
 import type {
+  InternetRouteReading,
   ObservedInternetGateway,
   ObservedNetwork,
   ObservedRouteTable,
@@ -85,7 +86,7 @@ const routeTablesOf = (
       vpcResourceId: resourceId,
       main: true,
       associatedSubnetResourceIds: [],
-      internetGatewayResourceIds: [],
+      internetRoutes: [],
     })),
   ...state.routeTables
     .filter(({ vpcResourceId }) => vpcResourceIds.includes(vpcResourceId))
@@ -94,7 +95,12 @@ const routeTablesOf = (
       vpcResourceId,
       main: false,
       associatedSubnetResourceIds: associations.map(({ subnetResourceId }) => subnetResourceId),
-      internetGatewayResourceIds: [...internetGatewayResourceIds],
+      internetRoutes: internetGatewayResourceIds.map(
+        (internetGatewayResourceId): InternetRouteReading => ({
+          internetGatewayResourceId,
+          state: "active",
+        }),
+      ),
     })),
 ];
 
