@@ -5,6 +5,7 @@ import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import { RequirementPanel } from "../RequirementPanel.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 import { WorkbenchHeader } from "../WorkbenchHeader.tsx";
+import { applyProgressOf } from "./applyStatus.ts";
 import { AreaCanvas } from "./AreaCanvas.tsx";
 import { ReadBackPanel } from "./ReadBackPanel.tsx";
 import { useAppliedConfiguration } from "./useAppliedConfiguration.ts";
@@ -42,6 +43,7 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
           configuration={configuration}
           history={readBackHistory}
           environmentReady={environmentReady}
+          applying={applyProgressOf(application.applied, configuration).state === "applying"}
         />
       </div>
     </div>

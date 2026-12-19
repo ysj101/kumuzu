@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   isEc2Instance,
   type PrivateDatabaseConfiguration,
@@ -142,14 +143,29 @@ type ReadBackPanelProps = {
   configuration: PrivateDatabaseConfiguration;
   history: ReadBackHistory;
   environmentReady: boolean;
+  applying: boolean;
 };
 
 // 経路表を読み戻すだけで、通信は流さない。届くかどうかを推測して示さない
-export const ReadBackPanel = ({ configuration, history, environmentReady }: ReadBackPanelProps) => {
+export const ReadBackPanel = ({
+  configuration,
+  history,
+  environmentReady,
+  applying,
+}: ReadBackPanelProps) => {
   const { records, reading, requestError, readBack } = history;
+  const [readRequested, setReadRequested] = useState(false);
   const currentVersion = configurationVersionOf(records, configuration);
   const unavailable = unavailableReasonOf(configuration, environmentReady);
   const readCurrent = records.some(({ version }) => version === currentVersion);
+
+  // 自動の反映が終わってから依頼する。先に依頼すると、あとから届く自動の反映が手順なしで返り、構成図が実際の手順を示せない
+  useEffect(() => {
+    if (!readRequested || applying) return;
+    setReadRequested(false);
+    if (unavailable === null) void readBack(configuration);
+  }, [readRequested, applying]);
+
   return (
     <section className="run-area read-back-area" aria-label="所属と経路">
       <section className="run-section" aria-labelledby="read-back-heading">
@@ -169,10 +185,10 @@ export const ReadBackPanel = ({ configuration, history, environmentReady }: Read
         <button
           type="button"
           className="primary"
-          disabled={unavailable !== null || reading}
-          onClick={() => void readBack(configuration)}
+          disabled={unavailable !== null || reading || readRequested}
+          onClick={() => setReadRequested(true)}
         >
-          {reading ? "調べています…" : "調べる"}
+          {readRequested ? "反映を待っています…" : reading ? "調べています…" : "調べる"}
         </button>
         {unavailable !== null && <p className="hint">{unavailable}</p>}
         {requestError !== null && (
