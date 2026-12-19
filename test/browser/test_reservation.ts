@@ -44,3 +44,23 @@ test("予約販売で方式の提示前に初案を記録し、遅延した決�
     await page.getByRole("textbox").waitFor();
   });
 });
+
+test("#204: 購入権と購入確定の判定を操作後に読み上げる", async () => {
+  await inBrowser("reservation-basic-assessment", async (scene) => {
+    const { page } = scene;
+    await openInBrowserMode(scene, "/challenges/reservation/");
+    const click = (name: string) =>
+      page.getByRole("button", { name, exact: true }).click({ timeout: 8000 });
+    await page.getByRole("textbox").fill("先着の購入権を確認する");
+    await click("設計を記録して試す");
+    await click("即時確保");
+    const record = page.locator(".sale-record").first();
+    await record.getByText(/購入権の割り当てをまだ観測していません/).waitFor();
+    assert.equal(await record.locator('[aria-live="polite"][aria-atomic="true"]').count(), 1);
+    await click("A・B の申込を受付");
+    await click("購入権を割り当てる");
+    await record.getByText(/先着でAだけが決済待ち/).waitFor();
+    await click("決済成功");
+    await record.getByText(/購入権を持つAが購入確定/).waitFor();
+  });
+});
