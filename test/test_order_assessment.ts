@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
-
 import { test } from "node:test";
-
-import { assessOrders, defaultOrderRoles, hasOrderId } from "../src/domain/orders/assessment.ts";
-
+import {
+  assessOrders,
+  defaultOrderRoles,
+  hasOrderId,
+  retainOrderRoles,
+} from "../src/domain/orders/assessment.ts";
+import { ASSESSMENT_LABEL } from "../src/domain/assessment.ts";
 import type { Design } from "../src/domain/orders/design.ts";
-
 import type { InputRecord, ReceiveRecord, RunRecord } from "../src/domain/orders/runRecord.ts";
-
 import { resourceNameOf } from "../src/domain/orders/resourceName.ts";
-
 import { FAN_OUT_DESIGN, ORDERS_TOPIC, SHIPPING_QUEUE, AUDIT_QUEUE } from "./design_fixtures.ts";
 
+// Build plain records without loading the runtime validation dependency.
 const snapshot = (design: Design) => ({
   nodes: design.nodes.map((node) => ({ ...node, resourceName: resourceNameOf(node) })),
   connections: design.connections.map(({ sourceNodeId, targetNodeId }) => ({
@@ -19,7 +20,6 @@ const snapshot = (design: Design) => ({
     targetNodeId,
   })),
 });
-
 const base = (id: string, node = ORDERS_TOPIC) => ({
   id,
   at: "2026-12-19T00:00:00.000Z",
@@ -31,7 +31,6 @@ const base = (id: string, node = ORDERS_TOPIC) => ({
   },
   configuration: snapshot(FAN_OUT_DESIGN),
 });
-
 const input = (id = "input1", direct = false): InputRecord => ({
   ...base(id, direct ? SHIPPING_QUEUE : ORDERS_TOPIC),
   kind: "input",
@@ -39,7 +38,6 @@ const input = (id = "input1", direct = false): InputRecord => ({
   payload: '{"orderId":"A"}',
   outcome: { status: "accepted", messageId: id },
 });
-
 const receive = (sent: InputRecord, audit = false): ReceiveRecord => ({
   ...base(audit ? "audit1" : "delivery1", audit ? AUDIT_QUEUE : SHIPPING_QUEUE),
   kind: "receive",
@@ -62,16 +60,29 @@ const receive = (sent: InputRecord, audit = false): ReceiveRecord => ({
     ],
   },
 });
-
 const assess = (records: RunRecord[], design = FAN_OUT_DESIGN) =>
   assessOrders(design, records, defaultOrderRoles(design)).map((result) => result.status);
 
+test("共通状態は4種類を文字で区別する", () => {
+  assert.deepEqual(Object.values(ASSESSMENT_LABEL), ["達成", "未達成", "未確認", "評価対象外"]);
+});
 test("orderId は空でない文字列を持つJSONが必要", () => {
   for (const payload of ["x", "null", "[]", "{}", '{"orderId":1}', '{"orderId":" "}'])
     assert.equal(hasOrderId(payload), false);
   assert.equal(hasOrderId('{"orderId":"A"}'), true);
 });
-
+test("SNSの同じ発行を配送、監査の順で受信すると基本・追加が達成", () => {
+  const sent = input();
+  assert.deepEqual(assess([sent]), ["unobserved", "unobserved"]);
+  assert.deepEqual(assess([sent, receive(sent)]), ["achieved", "unobserved"]);
+  assert.deepEqual(assess([sent, receive(sent), receive(sent, true)]), ["achieved", "achieved"]);
+  assert.deepEqual(assess([sent, receive(sent, true), receive(sent)]), ["achieved", "unmet"]);
+});
+test("SQS直接送信はメッセージIDと本文を照合し基本のみ達成", () => {
+  const sent = input("direct1", true);
+  assert.deepEqual(assess([sent, receive(sent)]), ["achieved", "unmet"]);
+  assert.equal(assess([sent, receive(input("other", true))])[0], "unmet");
+});
 test("受信失敗は未確認、空や不一致は未達成、再受信で更新", () => {
   const sent = input();
   const empty: ReceiveRecord = {
@@ -88,7 +99,6 @@ test("受信失敗は未確認、空や不一致は未達成、再受信で更�
   assert.equal(assess([sent, empty, receive(sent)])[0], "achieved");
   assert.equal(assess([sent, receive(sent), empty])[0], "unmet");
 });
-
 test("最後の入力と本文・現在の購読経路だけを照合する", () => {
   const sent = input();
   assert.equal(assess([sent, input("new"), receive(sent)])[0], "unmet");
@@ -119,14 +129,35 @@ test("最後の入力と本文・現在の購読経路だけを照合する", ()
   };
   assert.equal(assess([sent, receive(sent)], renamed)[0], "unobserved");
 });
-
-test("現在のSNS発行と配送受信が一致した場合だけ達成する", () => {
-  const sent = input();
-  assert.deepEqual(assess([sent]), ["unobserved"]);
-  assert.deepEqual(assess([sent, receive(sent)]), ["achieved"]);
+test("既定の役割も一度配置したIDを保持し、削除後に別キューへ振り替えない", () => {
+  const selected = retainOrderRoles(FAN_OUT_DESIGN, {});
+  assert.deepEqual(selected, { delivery: SHIPPING_QUEUE.id, audit: AUDIT_QUEUE.id });
+  const deleted = {
+    ...FAN_OUT_DESIGN,
+    nodes: FAN_OUT_DESIGN.nodes.filter((node) => node.id !== SHIPPING_QUEUE.id),
+  };
+  assert.deepEqual(retainOrderRoles(deleted, selected), selected);
+  assert.equal(retainOrderRoles(FAN_OUT_DESIGN, { delivery: null }).delivery, null);
 });
-test("SQS直接送信はIDと本文を照合する", () => {
-  const sent = input("direct", true);
-  assert.deepEqual(assess([sent, receive(sent)]), ["achieved"]);
-  assert.deepEqual(assess([sent, receive(input("wrong", true))]), ["unmet"]);
+
+test("役割はIDで選び、未配置・削除・同じ要素の兼任では達成しない", () => {
+  const sent = input();
+  const records = [sent, receive(sent), receive(sent, true)];
+  for (const roles of [
+    { delivery: null, audit: null },
+    { delivery: "deleted", audit: AUDIT_QUEUE.id },
+    { delivery: SHIPPING_QUEUE.id, audit: SHIPPING_QUEUE.id },
+  ]) {
+    assert.ok(
+      assessOrders(FAN_OUT_DESIGN, records, roles).every((result) => result.status !== "achieved"),
+    );
+  }
+  const duplicateNames = {
+    ...FAN_OUT_DESIGN,
+    nodes: FAN_OUT_DESIGN.nodes.map((node) => ({ ...node, label: "same" })),
+  };
+  assert.deepEqual(defaultOrderRoles(duplicateNames), {
+    delivery: SHIPPING_QUEUE.id,
+    audit: AUDIT_QUEUE.id,
+  });
 });
