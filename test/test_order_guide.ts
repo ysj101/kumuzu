@@ -38,4 +38,6 @@ test("キューへの直接送信・失敗・別経路からの同じ本文で�
   );
   assert.equal(step(input, acceptedInput("6", ORDERS_TOPIC), received), "receive");
   assert.equal(step(input, received), "complete");
+  message.deliveredBy.connectionId = "oldconnection";
+  assert.equal(step(input, received), "publish");
 });

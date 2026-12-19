@@ -28,11 +28,13 @@ const recordBase = (history: RunHistory, design: Design, node: DesignNode): Reco
 class UnappliedDesignError extends Error {}
 
 // 実行の直前に必ず反映し、記録に付ける構成とエミュレーター上の配送経路を一致させる
-const applyOrThrow = async (gateway: MessagingGateway, design: Design): Promise<void> => {
-  const reason = unappliedReason(await applyDesign(gateway, design));
+const applyOrThrow = async (gateway: MessagingGateway, design: Design) => {
+  const result = await applyDesign(gateway, design);
+  const reason = unappliedReason(result);
   if (reason !== undefined) {
     throw new UnappliedDesignError(reason);
   }
+  return result;
 };
 
 const sendInput = async (
@@ -77,9 +79,18 @@ const receiveFrom = async (
   node: DesignNode,
 ): Promise<ReceiveRecord["outcome"]> => {
   try {
-    await applyOrThrow(gateway, design);
+    const { nodes } = await applyOrThrow(gateway, design);
+    const subscriptions = new Map<string, string>();
+    for (const line of design.connections) {
+      if (line.targetNodeId !== node.id) continue;
+      const source = nodes[line.sourceNodeId];
+      if (source?.status === "available") subscriptions.set(source.resourceArn, line.id);
+    }
     const { queueUrl } = await gateway.ensureQueue(resourceNameOf(node));
     const messages = (await gateway.receiveAndDelete(queueUrl)).map(observeMessage);
+    for (const { deliveredBy } of messages) {
+      if (deliveredBy) deliveredBy.connectionId = subscriptions.get(deliveredBy.topicArn);
+    }
     return { status: "received", messages, effect: "removedFromQueue" };
   } catch (error) {
     return { status: "failed", reason: describeError(error) };

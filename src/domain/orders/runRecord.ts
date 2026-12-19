@@ -10,7 +10,14 @@ const failedOutcomeSchema = z.object({ status: z.literal("failed"), reason: z.st
 export const receivedMessageSchema = z.object({
   messageId: z.string(),
   payload: z.string(),
-  deliveredBy: z.object({ topicArn: z.string(), publishedMessageId: z.string() }).nullable(),
+  deliveredBy: z
+    .object({
+      topicArn: z.string(),
+      publishedMessageId: z.string(),
+      // 受信時に構成図にあった購読。接続を外した後にキューに残っていた注文を受信する場合は付かない。
+      connectionId: elementIdSchema.optional(),
+    })
+    .nullable(),
 });
 export type ReceivedObservation = z.infer<typeof receivedMessageSchema>;
 
