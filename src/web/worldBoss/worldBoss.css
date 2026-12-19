@@ -109,7 +109,7 @@
 }
 
 :where(.world-boss-workbench) .world-boss-columns .canvas-scroll {
-  max-height: 44vh;
+  max-height: max(376px, 44vh);
 }
 
 :where(.world-boss-workbench) .world-boss-columns > .run-area {
