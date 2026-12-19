@@ -19,6 +19,7 @@ test("注文ガイドでキャンセルなら構成を保ち、リセットな�
   await inBrowser("reset-guide", async ({ page, origin }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(origin + "/challenges/orders/guide/?mode=browser");
+    await button(page, "次へ →").click();
     await button(page, "SNS トピック").click();
     await page.locator(".request-source button").click();
     await button(page, "ここへつなぐ").click();
