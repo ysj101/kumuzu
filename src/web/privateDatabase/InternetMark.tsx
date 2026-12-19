@@ -32,6 +32,7 @@ export const InternetMark = (props: InternetMarkProps) => {
         <span>{PALETTE_KIND_LABEL.internet}</span>
       </div>
       <div className="area-actions">
+        <small>ユーザー</small>
         {/* 送り先にはなれないので、ほかのカードが送り元のあいだは「つなぐ」を出さない */}
         {props.connectingRole !== "candidate" && <ConnectButton {...props} />}
         <RemoveButton label={PALETTE_KIND_LABEL.internet} onRemove={props.onRemove} />

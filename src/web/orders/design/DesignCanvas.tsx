@@ -1,3 +1,5 @@
+import { REQUEST } from "../guideProgress.ts";
+import { ConnectButton } from "../../design/ConnectButton.tsx";
 import type { GuideStep } from "../guideProgress.ts";
 import { PlacementHint, usePlacement } from "./PlacementHint.tsx";
 import { PaletteItem } from "../../design/PaletteItem.tsx";
@@ -30,6 +32,8 @@ import type { DesignApplication } from "./useAppliedDesign.ts";
 const PALETTE_GLYPH_SIZE_PX = 48;
 
 type DesignCanvasProps = {
+  targetId: string | null;
+  onTarget: (id: string | null) => void;
   step?: GuideStep;
   connectingFrom: string | null;
   setConnectingFrom: (id: string | null) => void;
@@ -40,6 +44,8 @@ type DesignCanvasProps = {
 
 export const DesignCanvas = ({
   design,
+  targetId,
+  onTarget,
   application,
   onChange,
   step,
@@ -58,9 +64,17 @@ export const DesignCanvas = ({
   const [refusal, setRefusal] = useState<string | null>(null);
   const { applied, configurationKey, retry } = application;
   const size = canvasSizeOf(design);
+  const target = design.nodes.find((n) => n.id === targetId);
 
   const connectTo = (targetNodeId: string, source = connectingFrom) => {
     if (source === null) {
+      return;
+    }
+    if (source === REQUEST) {
+      if (step && design.nodes.find((n) => n.id === targetNodeId)?.kind !== "snsTopic") return;
+      onTarget(targetNodeId);
+      setConnectingFrom(null);
+      setRefusal(null);
       return;
     }
     const attempt = connectNodes(design, newElementId(), source, targetNodeId);
@@ -104,6 +118,39 @@ export const DesignCanvas = ({
         </p>
       )}
       <div className="canvas-scroll">
+        <div className="request-source" aria-label="ユーザーリクエスト" role="group">
+          <strong>
+            <small>ユーザーリクエスト</small>注文する
+          </strong>
+          {target && <span>→ {target.label}</span>}
+          {target ? (
+            !step && (
+              <button
+                className="quiet"
+                onClick={() => {
+                  setConnectingFrom(null);
+                  onTarget(null);
+                }}
+              >
+                入力先を外す
+              </button>
+            )
+          ) : design.nodes.length === 0 ? (
+            <span>まずSNSかSQSを配置</span>
+          ) : (
+            (!step || step === "request" || step === "requestTarget") &&
+            (!connectingFrom || connectingFrom === REQUEST) && (
+              <span data-highlight={step === "request" || undefined}>
+                <ConnectButton
+                  connectingRole={connectingRoleOf(connectingFrom, REQUEST)}
+                  onStartConnecting={() => setConnectingFrom(REQUEST)}
+                  onConnectHere={() => {}}
+                  onDropConnection={(id) => connectTo(id, REQUEST)}
+                />
+              </span>
+            )
+          )}
+        </div>
         <div
           className="canvas"
           style={{
@@ -129,6 +176,13 @@ export const DesignCanvas = ({
             aria-hidden="true"
           >
             <ConnectionArrowMarker />
+            {target && (
+              <path
+                className="request-link"
+                d={`M 110 0 L ${target.position.x + 116} ${target.position.y}`}
+                markerEnd="url(#connection-arrow)"
+              />
+            )}
             {design.connections.map((connection) => (
               <ConnectionStroke
                 key={connection.id}

@@ -26,7 +26,7 @@ export const NodeCard = (props: NodeCardProps) => {
   const dragHandlers = useCardDrag(node.position, props.onMove);
 
   const highlight =
-    (step === "connect" && node.kind === "snsTopic") ||
+    ((step === "requestTarget" || step === "connect") && node.kind === "snsTopic") ||
     (step === "target" && node.kind === "sqsQueue");
   return (
     <article

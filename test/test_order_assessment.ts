@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  assessOrders,
-  defaultOrderRoles,
-  hasOrderId,
-  retainOrderRoles,
-} from "../src/domain/orders/assessment.ts";
+import { assessOrders, hasOrderId } from "../src/domain/orders/assessment.ts";
 import { ASSESSMENT_LABEL } from "../src/domain/assessment.ts";
 import type { Design } from "../src/domain/orders/design.ts";
 import type { InputRecord, ReceiveRecord, RunRecord } from "../src/domain/orders/runRecord.ts";
@@ -61,7 +56,9 @@ const receive = (sent: InputRecord, audit = false): ReceiveRecord => ({
   },
 });
 const assess = (records: RunRecord[], design = FAN_OUT_DESIGN) =>
-  assessOrders(design, records, defaultOrderRoles(design)).map((result) => result.status);
+  assessOrders(design, records, { delivery: SHIPPING_QUEUE.id, audit: AUDIT_QUEUE.id }, true).map(
+    (result) => result.status,
+  );
 
 test("共通状態は4種類を文字で区別する", () => {
   assert.deepEqual(Object.values(ASSESSMENT_LABEL), ["達成", "未達成", "未確認", "評価対象外"]);
@@ -129,35 +126,21 @@ test("最後の入力と本文・現在の購読経路だけを照合する", ()
   };
   assert.equal(assess([sent, receive(sent)], renamed)[0], "unobserved");
 });
-test("既定の役割も一度配置したIDを保持し、削除後に別キューへ振り替えない", () => {
-  const selected = retainOrderRoles(FAN_OUT_DESIGN, {});
-  assert.deepEqual(selected, { delivery: SHIPPING_QUEUE.id, audit: AUDIT_QUEUE.id });
-  const deleted = {
-    ...FAN_OUT_DESIGN,
-    nodes: FAN_OUT_DESIGN.nodes.filter((node) => node.id !== SHIPPING_QUEUE.id),
-  };
-  assert.deepEqual(retainOrderRoles(deleted, selected), selected);
-  assert.equal(retainOrderRoles(FAN_OUT_DESIGN, { delivery: null }).delivery, null);
-});
-
-test("役割はIDで選び、未配置・削除・同じ要素の兼任では達成しない", () => {
+test("監査と同じIDでも基本要件だけは独立して判定する", () => {
   const sent = input();
-  const records = [sent, receive(sent), receive(sent, true)];
-  for (const roles of [
-    { delivery: null, audit: null },
-    { delivery: "deleted", audit: AUDIT_QUEUE.id },
-    { delivery: SHIPPING_QUEUE.id, audit: SHIPPING_QUEUE.id },
-  ]) {
-    assert.ok(
-      assessOrders(FAN_OUT_DESIGN, records, roles).every((result) => result.status !== "achieved"),
+  const roles = { delivery: SHIPPING_QUEUE.id, audit: SHIPPING_QUEUE.id };
+  const records = [sent, receive(sent)];
+  assert.deepEqual(
+    assessOrders(FAN_OUT_DESIGN, records, roles).map((a) => a.status),
+    ["achieved"],
+  );
+  assert.deepEqual(
+    assessOrders(FAN_OUT_DESIGN, records, roles, true).map((a) => a.status),
+    ["achieved", "unmet"],
+  );
+  for (const delivery of [null, "deleted"])
+    assert.equal(
+      assessOrders(FAN_OUT_DESIGN, records, { delivery, audit: null })[0]?.status,
+      "unobserved",
     );
-  }
-  const duplicateNames = {
-    ...FAN_OUT_DESIGN,
-    nodes: FAN_OUT_DESIGN.nodes.map((node) => ({ ...node, label: "same" })),
-  };
-  assert.deepEqual(defaultOrderRoles(duplicateNames), {
-    delivery: SHIPPING_QUEUE.id,
-    audit: AUDIT_QUEUE.id,
-  });
 });

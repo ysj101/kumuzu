@@ -43,6 +43,7 @@ export const ComponentCard = (props: ComponentCardProps) => {
       {!local && <NameField key={node.label} label={node.label} onRename={props.onRename} />}
       <div className="node-actions">
         <ConnectButton {...props} />
+        {isPlayer(node.kind) && <small>攻撃 → 受付</small>}
         {!isPlayer(node.kind) && <RemoveButton label={node.label} onRemove={props.onRemove} />}
       </div>
     </article>

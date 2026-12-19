@@ -109,6 +109,8 @@ test("長い入力でも受付と受信を別々に読み取れる", async () =>
       .getByText(/利用可能/)
       .first()
       .waitFor();
+    await page.locator(".request-source button").click();
+    await page.getByRole("button", { name: "ここへつなぐ" }).click();
     const payload = "abc".repeat(100);
     await page.getByLabel("流すデータ").fill(payload);
     await page.getByRole("button", { name: "キューへ送信" }).click();

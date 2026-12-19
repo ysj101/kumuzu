@@ -1,0 +1,53 @@
+.role-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-block: 8px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.role-field select {
+  min-width: 0;
+  width: 100%;
+  padding: 6px;
+}
+.role-field span {
+  color: var(--muted);
+}
+.request-source {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 12px 12px 0;
+  padding: 8px 12px;
+  background: #fff2bd;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.request-source .connect-edge {
+  display: none;
+}
+.request-source [data-highlight] {
+  outline: 3px solid var(--integration);
+  border-radius: 8px;
+}
+.request-source button {
+  font-size: 13px;
+}
+.request-source strong {
+  display: grid;
+}
+.request-source small {
+  font-weight: 500;
+}
+.request-link {
+  stroke: var(--integration);
+  stroke-width: 2.5;
+  fill: none;
+}

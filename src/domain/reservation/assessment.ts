@@ -116,7 +116,7 @@ export function assessReservation(sale: Sale, extended: boolean, ended = false):
       nextAction: violation
         ? "履歴の不一致を確認し、新しい実行でやり直してください。"
         : purchase
-          ? "追加要件では再送・期限切れ・遅延通知も確認してください。"
+          ? "在庫と購入者の記録を確認してください。"
           : count(previous, "決済待ち")
             ? "決済成功を実行してください。"
             : count(previous, "期限切れ") || count(previous, "決済失敗")
@@ -126,6 +126,7 @@ export function assessReservation(sale: Sale, extended: boolean, ended = false):
                 : "A・B の申込を受け付けてください。",
     },
   ];
+  if (!extended) return base;
   const sequence = ["apply", "allocate", "resend", "expire", "reassign", "success", "late"];
   const sequenceNames = [
     "受付",
@@ -150,34 +151,25 @@ export function assessReservation(sale: Sale, extended: boolean, ended = false):
   base.push({
     id: "reservation-delayed-payment",
     title: "追加要件：再送・期限切れ・再割り当て後の遅延通知",
-    status: !extended
-      ? "out-of-scope"
-      : extendedFailure
-        ? "unmet"
-        : complete
-          ? "achieved"
-          : "unobserved",
-    reason: !extended
-      ? "追加要件はまだ開いていません。"
-      : (extendedFailure ??
-        (complete
-          ? `最初の${holder}の再送で状態不変、15秒の期限切れで在庫1個に回復。次の${purchase}の購入確定後、30秒後の成功通知でも購入者は変わらず${holder}は返金要確認。`
-          : `指定順の${history.length}/${sequence.length}操作を観測。未実行の操作が残っています。`)),
-    nextAction: !extended
-      ? "追加要件を開いてください。"
-      : extendedFailure
-        ? "同じ方式で再挑戦し、受付 → 割り当て → 再送 → 15秒経過 → 再割り当て → 決済成功 → 30秒後の通知を試してください。"
-        : complete
-          ? "前の判定を残して同じ方式で再挑戦し、結果を比較できます。"
-          : [
-              "A・B の申込を受け付けてください。",
-              "購入権を割り当ててください。",
-              "最初の決済待ちで同じ申込を再送してください。",
-              "15秒経過で予約を期限切れにしてください。",
-              "次の人に割り当ててください。",
-              "次の人の決済成功を実行してください。",
-              "最初の人の30秒後の成功通知を届けてください。",
-            ][history.length],
+    status: extendedFailure ? "unmet" : complete ? "achieved" : "unobserved",
+    reason:
+      extendedFailure ??
+      (complete
+        ? `最初の${holder}の再送で状態不変、15秒の期限切れで在庫1個に回復。次の${purchase}の購入確定後、30秒後の成功通知でも購入者は変わらず${holder}は返金要確認。`
+        : `指定順の${history.length}/${sequence.length}操作を観測。未実行の操作が残っています。`),
+    nextAction: extendedFailure
+      ? "同じ方式で再挑戦し、受付 → 割り当て → 再送 → 15秒経過 → 再割り当て → 決済成功 → 30秒後の通知を試してください。"
+      : complete
+        ? "前の判定を残して同じ方式で再挑戦し、結果を比較できます。"
+        : [
+            "A・B の申込を受け付けてください。",
+            "購入権を割り当ててください。",
+            "最初の決済待ちで同じ申込を再送してください。",
+            "15秒経過で予約を期限切れにしてください。",
+            "次の人に割り当ててください。",
+            "次の人の決済成功を実行してください。",
+            "最初の人の30秒後の成功通知を届けてください。",
+          ][history.length],
   });
   return base;
 }

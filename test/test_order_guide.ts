@@ -21,7 +21,8 @@ const application: DesignApplication = {
     },
   },
 };
-const step = (...records: RunRecord[]) => guideStep(FAN_OUT_DESIGN, records, application, null);
+const step = (...records: RunRecord[]) =>
+  guideStep(FAN_OUT_DESIGN, records, application, null, ORDERS_TOPIC.id);
 test("キューへの直接送信・失敗・別経路からの同じ本文ではガイドを完了しない", () => {
   const input = acceptedInput("1", ORDERS_TOPIC);
   assert.equal(step(acceptedInput("2", SHIPPING_QUEUE)), "publish");

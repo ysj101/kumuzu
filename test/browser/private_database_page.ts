@@ -108,7 +108,7 @@ export const drawArrow = async (
 // お題の構成：Web をインターネットに公開し、データベースは公開しないまま Web からつなぐ
 export const publishWebAndConnectDatabase = async (page: Page, canvas: AreaCanvas) => {
   const placed = await placeWebAndDatabase(page, canvas);
-  await canvas.palette("インターネット").click();
+  await internetMarkOf(canvas).waitFor();
   await placed.web.getByRole("checkbox", { name: "パブリック IP" }).check();
   await drawArrow(page, internetMarkOf(canvas), placed.web, "HTTPS 443");
   await drawArrow(page, placed.web, placed.database, "PostgreSQL 5432");
