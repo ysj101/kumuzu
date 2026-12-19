@@ -1,4 +1,7 @@
 import { useState } from "react";
+import type { Assessment } from "../../domain/assessment.ts";
+import { assessReservation } from "../../domain/reservation/assessment.ts";
+import { AssessmentPanel } from "../AssessmentPanel.tsx";
 import { reservationChallenge as challenge } from "../../domain/reservation/challenge.ts";
 import {
   actions,
@@ -20,9 +23,9 @@ import { activeRuntime } from "../runtime/activeRuntime.ts";
 import { requestThrough } from "../runtime/runnerRequest.ts";
 import "./reservation.css";
 
-type Run = { id: string; design: string; sale: Sale };
+type Run = { id: string; design: string; sale: Sale; assessments: readonly Assessment[] };
 
-function RecordBook({ run }: { run: Run }) {
+function RecordBook({ run, live = false }: { run: Run; live?: boolean }) {
   const { history, method } = run.sale;
   const current = history.at(-1) ?? initial;
   const { confirmed, held, available } = stock(current);
@@ -30,6 +33,9 @@ function RecordBook({ run }: { run: Run }) {
     <section className="sale-record" aria-label={methods[method] + "の記録"}>
       <h2>{methods[method]}</h2>
       <p className="sale-note">{run.design}</p>
+      <div aria-live={live ? "polite" : "off"} aria-atomic="true">
+        <AssessmentPanel assessments={run.assessments} />
+      </div>
       <p className="sale-flow">
         {method === "instant" ? "申込 → 到着順に確保" : "応募を保存 → 締切 → 抽選"} → DynamoDB
         で在庫を更新
@@ -96,7 +102,8 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<Action | null>(null);
   function start(method: Method) {
-    setRun({ id: crypto.randomUUID(), design, sale: { method, history: [] } });
+    const sale: Sale = { method, history: [] };
+    setRun({ id: crypto.randomUUID(), design, sale, assessments: assessReservation(sale) });
   }
   async function execute(action: Action) {
     if (!run || busy) return;
@@ -108,7 +115,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
         saleSchema,
         { id: run.id, version: run.sale.history.length, method: run.sale.method, action },
       );
-      setRun({ ...run, sale });
+      setRun({ ...run, sale, assessments: assessReservation(sale) });
       setFailed(null);
     } catch {
       setFailed(action);
@@ -117,7 +124,8 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
     }
   }
   function compare() {
-    if (run?.sale.history.length) setPast([run, ...past]);
+    if (run?.sale.history.length)
+      setPast([{ ...run, assessments: assessReservation(run.sale, true) }, ...past]);
     setRun(null);
     setDesign("");
     setFailed(null);
@@ -232,7 +240,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
           )}
         </section>
         {run ? (
-          <RecordBook run={run} />
+          <RecordBook run={run} live />
         ) : (
           <section className="sale-intro">
             <h2>残り1個に、希望者は2人</h2>
