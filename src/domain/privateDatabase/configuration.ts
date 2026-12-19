@@ -2,8 +2,8 @@ import { z } from "zod";
 import { elementIdSchema } from "../elementId.ts";
 
 const OCTET_VALUE_COUNT = 256;
-const LOWEST_PORT = 1;
-const HIGHEST_PORT = 65535;
+export const LOWEST_PORT = 1;
+export const HIGHEST_PORT = 65535;
 
 export const VPC_CIDR_BLOCK = "10.0.0.0/16";
 export const SUBNET_CIDR_BLOCKS = Array.from(
@@ -116,6 +116,10 @@ const membershipProblemsOf = (elements: ConfigurationElement[]): string[] => {
 export const connectionSourceKeyOf = (source: ConnectionSource): string =>
   source.kind === "internet" ? "internet" : source.id;
 
+// 同じ経路の接続は一つだけ。検査と構成図の編集が、同じ鍵で重複を見分ける
+export const connectionRouteOf = ({ from, to, port }: Connection): string =>
+  `${connectionSourceKeyOf(from)} → ${to}:${port}`;
+
 const connectionProblemsOf = (
   elements: ConfigurationElement[],
   internet: Internet | null,
@@ -136,9 +140,9 @@ const connectionProblemsOf = (
   ];
   return [
     ...connections.flatMap(problemsOf),
-    ...duplicatesOf(
-      connections.map(({ from, to, port }) => `${connectionSourceKeyOf(from)} → ${to}:${port}`),
-    ).map((route) => `同じ接続が重複しています: ${route}`),
+    ...duplicatesOf(connections.map(connectionRouteOf)).map(
+      (route) => `同じ接続が重複しています: ${route}`,
+    ),
   ];
 };
 

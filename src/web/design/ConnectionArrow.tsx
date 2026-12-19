@@ -18,7 +18,7 @@ export const ConnectionArrowMarker = () => (
   </defs>
 );
 
-type ArrowStrokeProps = { from: Point; to: Point; state: string };
+type ArrowStrokeProps = { from: Point; to: Point; state?: string };
 
 // 線の中ほどに、向きを示す矢印を置く
 export const ArrowStroke = ({ from, to, state }: ArrowStrokeProps) => {

@@ -1,5 +1,5 @@
 import {
-  connectionSourceKeyOf,
+  connectionRouteOf,
   isEc2Instance,
   type ConfigurationElement,
   type Connection,
@@ -81,9 +81,6 @@ export const withVpc = (elements: Elements, random: Random, issueId: IssueId): E
   );
 };
 
-const routeKeyOf = ({ from, to, port }: Connection): string =>
-  `${connectionSourceKeyOf(from)} → ${to}:${port}`;
-
 // 送り元か送り先を外した接続と、同じ経路の重複は、構成の検査が断るので取り除く
 export const liveConnections = (elements: Elements, connections: Connection[]): Connection[] => {
   const instanceIds = new Set(elements.filter(isEc2Instance).map(({ id }) => id));
@@ -94,7 +91,8 @@ export const liveConnections = (elements: Elements, connections: Connection[]): 
     )
     .filter(
       (connection, index, kept) =>
-        kept.findIndex((other) => routeKeyOf(other) === routeKeyOf(connection)) === index,
+        kept.findIndex((other) => connectionRouteOf(other) === connectionRouteOf(connection)) ===
+        index,
     );
 };
 

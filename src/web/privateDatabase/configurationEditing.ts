@@ -1,9 +1,13 @@
-import type {
-  ConfigurationElement,
-  Ec2Instance,
-  PrivateDatabaseConfiguration,
-  Subnet,
-  Vpc,
+import {
+  connectionRouteOf,
+  isEc2Instance,
+  type ConfigurationElement,
+  type Connection,
+  type ConnectionSource,
+  type Ec2Instance,
+  type PrivateDatabaseConfiguration,
+  type Subnet,
+  type Vpc,
 } from "../../domain/privateDatabase/configuration.ts";
 import { firstFreeLabel } from "../../domain/defaultLabel.ts";
 import { nextSubnetCidrBlock } from "../../domain/privateDatabase/subnetCidrBlock.ts";
@@ -16,13 +20,17 @@ import {
   clampedToCanvas,
   contentAreaOf,
   freeSlotIn,
-  nextVpcSlot,
+  internetBoundsOf,
+  INTERNET_MARK_SIZE,
+  nextOutsideSlot,
   sizeOf,
   translated,
 } from "./areaLayout.ts";
 import { clampedSize, frameSizeLimitsOf } from "./frameSizeLimits.ts";
 import {
   instancePlacementAt,
+  internetPlacementAt,
+  INTERNET_MARK_ID,
   isAreaFrame,
   refused,
   subnetMovePlacementAt,
@@ -30,6 +38,7 @@ import {
   vpcPlacementAt,
   type AreaFrame,
   type ElementKind,
+  type PaletteKind,
   type Refusal,
 } from "./placement.ts";
 
@@ -136,28 +145,51 @@ const placeInstance = (configuration: Configuration, id: string, point: Point): 
   });
 };
 
+const withInternetAt = (configuration: Configuration, bounds: Bounds): PlacementEdit => {
+  const { x, y } = clampedToCanvas(bounds);
+  return { placed: true, configuration: { ...configuration, internet: { position: { x, y } } } };
+};
+
+const placeInternet = (
+  configuration: Configuration,
+  _unusedId: string,
+  point: Point,
+): PlacementEdit => {
+  if (configuration.internet !== null) {
+    return refused("インターネットは構成図に一つだけ置けます");
+  }
+  const placement = internetPlacementAt(framesOf(configuration), point);
+  if (!placement.placed) return placement;
+  return withInternetAt(configuration, centeredAt(point, INTERNET_MARK_SIZE));
+};
+
 const PLACE_BY_KIND: Record<
-  ElementKind,
+  PaletteKind,
   (configuration: Configuration, id: string, point: Point) => PlacementEdit
-> = { vpc: placeVpc, subnet: placeSubnet, ec2Instance: placeInstance };
+> = {
+  vpc: placeVpc,
+  subnet: placeSubnet,
+  ec2Instance: placeInstance,
+  internet: placeInternet,
+};
 
 // 所属は落とした点で決めて書き込む。検査や反映が見るのは座標ではなく、この所属
 export const placeElement = (
   configuration: Configuration,
   id: string,
-  kind: ElementKind,
+  kind: PaletteKind,
   point: Point,
 ): PlacementEdit => PLACE_BY_KIND[kind](configuration, id, point);
 
 // ドラッグを使わずに置くときの落とし先。親の中の空いている場所の中心
 export const dropPointFor = (
   configuration: Configuration,
-  kind: ElementKind,
+  kind: PaletteKind,
   parent: AreaFrame | null,
 ): Point => {
   const slot =
     parent === null
-      ? nextVpcSlot(configuration)
+      ? nextOutsideSlot(configuration, sizeOf(kind))
       : freeSlotIn(
           contentAreaOf(parent),
           sizeOf(kind),
@@ -224,6 +256,14 @@ const moveInstance: Move<Ec2Instance> = (configuration, instance, delta, point) 
   );
 };
 
+const moveInternet = (configuration: Configuration, delta: Point, point: Point): PlacementEdit => {
+  const { internet } = configuration;
+  if (internet === null) return { placed: true, configuration };
+  const placement = internetPlacementAt(framesOf(configuration), point);
+  if (!placement.placed) return placement;
+  return withInternetAt(configuration, translated(internetBoundsOf(internet), delta));
+};
+
 // 落とした点で所属を決め直す。断ったときは構成を変えない
 export const moveElement = (
   configuration: Configuration,
@@ -231,6 +271,7 @@ export const moveElement = (
   delta: Point,
   point: Point,
 ): PlacementEdit => {
+  if (id === INTERNET_MARK_ID) return moveInternet(configuration, delta, point);
   const element = configuration.elements.find((candidate) => candidate.id === id);
   switch (element?.kind) {
     case undefined:
@@ -281,6 +322,20 @@ export const renameElement = (
     ),
   );
 
+export const setPublicIp = (
+  configuration: Configuration,
+  instanceId: string,
+  publicIp: boolean,
+): Configuration =>
+  withElements(
+    configuration,
+    configuration.elements.map((element) =>
+      element.kind === "ec2Instance" && element.id === instanceId
+        ? { ...element, publicIp }
+        : element,
+    ),
+  );
+
 export const setRoutesToInternet = (
   configuration: Configuration,
   subnetId: string,
@@ -306,3 +361,72 @@ export const removeElement = (configuration: Configuration, id: string): Configu
     ),
   };
 };
+
+// インターネットを外すと、インターネットからの接続も外れる
+export const removeInternet = (configuration: Configuration): Configuration => ({
+  ...configuration,
+  internet: null,
+  connections: configuration.connections.filter(({ from }) => from.kind !== "internet"),
+});
+
+export const sourceNodeIdOf = (source: ConnectionSource): string =>
+  source.kind === "internet" ? INTERNET_MARK_ID : source.id;
+
+const INSTANCE_TARGET_ONLY = "矢印の先は EC2 インスタンスにします";
+
+const isInstanceIn = (configuration: Configuration, nodeId: string): boolean =>
+  configuration.elements.filter(isEc2Instance).some(({ id }) => id === nodeId);
+
+type ArrowEnds = { from: ConnectionSource; to: string };
+export type ArrowPlacement = { placed: true; ends: ArrowEnds } | Refusal;
+
+// 構成図の中で指した端を、構成の送り元・送り先に直す。ポートを選ぶ前に断れるものはここで断る
+export const arrowEndsOf = (
+  configuration: Configuration,
+  fromNodeId: string,
+  toNodeId: string,
+): ArrowPlacement => {
+  if (!isInstanceIn(configuration, toNodeId)) {
+    return refused(INSTANCE_TARGET_ONLY);
+  }
+  if (fromNodeId === INTERNET_MARK_ID) {
+    return configuration.internet === null
+      ? refused("インターネットを置いてから、インターネットからの矢印を引きます")
+      : { placed: true, ends: { from: { kind: "internet" }, to: toNodeId } };
+  }
+  if (fromNodeId === toNodeId) {
+    return refused("EC2 インスタンスから自分へは矢印を引けません");
+  }
+  if (!isInstanceIn(configuration, fromNodeId)) {
+    return refused("矢印の元は EC2 インスタンスかインターネットにします");
+  }
+  return { placed: true, ends: { from: { kind: "ec2Instance", id: fromNodeId }, to: toNodeId } };
+};
+
+export const connectElements = (
+  configuration: Configuration,
+  id: string,
+  fromNodeId: string,
+  toNodeId: string,
+  port: number,
+): PlacementEdit => {
+  const attempt = arrowEndsOf(configuration, fromNodeId, toNodeId);
+  if (!attempt.placed) return attempt;
+  const connection: Connection = { id, ...attempt.ends, port };
+  if (
+    configuration.connections.some(
+      (other) => connectionRouteOf(other) === connectionRouteOf(connection),
+    )
+  ) {
+    return refused(`同じ送り元・送り先で、ポート ${port} の矢印はすでにあります`);
+  }
+  return {
+    placed: true,
+    configuration: { ...configuration, connections: [...configuration.connections, connection] },
+  };
+};
+
+export const removeConnection = (configuration: Configuration, id: string): Configuration => ({
+  ...configuration,
+  connections: configuration.connections.filter((connection) => connection.id !== id),
+});

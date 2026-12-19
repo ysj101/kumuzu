@@ -1,15 +1,15 @@
 import {
-  ELEMENT_KIND_LABEL,
-  ELEMENT_KINDS,
+  PALETTE_KIND_LABEL,
+  PALETTE_KINDS,
   type ChildKind,
-  type ElementKind,
+  type PaletteKind,
 } from "./placement.ts";
 import type { DragHandlers, DragSubject } from "./useAreaDrag.ts";
 
 type AreaPaletteProps = {
   placingKind: ChildKind | null;
   handlersFor: (subject: DragSubject) => DragHandlers;
-  onChoose: (kind: ElementKind, byPointer: boolean) => void;
+  onChoose: (kind: PaletteKind, byPointer: boolean) => void;
   onCancelPlacing: () => void;
 };
 
@@ -29,7 +29,7 @@ const PlacingHint = ({ kind, onCancel }: { kind: ChildKind; onCancel: () => void
 
 export const AreaPalette = (props: AreaPaletteProps) => (
   <div className="palette">
-    {ELEMENT_KINDS.map((kind) => (
+    {PALETTE_KINDS.map((kind) => (
       <button
         key={kind}
         type="button"
@@ -40,7 +40,7 @@ export const AreaPalette = (props: AreaPaletteProps) => (
         onClick={(event) => props.onChoose(kind, event.detail !== 0)}
       >
         <span className="area-glyph" data-kind={kind} aria-hidden="true" />
-        {ELEMENT_KIND_LABEL[kind]}
+        {PALETTE_KIND_LABEL[kind]}
       </button>
     ))}
     {props.placingKind !== null && (
