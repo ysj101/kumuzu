@@ -119,7 +119,11 @@ const ReadMatch = ({ active, match, record }: ReadMatchProps) => {
 // 一局の操作と観察。端末の表示も確定状態も、実行部から読み出した観測記録だけから作る
 export const MatchBoard = ({ active, match }: MatchBoardProps) => (
   <>
-    <WorldBossAssessments run={active.run} record={active.record} />
+    <WorldBossAssessments
+      run={active.run}
+      record={active.record}
+      experimentId={active.experiment?.id}
+    />
     {active.record === null ? (
       <UnreadRecord match={match} />
     ) : (

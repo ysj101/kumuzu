@@ -7,7 +7,7 @@ import type { WorldBossRun } from "./run.ts";
 import { executionOfRun } from "./stepApplicability.ts";
 import { terminalReadingOf } from "./terminalDisplayLog.ts";
 
-export type WorldBossAssessmentKind = "free" | "queued" | "race";
+export type WorldBossAssessmentKind = "free" | "queued" | "race" | "E1";
 export type AssessmentRecord = {
   observations: ObservationEvent[];
   executedSteps: ExperimentStep[];
@@ -17,6 +17,7 @@ export const WORLD_BOSS_CRITERIA: Record<WorldBossAssessmentKind, string> = {
   free: "最新のDBと両端末がHP 0、決定打は1件で勝者と攻撃IDが一致する",
   queued: "HP 1で集計停止中に受付済み・DB未確定を観察し、同じ実行・攻撃を再開して決定打にする",
   race: "HP 1で2人の攻撃を同時解放し、決定打1件とそれを参照する不成立1件を確認する（どちらの勝利も可）",
+  E1: "初期HP 3からアオイの攻撃1件だけが命中し、最新のDBと両端末がHP 2になる",
 };
 
 const winnerMatches = (snapshot: ConfirmedSnapshot): boolean => {
@@ -136,8 +137,35 @@ export const assessWorldBoss = (
       finish(winnerMatches(snapshot), "HP共有と唯一の決定打・勝者を照合しました。")
     );
   }
-  const initialHp = 1;
+  const initialHp = kind === "E1" ? 3 : 1;
   if (run.initialHp !== initialHp) return mismatch(`初期HPは ${initialHp} が必要です。`);
+  if (kind === "E1") {
+    if (!presses.length || !results.length)
+      return missing("アオイの攻撃の押下・確定が未観察です。");
+    const hit = results[0];
+    const press = presses[0];
+    if (!press) return missing("アオイの押下が未観察です。");
+    if (!point("confirmed", press.attackId)) return missing("命中確定の観測がありません。");
+    return (
+      displaysMatch(2) ??
+      finish(
+        presses.length === 1 &&
+          presses[0]?.terminalPlayerId === "aoi" &&
+          confirmationMatches(presses[0].attackId) &&
+          results.length === 1 &&
+          hit?.playerId === "aoi" &&
+          hit.attackId === presses[0]?.attackId &&
+          hit.outcome === "hitConfirmed" &&
+          !hit.decisive &&
+          hit.damage === 1 &&
+          hit.confirmedHp === 2 &&
+          boss.confirmedHp === 2 &&
+          boss.stateVersion === 1 &&
+          boss.lastHit === null,
+        "アオイ1件の命中とDB・両端末HP 2を照合しました。",
+      )
+    );
+  }
   if (kind === "queued") {
     const stop = point("workerStopped");
     const resume = point("workerResumed");
