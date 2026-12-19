@@ -34,6 +34,7 @@
   margin-block: 24px;
 }
 .sale-grid > section {
+  min-width: 0;
   padding: clamp(16px, 2vw, 26px);
   background: var(--surface);
   border: 2px solid var(--ink);
