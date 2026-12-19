@@ -1,7 +1,13 @@
-import { useState } from "react";
-import type { Assessment } from "../../domain/assessment.ts";
+import { useRef, useState } from "react";
 import { assessReservation } from "../../domain/reservation/assessment.ts";
 import { AssessmentPanel } from "../AssessmentPanel.tsx";
+import {
+  newReservationRun,
+  retryReservationRun,
+  finishReservationRun,
+  withReservationLock,
+  type ReservationRun as Run,
+} from "./run.ts";
 import { reservationChallenge as challenge } from "../../domain/reservation/challenge.ts";
 import {
   actions,
@@ -14,7 +20,6 @@ import {
   stock,
   type Action,
   type Method,
-  type Sale,
 } from "../../domain/reservation/sale.ts";
 import { Brand } from "../Workshop.tsx";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
@@ -23,8 +28,6 @@ import { activeRuntime } from "../runtime/activeRuntime.ts";
 import { requestThrough } from "../runtime/runnerRequest.ts";
 import "./reservation.css";
 
-type Run = { id: string; design: string; sale: Sale; assessments: readonly Assessment[] };
-
 function RecordBook({ run, live = false }: { run: Run; live?: boolean }) {
   const { history, method } = run.sale;
   const current = history.at(-1) ?? initial;
@@ -32,6 +35,7 @@ function RecordBook({ run, live = false }: { run: Run; live?: boolean }) {
   return (
     <section className="sale-record" aria-label={methods[method] + "の記録"}>
       <h2>{methods[method]}</h2>
+      <p>実行ID: {run.id}</p>
       <p className="sale-note">{run.design}</p>
       <div aria-live={live ? "polite" : "off"} aria-atomic="true">
         <AssessmentPanel assessments={run.assessments} />
@@ -101,40 +105,46 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
   const [past, setPast] = useState<Run[]>([]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<Action | null>(null);
+  const lock = useRef(false);
   function start(method: Method) {
-    const sale: Sale = { method, history: [] };
-    setRun({
-      id: crypto.randomUUID(),
-      design,
-      sale,
-      assessments: assessReservation(sale, extended),
-    });
+    if (lock.current) return;
+    setRun(newReservationRun(design, method, extended));
   }
   async function execute(action: Action) {
-    if (!run || busy) return;
-    setBusy(true);
-    try {
-      const sale = await requestThrough(
-        activeRuntime().transport,
-        new URL(apiPath, window.location.origin).href,
-        saleSchema,
-        { id: run.id, version: run.sale.history.length, method: run.sale.method, action },
-      );
-      setRun({ ...run, sale, assessments: assessReservation(sale, extended) });
-      setFailed(null);
-    } catch {
-      setFailed(action);
-    } finally {
-      setBusy(false);
-    }
+    if (!run) return;
+    await withReservationLock(lock, async () => {
+      setBusy(true);
+      try {
+        const sale = await requestThrough(
+          activeRuntime().transport,
+          new URL(apiPath, window.location.origin).href,
+          saleSchema,
+          { id: run.id, version: run.sale.history.length, method: run.sale.method, action },
+        );
+        setRun({ ...run, sale, assessments: assessReservation(sale, extended) });
+        setFailed(null);
+      } catch {
+        setFailed(action);
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+  function retry() {
+    if (!run || lock.current) return;
+    const next = retryReservationRun(run, extended, past);
+    setPast(next.past);
+    setRun(next.run);
+    setFailed(null);
   }
   function openExtended() {
+    if (lock.current) return;
     setExtended(true);
     if (run) setRun({ ...run, assessments: assessReservation(run.sale, true) });
   }
   function compare() {
-    if (run?.sale.history.length)
-      setPast([{ ...run, assessments: assessReservation(run.sale, extended, true) }, ...past]);
+    if (lock.current) return;
+    if (run?.sale.history.length) setPast([finishReservationRun(run, extended), ...past]);
     setRun(null);
     setDesign("");
     setFailed(null);
@@ -236,9 +246,22 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
                   <p>
                     実験では確保から15秒で在庫を戻します。決済失敗と、期限後の成功通知を比べてください。
                   </p>
+                  <p>
+                    受付 → 割り当て → 再送 → 15秒経過 → 再割り当て → 決済成功 →
+                    30秒後の通知の順で確認します。通常決済だけでは追加要件の達成にはなりません。
+                  </p>
                 </aside>
               ) : (
-                <button onClick={openExtended}>追加要件を開く</button>
+                <button disabled={busy} onClick={openExtended}>
+                  追加要件を開く
+                </button>
+              )}
+              {run && (
+                <p>
+                  <button disabled={busy} onClick={retry}>
+                    記録を残して同じ方式で再挑戦
+                  </button>
+                </p>
               )}
               <p>
                 <button disabled={busy} onClick={compare}>

@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { assessReservation } from "../src/domain/reservation/assessment.ts";
 import type { Buyer, Method, Sale, Snapshot } from "../src/domain/reservation/sale.ts";
+import {
+  finishReservationRun,
+  newReservationRun,
+  retryReservationRun,
+  withReservationLock,
+} from "../src/web/reservation/run.ts";
 
 // 意図した観測記録を直接用意し、販売処理の実装とは独立に判定を試す。
 function fixture(method: Method = "instant", first: Buyer = "A"): Sale {
@@ -155,4 +161,86 @@ test("#205: 正しい操作名でも再送の変化・在庫未解放・通知�
     Object.assign(step, patch);
     assert.equal(assessment(sale, "delayed-payment").status, "unmet");
   }
+});
+
+test("#206: 通常決済後の同方式再挑戦は前の履歴と判定を残し、新ID・99個から開始", () => {
+  const previous = newReservationRun("比較メモ", "draw", true);
+  previous.sale = ordinary("draw", "B");
+  previous.assessments = assessReservation(previous.sale, true);
+  const snapshot = structuredClone(previous);
+  const next = retryReservationRun(previous, true, []);
+  assert.notEqual(next.run.id, previous.id);
+  assert.equal(next.run.design, previous.design);
+  assert.equal(next.run.sale.method, previous.sale.method);
+  assert.deepEqual(next.past, [snapshot]);
+  assert.deepEqual(previous, snapshot);
+  assert.deepEqual(next.run.sale.history, []);
+  assert.equal(
+    next.run.assessments.find((a) => a.id === "reservation-capacity")?.status,
+    "unobserved",
+  );
+  assert.equal(
+    next.run.assessments.find((a) => a.id === "reservation-delayed-payment")?.status,
+    "unobserved",
+  );
+  const again = retryReservationRun(next.run, true, next.past);
+  assert.equal(again.past.length, 2);
+  assert.equal(again.past[1]?.id, previous.id);
+  assert.notEqual(again.run.id, next.run.id);
+});
+
+test("#206: 前の追加達成を新しい実行へ引き継がず、未完了の履歴は終了時に不一致", () => {
+  const run = newReservationRun("設計", "instant", true);
+  run.sale = fixture();
+  run.assessments = assessReservation(run.sale, true);
+  const next = retryReservationRun(run, true, []);
+  assert.equal(next.past[0]?.assessments[2]?.status, "achieved");
+  assert.equal(next.run.assessments[2]?.status, "unobserved");
+  const incomplete = newReservationRun("途中", "instant", true);
+  incomplete.sale.history = fixture().history.slice(0, 2);
+  const archived = finishReservationRun(incomplete, true);
+  assert.equal(archived.assessments[1]?.status, "unmet");
+  assert.equal(archived.assessments[2]?.status, "unmet");
+  assert.equal(incomplete.assessments[1]?.status, "unobserved");
+});
+
+test("#206: 同期的に二重実行を防ぎ、成功後は次の操作を逐次実行できる", async () => {
+  const lock = { current: false };
+  let calls = 0;
+  const gate = { resolve: (): void => undefined };
+  const promise = new Promise<void>((resolve) => {
+    gate.resolve = resolve;
+  });
+  const first = withReservationLock(lock, async () => {
+    calls++;
+    await promise;
+  });
+  assert.equal(lock.current, true);
+  await withReservationLock(lock, async () => {
+    calls++;
+  });
+  assert.equal(calls, 1);
+  gate.resolve();
+  await first;
+  assert.equal(lock.current, false);
+  await withReservationLock(lock, async () => {
+    calls++;
+  });
+  assert.equal(calls, 2);
+});
+
+test("#206: 通信失敗でもロックを解放し、同じ操作を再試行できる", async () => {
+  const lock = { current: false };
+  await assert.rejects(
+    withReservationLock(lock, async () => {
+      throw new Error("offline");
+    }),
+    /offline/,
+  );
+  assert.equal(lock.current, false);
+  let retried = false;
+  await withReservationLock(lock, async () => {
+    retried = true;
+  });
+  assert.equal(retried, true);
 });
