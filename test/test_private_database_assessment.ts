@@ -5,11 +5,7 @@ import { test } from "node:test";
 import type { ReachabilityVerdict } from "../src/domain/privateDatabase/reachability.ts";
 import { assessPrivateDatabase } from "../src/domain/privateDatabase/assessment.ts";
 
-import {
-  databaseRoleProblem,
-  databaseRolesOf,
-  retainDatabaseRoles,
-} from "../src/domain/privateDatabase/roles.ts";
+import { databaseRoleProblem, databaseChoices } from "../src/domain/privateDatabase/roles.ts";
 
 import type {
   PrivateDatabaseReadBack,
@@ -32,7 +28,7 @@ import {
   PRIVATE_SUBNET,
 } from "./private_database_fixtures.ts";
 
-const roles = databaseRolesOf(configuration);
+const roles = { webId: WEB_SERVER.id, databaseId: DATABASE_SERVER.id };
 
 const located = (
   id: string,
@@ -89,40 +85,11 @@ const history = (
   requestError: null,
 });
 
-test("#198 defaults to EC2 placement order, identifies duplicate labels by ID, and permits reassignment", () => {
-  assert.deepEqual(roles, { webId: WEB_SERVER.id, databaseId: DATABASE_SERVER.id });
-  const renamed = {
-    ...configuration,
-    elements: configuration.elements.map((element) => ({ ...element, label: "same name" })),
-  };
-  assert.deepEqual(databaseRolesOf(renamed), roles);
-  const swapped = { webId: DATABASE_SERVER.id, databaseId: WEB_SERVER.id };
-  assert.deepEqual(databaseRolesOf(renamed, swapped), swapped);
-  assert.equal(databaseRoleProblem(renamed, swapped), null);
-  assert.equal(databaseRoleProblem(configuration, roles), null);
+test("未接続のEC2は名前や配置順によらず判定対象にしない", () => {
+  const choices = databaseChoices(configuration, roles);
+  assert.equal(choices.web.id, null);
+  assert.equal(choices.database.id, null);
 });
-
-test("#198 retains default IDs as servers are placed; deletion does not silently reassign a role", () => {
-  const empty = { ...configuration, elements: [] };
-  const initial = retainDatabaseRoles(empty, {});
-  const one = {
-    ...configuration,
-    elements: configuration.elements.filter(({ id }) => id !== DATABASE_SERVER.id),
-  };
-  const first = retainDatabaseRoles(one, initial);
-  assert.equal(first.webId, WEB_SERVER.id);
-  assert.equal(first.databaseId, undefined);
-  const both = retainDatabaseRoles(configuration, first);
-  assert.deepEqual(both, roles);
-  const deleted = {
-    ...configuration,
-    elements: configuration.elements.filter(({ id }) => id !== WEB_SERVER.id),
-  };
-  assert.deepEqual(retainDatabaseRoles(deleted, both), roles);
-  assert.match(databaseRoleProblem(deleted, roles) ?? "", /削除済み/);
-  assert.equal(retainDatabaseRoles(configuration, { webId: null }).webId, null);
-});
-
 test("#198 unplaced, deleted, non-EC2, and duplicate role IDs never achieve routes", () => {
   for (const invalid of [
     { webId: null, databaseId: null },

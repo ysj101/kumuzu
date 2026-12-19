@@ -1,3 +1,4 @@
+import { ApplicationDiagram } from "./ApplicationDiagram.tsx";
 import { useRef, useState } from "react";
 import { assessReservation } from "../../domain/reservation/assessment.ts";
 import { AssessmentPanel } from "../AssessmentPanel.tsx";
@@ -28,7 +29,15 @@ import { activeRuntime } from "../runtime/activeRuntime.ts";
 import { requestThrough } from "../runtime/runnerRequest.ts";
 import "./reservation.css";
 
-function RecordBook({ run, live = false }: { run: Run; live?: boolean }) {
+function RecordBook({
+  run,
+  extended,
+  live = false,
+}: {
+  run: Run;
+  extended: boolean;
+  live?: boolean;
+}) {
   const { history, method } = run.sale;
   const current = history.at(-1) ?? initial;
   const { confirmed, held, available } = stock(current);
@@ -38,7 +47,11 @@ function RecordBook({ run, live = false }: { run: Run; live?: boolean }) {
       <p>実行ID: {run.id}</p>
       <p className="sale-note">{run.design}</p>
       <div aria-live={live ? "polite" : "off"} aria-atomic="true">
-        <AssessmentPanel assessments={run.assessments} />
+        <AssessmentPanel
+          assessments={run.assessments.filter(
+            (a) => extended || a.id !== "reservation-delayed-payment",
+          )}
+        />
       </div>
       <p className="sale-flow">
         {method === "instant" ? "申込 → 到着順に確保" : "応募を保存 → 締切 → 抽選"} → DynamoDB
@@ -106,9 +119,13 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<Action | null>(null);
   const lock = useRef(false);
-  function start(method: Method) {
+  const [method, setMethod] = useState<Method | null>(null);
+  function connect(method: Method | null) {
     if (lock.current) return;
-    setRun(newReservationRun(design, method, extended));
+    if (run?.sale.history.length) setPast([finishReservationRun(run, extended), ...past]);
+    setMethod(method);
+    setFailed(null);
+    setRun(method && design ? newReservationRun(design, method, extended) : null);
   }
   async function execute(action: Action) {
     if (!run) return;
@@ -137,15 +154,16 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
     setRun(next.run);
     setFailed(null);
   }
-  function openExtended() {
+  function toggleExtended() {
     if (lock.current) return;
-    setExtended(true);
-    if (run) setRun({ ...run, assessments: assessReservation(run.sale, true) });
+    setExtended(!extended);
+    if (run) setRun({ ...run, assessments: assessReservation(run.sale, !extended) });
   }
   function compare() {
     if (lock.current) return;
     if (run?.sale.history.length) setPast([finishReservationRun(run, extended), ...past]);
     setRun(null);
+    setMethod(null);
     setDesign("");
     setFailed(null);
   }
@@ -165,11 +183,13 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
       <p>{challenge.goal}</p>
       <div className="sale-grid">
         <section className="sale-work">
+          <ApplicationDiagram method={method} busy={busy} onChange={connect} />
           {!design ? (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 setDesign(draft.trim());
+                if (method) setRun(newReservationRun(draft.trim(), method, extended));
               }}
             >
               <h2>
@@ -191,19 +211,8 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
             <>
               {!run && (
                 <>
-                  <h2>設計に近い動きを選ぶ</h2>
                   <p className="sale-note">{design}</p>
-                  <p>
-                    残り1個に A → B
-                    の順で申し込みます。記入した構成は比較用のメモです。実験では次のどちらかを使います。
-                  </p>
-                  <div className="sale-buttons">
-                    {(["instant", "draw"] as const).map((m) => (
-                      <button key={m} onClick={() => start(m)}>
-                        {methods[m]}
-                      </button>
-                    ))}
-                  </div>
+                  <p>構成図で受付につないでください。記入した設計は比較用のメモです。</p>
                 </>
               )}
               {run && (
@@ -250,9 +259,12 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
                     受付 → 割り当て → 再送 → 15秒経過 → 再割り当て → 決済成功 →
                     30秒後の通知の順で確認します。通常決済だけでは追加要件の達成にはなりません。
                   </p>
+                  <button disabled={busy} onClick={toggleExtended}>
+                    基本要件に戻る
+                  </button>
                 </aside>
               ) : (
-                <button disabled={busy} onClick={openExtended}>
+                <button disabled={busy} onClick={toggleExtended}>
                   追加要件を開く
                 </button>
               )}
@@ -272,7 +284,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
           )}
         </section>
         {run ? (
-          <RecordBook run={run} live />
+          <RecordBook extended={extended} run={run} live />
         ) : (
           <section className="sale-intro">
             <h2>残り1個に、希望者は2人</h2>
@@ -294,7 +306,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
           </p>
           <div className="sale-grid">
             {past.map((r) => (
-              <RecordBook key={r.id} run={r} />
+              <RecordBook extended={extended} key={r.id} run={r} />
             ))}
           </div>
         </section>

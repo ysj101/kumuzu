@@ -113,7 +113,10 @@ test("#205: 再送→15秒→再割り当て→次の購入→30秒の通知を�
     assert.equal(assessment(sale, "delayed-payment").status, "achieved");
     assert.equal(assessment(sale, "capacity").status, "achieved");
     assert.match(assessment(sale, "delayed-payment").reason, /在庫1個.*30秒.*返金要確認/);
-    assert.equal(assessment(sale, "delayed-payment", false).status, "out-of-scope");
+    assert.equal(
+      assessReservation(sale, false).some((a) => a.id === "reservation-delayed-payment"),
+      false,
+    );
   }
 });
 

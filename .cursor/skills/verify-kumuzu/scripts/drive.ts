@@ -46,7 +46,11 @@ async function order(page: Page) {
   await queue.getByRole("button", { name: "ここへつなぐ" }).click();
   await page.getByText("購読中", { exact: true }).waitFor();
   await capture(page, "01-connected");
-  await page.getByLabel("入力先").selectOption({ label: "orders（SNS トピック）" });
+  await page.locator(".request-source button").click();
+  await page
+    .getByRole("article", { name: "SNS トピック orders" })
+    .getByRole("button", { name: "ここへつなぐ" })
+    .click();
   const payload = JSON.stringify({ orderId: "verify-" + Date.now() });
   await page.getByLabel("流すデータ").fill(payload);
   await button("トピックへ発行").click();
@@ -227,7 +231,11 @@ async function browserOrders(page: Page) {
     await to.getByRole("button", { name: "ここへつなぐ" }).click();
   };
   const publish = async (orderId: string) => {
-    await page.getByLabel("入力先").selectOption({ label: "orders（SNS トピック）" });
+    await page.locator(".request-source button").click();
+    await page
+      .getByRole("article", { name: "SNS トピック orders" })
+      .getByRole("button", { name: "ここへつなぐ" })
+      .click();
     await page.getByLabel("流すデータ").fill(JSON.stringify({ orderId }));
     await button("トピックへ発行").click();
     await page

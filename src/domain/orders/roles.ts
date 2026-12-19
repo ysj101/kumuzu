@@ -1,22 +1,26 @@
+import { roleChoice } from "../roleChoice.ts";
 import type { Design } from "./design.ts";
 
 export type OrderRoles = { delivery: string | null; audit: string | null };
 
-export const defaultOrderRoles = (design: Design): OrderRoles => {
-  const queues = design.nodes.filter((node) => node.kind === "sqsQueue");
-  return { delivery: queues[0]?.id ?? null, audit: queues[1]?.id ?? null };
-};
-
-export const retainOrderRoles = (
+export function orderChoices(
   design: Design,
+  targetId: string | null,
   selected: Partial<OrderRoles>,
-): Partial<OrderRoles> => {
-  const defaults = defaultOrderRoles(design);
-  const delivery =
-    selected.delivery === undefined ? (defaults.delivery ?? undefined) : selected.delivery;
-  const audit = selected.audit === undefined ? (defaults.audit ?? undefined) : selected.audit;
-  return {
-    ...(delivery === undefined ? {} : { delivery }),
-    ...(audit === undefined ? {} : { audit }),
-  };
-};
+  followUp: boolean,
+) {
+  const target = design.nodes.find((n) => n.id === targetId);
+  const queues = design.nodes.filter(
+    (n) =>
+      n.kind === "sqsQueue" &&
+      (target?.kind === "snsTopic"
+        ? design.connections.some((c) => c.sourceNodeId === target.id && c.targetNodeId === n.id)
+        : target?.id === n.id),
+  );
+  const delivery = roleChoice(queues, selected.delivery);
+  const audit = roleChoice(
+    followUp && delivery.id ? queues.filter((n) => n.id !== delivery.id) : [],
+    selected.audit,
+  );
+  return { delivery, audit };
+}

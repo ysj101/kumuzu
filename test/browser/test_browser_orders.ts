@@ -34,7 +34,6 @@ const ordersPage = (page: Page) => {
       .waitFor({ timeout: APPLY_TIMEOUT_MS });
   };
   const publish = async (orderId: string) => {
-    await page.getByLabel("入力先").selectOption({ label: "orders（SNS トピック）" });
     await page.getByLabel("流すデータ").fill(JSON.stringify({ orderId }));
     await button("トピックへ発行").click();
     await page
@@ -64,19 +63,29 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     await topic.getByRole("button", { name: "つなぐ" }).dragTo(shipping);
     await page.getByText("購読中").first().waitFor({ timeout: APPLY_TIMEOUT_MS });
 
+    const roles = page.getByRole("region", { name: "判定対象" });
+    assert.doesNotMatch(await roles.innerText(), /監査|追加要件/);
+    assert.equal(await orders.button("トピックへ発行").count(), 0);
+    await page.locator(".request-source button").dragTo(topic);
+    assert.equal(await roles.locator("select").count(), 0);
     const first = `browser-test-${Date.now()}-1`;
     await orders.publish(first);
     assert.equal(await orders.observationOf("shipping"), "unobserved");
     assert.match(await orders.receive("shipping"), new RegExp(first));
+    assert.match(await roles.innerText(), /基本要件.*：達成/);
+    assert.doesNotMatch(await roles.innerText(), /監査|追加要件/);
 
     await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
     const stepTwo = page.getByRole("heading", { name: "追加要件" });
     await stepTwo.waitFor();
+    assert.match(await roles.innerText(), /監査/);
+    assert.match(await roles.innerText(), /基本要件.*：達成/);
     assert.equal(page.url(), scene.origin + "/challenges/orders/follow-up/?mode=browser");
     assert.match(await page.getByLabel("流すデータ").inputValue(), new RegExp(first));
     await page.goBack();
     await orders.button("追加要件に挑戦する →").waitFor();
     assert.equal(await stepTwo.count(), 0);
+    assert.doesNotMatch(await roles.innerText(), /監査|追加要件/);
     await page.goForward();
     await stepTwo.waitFor();
     await orders.button("← STEP 1 に戻る").click();
@@ -84,12 +93,17 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     await orders.button("追加要件に挑戦する →").click();
     const audit = await orders.add("SQS キュー", "audit");
     await orders.connect(topic, audit, 2);
+    const select = roles.getByRole("combobox", { name: "配送" });
+    assert.equal(await select.inputValue(), "");
+    await select.selectOption({ index: 1 });
+    assert.equal(await roles.locator("select").count(), 1);
     const second = `browser-test-${Date.now()}-2`;
     await orders.publish(second);
     assert.match(await orders.receive("shipping"), new RegExp(second));
     assert.equal(await orders.observationOf("audit"), "unobserved");
     assert.match(await orders.receive("audit"), new RegExp(second));
 
+    assert.match(await roles.innerText(), /追加要件.*：達成/);
     const history = page.getByRole("region", { name: "実行履歴" });
     await history.getByText(first).first().waitFor();
     assert.equal(await history.locator("details").count(), 0);
@@ -99,6 +113,7 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
       .getByRole("button", { name: "接続を外す" })
       .click();
     assert.equal(await orders.observationOf("audit"), "unobserved");
+    assert.equal(await select.count(), 0);
     assert.equal(await orders.observationOf("shipping"), "observed");
     const result = page.getByRole("region", { name: "結果を調べる" });
     assert.equal(await result.getByText(second).count(), 1);
@@ -110,6 +125,11 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     assert.match(auditAfterRemoving, /メッセージは無かった/);
 
     await orders.button("← STEP 1 に戻る").click();
+    assert.match(await roles.innerText(), /基本要件.*：達成/);
+    await orders.button("入力先を外す").click();
+    assert.equal(await orders.button("トピックへ発行").count(), 0);
+    await page.locator(".request-source button").dragTo(topic);
+    assert.doesNotMatch(await roles.innerText(), /基本要件.*：達成/);
     await topic.getByRole("button", { name: "ordersを構成図から削除" }).click();
     assert.equal(await orders.observationOf("shipping"), "unobserved");
     assert.equal(await result.getByText(third).count(), 0);
@@ -151,6 +171,8 @@ test("初回ガイドでSNSからSQSへ届け、受信後は同じ構成でガ�
     assert.equal(page.url(), origin + "/challenges/orders/guide/?mode=browser");
     const destination = page.getByRole("button", { name: /ここに配置/ });
     await destination.click();
+    await page.locator(".request-source button").click();
+    await orders.button("ここへつなぐ").click();
     await orders.button("SQS キュー").click();
     const topic = page.getByRole("article", { name: /SNS トピック orders/ });
     const shipping = page.getByRole("article", { name: /SQS キュー shipping/ });

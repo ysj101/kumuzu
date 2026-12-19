@@ -131,3 +131,34 @@
 .sale-work > button + p {
   margin-top: 12px;
 }
+.sale-path {
+  display: grid;
+  grid-template-columns: 32% 22% 46%;
+  margin-bottom: 1.5rem;
+  color: #00766e;
+}
+.sale-path > div {
+  display: grid;
+  grid-template-rows: repeat(2, 1fr);
+}
+.sale-path strong,
+.sale-path button {
+  align-self: center;
+  text-align: center;
+  margin: 4px 0;
+  padding: 8px 2px;
+  border: 1px solid #cbc6de;
+  border-radius: 8px;
+}
+.reservation .sale-path button[aria-pressed="true"]:not(.wordmark) {
+  background: #e3fff6;
+  color: #005950;
+  border: 2px solid currentColor;
+}
+.sale-path small {
+  display: block;
+}
+.sale-path svg {
+  width: 100%;
+  height: 100%;
+}

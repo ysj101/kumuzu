@@ -6,7 +6,10 @@ import {
   EXECUTION_MODE_LABEL,
   resolveConfiguration,
 } from "../../domain/worldBoss/configurationResolution.ts";
-import { snapshotConfiguration } from "../../domain/worldBoss/configurationSnapshot.ts";
+import {
+  isSameWorldBossConfiguration,
+  snapshotConfiguration,
+} from "../../domain/worldBoss/configurationSnapshot.ts";
 import { DISPLAY_METHOD_LABEL } from "../../domain/worldBoss/displayResolution.ts";
 import { referenceToLoadFor, type MenuExperiment } from "../../domain/worldBoss/experimentMenu.ts";
 import { REFERENCE_CONFIGURATIONS } from "../../domain/worldBoss/referenceConfigurations.ts";
@@ -132,10 +135,14 @@ export const WorldBossWorkbench = ({
                 onEnd={() => void worldBossRun.endActive()}
               />
               {!ended && <TallyWorkerSection run={active.run} onOperated={reloadRecord} />}
-              <MatchBoard
-                active={active}
-                match={{ ...worldBossRun, busy: worldBossRun.busy || ended }}
-              />
+              {isSameWorldBossConfiguration(active.run.configuration, snapshot) ? (
+                <MatchBoard
+                  active={active}
+                  match={{ ...worldBossRun, busy: worldBossRun.busy || ended }}
+                />
+              ) : (
+                <p>変更した図で攻撃するには、新しく実行を開始してください。</p>
+              )}
             </>
           )}
           <RunHistory

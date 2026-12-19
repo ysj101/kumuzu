@@ -108,7 +108,7 @@ test("VPC を動かすと中身も動き、サブネットの外への配置は�
 
     await dragTo(page, palette("EC2 インスタンス"), pointIn(await boxOf(vpc), 0.5, 0.05));
     await area.getByRole("alert").getByText("EC2 インスタンスはサブネットの中に置きます").waitFor();
-    assert.equal(await area.getByRole("article").count(), 2);
+    assert.equal(await area.getByRole("article").count(), 3);
     const beforeRefusal = await boxOf(moved);
     await dragTo(page, moved.locator(".node-handle"), pointIn(await boxOf(vpc), 1.05, 0.5));
     await area.getByRole("alert").getByText("EC2 インスタンスはサブネットの中に置きます").waitFor();
@@ -274,10 +274,13 @@ test("構成を変えた直後に調べても、結果が出たときには構�
 test("追加要件のとおり、管理画面のサーバーをデータベースと同じサブネットに足して調べると、両方が同じ結果になる", async () => {
   await inBrowser("private-database-follow-up", async ({ page, origin }) => {
     const canvas = await openAreaCanvas(page, origin);
+    const assessment = page.getByRole("region", { name: "要件ごとの達成状況" });
+    assert.doesNotMatch(await assessment.innerText(), /管理画面/);
     const followUp = page.getByText(/管理画面のサーバーを足し/);
     assert.equal(await followUp.isVisible(), false);
     await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
     await followUp.waitFor();
+    assert.match(await assessment.innerText(), /管理画面/);
     const { privateSubnet } = await placeWebAndDatabase(page, canvas);
     await dragTo(
       page,
@@ -292,6 +295,8 @@ test("追加要件のとおり、管理画面のサーバーをデータベー�
     const admin = await serverFactIn(entry, "server-3");
     assert.equal(database.route, "なし");
     assert.deepEqual(admin, database);
+    await page.getByRole("button", { name: "← STEP 1 に戻る" }).click();
+    assert.doesNotMatch(await assessment.innerText(), /管理画面/);
     assert.equal((await serverFactIn(entry, "server-1")).route, "あり");
   });
 });
@@ -303,9 +308,12 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
     await panel.getByText(/通信は流さず、エミュレーターから読んだ/).waitFor();
     const { web } = await publishWebAndConnectDatabase(page, canvas);
 
-    const toWeb = await verdictIn(
-      await checkReachability(panel, { from: "インターネット", to: "server-1", port: "HTTPS 443" }),
-    );
+    const roles = page.getByRole("region", { name: "Web と DB の役割" });
+    assert.equal(await roles.locator("select").count(), 0);
+    assert.match(await roles.innerText(), /server-1[\s\S]*server-2/);
+    await panel.getByRole("button", { name: "ユーザー → server-1:443 を確認" }).click();
+    await entryOf(panel, 1).waitFor();
+    const toWeb = await verdictIn(entryOf(panel, 1));
 
     assert.equal(toWeb.route, "インターネット → server-1:443");
     assert.equal(toWeb.status, "届く");
@@ -379,9 +387,8 @@ const movedBy = (before: Box, after: Box): Point => ({
 test("インターネットと EC2 から矢印を引き、ポートを選ぶと矢印に出て、枠を動かすと矢印も付いてくる", async () => {
   await inBrowser("private-database-arrows", async ({ page, origin }) => {
     const canvas = await openAreaCanvas(page, origin);
-    const { area, palette } = canvas;
+    const { area } = canvas;
     const { vpc, web, database } = await placeWebAndDatabase(page, canvas);
-    await palette("インターネット").click();
     const internet = internetMarkOf(canvas);
 
     // 「つなぐ」を押してから送り先を選ぶ道筋
@@ -441,7 +448,6 @@ test("重複した矢印・EC2 以外への矢印・二つ目のインターネ�
     const canvas = await openAreaCanvas(page, origin);
     const { area, palette } = canvas;
     const { web, database } = await placeWebAndDatabase(page, canvas);
-    await palette("インターネット").click();
     const internet = internetMarkOf(canvas);
     await drawArrow(page, internet, web, "HTTP 80");
     await drawArrow(page, web, database, "MySQL 3306");
@@ -469,5 +475,26 @@ test("重複した矢印・EC2 以外への矢印・二つ目のインターネ�
 
     await internet.getByRole("button", { name: "インターネットを構成図から削除" }).click();
     await area.getByText("VPC 1 / サブネット 2 / EC2 インスタンス 1 / 矢印 0").waitFor();
+  });
+});
+
+test("Web の複数候補から選び、選んだ接続を外すと残りの1台に切り替わる", async () => {
+  await inBrowser("database-roles", async ({ page, origin }) => {
+    const canvas = await openAreaCanvas(page, origin);
+    const roles = page.getByRole("region", { name: "Web と DB の役割" });
+    const { web, database } = await placeWebAndDatabase(page, canvas);
+    const internet = internetMarkOf(canvas);
+    await drawArrow(page, internet, web, "HTTPS 443");
+    await drawArrow(page, internet, database, "HTTPS 443");
+    const select = roles.getByRole("combobox", { name: "Web の EC2" });
+    assert.equal(await select.inputValue(), "");
+    await select.selectOption({ index: 1 });
+    await arrowOf(canvas, "インターネット", "server-1")
+      .getByRole("button", { name: "矢印を外す" })
+      .click();
+    assert.equal(await select.count(), 0);
+    assert.match(await roles.innerText(), /server-2/);
+    await drawArrow(page, internet, web, "HTTPS 443");
+    assert.equal(await select.inputValue(), "");
   });
 });

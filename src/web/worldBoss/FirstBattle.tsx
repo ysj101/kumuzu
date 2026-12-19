@@ -166,6 +166,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
   const [direct, setDirect] = useState<RunRecord | null>(null);
   const [paused, setPaused] = useState<RunRecord | null>(null);
   const [resumed, setResumed] = useState<RunRecord | null>(null);
+  const [extended, setExtended] = useState(false);
   const [race, setRace] = useState<RunRecord | null>(null);
   const { busy, trouble, records, active } = session;
   const resolution = resolveConfiguration(snapshotConfiguration(configuration));
@@ -201,7 +202,8 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
     onLeave();
   };
   const failed = records?.find((r) => r.run.runId === active?.run.runId) ?? null;
-  const record = trouble ? failed : queued ? (race ?? resumed ?? paused) : direct;
+  const basic = resumed ?? paused;
+  const record = trouble ? failed : queued ? (extended && race ? race : basic) : direct;
   const saved = savedState(record);
   const insert = direct !== null && !queued;
   return (
@@ -223,7 +225,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
           </header>
           <Route queued={queued} record={record} />
           <p className="hint">
-            {record && !race && <code>{AOI_FIRST_ATTACK_ID} </code>}
+            {record && !(extended && race) && <code>{AOI_FIRST_ATTACK_ID} </code>}
             部品を選ぶと実行記録が開きます。集計を止めると、ゲーム側のHP計算だけが止まります。
           </p>
         </section>
@@ -238,6 +240,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
                   setPaused(null);
                   setResumed(null);
                   setRace(null);
+                  setExtended(false);
                   setConfiguration(REFERENCE_SYNC_CONFIGURATION);
                   void session.reloadRecord();
                 }}
@@ -281,7 +284,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
             </>
           )}
         </div>
-        {active && <WorldBossAssessments run={active.run} record={active.record} />}
+        {basic && <WorldBossAssessments run={basic.run} record={basic} kind="queued" />}
         {direct && resumed && paused && (
           <section className="lesson-compare">
             <h2>同じ攻撃の結果を比べる</h2>
@@ -309,18 +312,28 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
                 </tr>
               </tbody>
             </table>
-            <h2>発展課題 最後の一撃は誰のもの？</h2>
-            <p>今の構成でアオイとレンの攻撃を同時に受付へ送り、押した順と確定した順を調べます。</p>
-            <button disabled={busy || !!trouble} onClick={() => void execute()}>
-              2人の攻撃を同時に送る
+            <button disabled={busy} onClick={() => setExtended(!extended)}>
+              {extended ? "基本要件に戻る" : "発展課題を開く"}
             </button>
-            {race && !trouble && (
+            {extended && (
               <>
-                <p>{savedState(race)}</p>
-                <AttackOrders
-                  observations={race.observations}
-                  labels={attackLabelsOf(race.observations)}
-                />
+                <h2>発展課題 最後の一撃は誰のもの？</h2>
+                <p>
+                  今の構成でアオイとレンの攻撃を同時に受付へ送り、押した順と確定した順を調べます。
+                </p>
+                <button disabled={busy || !!trouble} onClick={() => void execute()}>
+                  2人の攻撃を同時に送る
+                </button>
+                {race && !trouble && (
+                  <>
+                    <WorldBossAssessments run={race.run} record={race} kind="race" />
+                    <p>{savedState(race)}</p>
+                    <AttackOrders
+                      observations={race.observations}
+                      labels={attackLabelsOf(race.observations)}
+                    />
+                  </>
+                )}
               </>
             )}
           </section>

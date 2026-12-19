@@ -233,6 +233,23 @@ export const ReadBackPanel = ({
           通信は流さず、エミュレーターから読んだ経路表・パブリック
           IP・セキュリティグループの許可から、送り元から送り先のポートへ届くかどうかを判断します。
         </p>
+        {configuration.connections.length === 0 && (
+          <p className="hint">
+            インターネットの「つなぐ」から Web の EC2 を選び、HTTPS 443 を指定してください。
+          </p>
+        )}
+        {configuration.connections.map(({ id, from, to, port }) => (
+          <button
+            className="quiet"
+            key={id}
+            disabled={applying || pending !== null || unavailable !== null}
+            onClick={() => void checkReachability(configuration, { from, to, port })}
+          >
+            {from.kind === "internet" ? "ユーザー" : labelIn(configuration, from.id)} →{" "}
+            {labelIn(configuration, to)}:{port} を確認
+          </button>
+        ))}
+        <p className="hint">矢印がない経路も、次の組み合わせで確認できます。</p>
         <ReachabilityForm
           configuration={configuration}
           unavailable={unavailable}

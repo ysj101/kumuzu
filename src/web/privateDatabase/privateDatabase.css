@@ -43,7 +43,7 @@
 }
 
 :where(.private-database-workbench) .area-empty {
-  padding: 48px var(--space-4);
+  padding: 125px var(--space-4) 24px;
 }
 
 :where(.private-database-workbench) .area-frame {
@@ -709,4 +709,10 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   font-family: var(--font-data);
+}
+
+:where(.private-database-workbench) .internet-mark .area-actions {
+  align-items: center;
+  white-space: nowrap;
+  font-size: 12px;
 }

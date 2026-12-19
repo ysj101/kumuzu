@@ -6,18 +6,17 @@ import {
 import type { WorldBossRun } from "../../domain/worldBoss/run.ts";
 import { AssessmentPanel } from "../AssessmentPanel.tsx";
 
-const DEFAULT_KINDS: WorldBossAssessmentKind[] = ["free", "queued", "race"];
-
 export const WorldBossAssessments = ({
   run,
   record,
   experimentId,
+  kind = "free",
 }: {
   run: WorldBossRun;
   record: AssessmentRecord | null;
   experimentId?: string;
+  kind?: WorldBossAssessmentKind;
 }) => {
-  const kind = (["E1", "E2", "E3", "E4"] as const).find((id) => id === experimentId);
-  const kinds = kind ? [kind] : DEFAULT_KINDS;
-  return <AssessmentPanel assessments={kinds.map((item) => assessWorldBoss(run, record, item))} />;
+  const experiment = (["E1", "E2", "E3", "E4"] as const).find((id) => id === experimentId);
+  return <AssessmentPanel assessments={[assessWorldBoss(run, record, experiment ?? kind)]} />;
 };

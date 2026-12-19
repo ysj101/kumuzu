@@ -99,7 +99,11 @@ test("注文配送の構成を描いて流すと、作成・購読・発行・�
     await topic.getByRole("button", { name: "つなぐ" }).click();
     await queue.getByRole("button", { name: "ここへつなぐ" }).click();
     await page.getByText("購読中", { exact: true }).waitFor({ timeout: APPLY_TIMEOUT_MS });
-    await page.getByLabel("入力先").selectOption({ label: "orders（SNS トピック）" });
+    await page.locator(".request-source button").click();
+    await page
+      .getByRole("article", { name: "SNS トピック orders" })
+      .getByRole("button", { name: "ここへつなぐ" })
+      .click();
     await page.getByLabel("流すデータ").fill(JSON.stringify({ orderId: "order-terminal-1" }));
     await page.getByRole("button", { name: "トピックへ発行", exact: true }).click();
     await terminal.getByText(/^Publish kumuzu-orders-\S+ → 200/).waitFor();

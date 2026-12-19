@@ -230,6 +230,9 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     await board.getByText("SQS", { exact: true }).click();
     assert.match(await board.innerText(), /attack-aoi-1.*MessageId/);
     await button("集計を再開").click();
+    await button("発展課題を開く").waitFor();
+    assert.equal(await button("2人の攻撃を同時に送る").count(), 0);
+    await button("発展課題を開く").click();
     await button("2人の攻撃を同時に送る").waitFor();
     assert.match(await board.innerText(), /HP 0・勝者 アオイ/);
     assert.equal(await board.getByText(/MessageId/).count(), 1);
@@ -240,6 +243,10 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     await button("2人の攻撃を同時に送る").click();
     await page.getByRole("heading", { name: "押した順・受付に届いた順・確定した順" }).waitFor();
     assert.match(await board.innerText(), /HP 0・勝者 (アオイ|レン)/);
+    await button("基本要件に戻る").click();
+    assert.equal(await button("2人の攻撃を同時に送る").count(), 0);
+    await button("発展課題を開く").click();
+    await page.getByRole("heading", { name: "押した順・受付に届いた順・確定した順" }).waitFor();
     await button("構成を自分で試す").click();
     assert.equal(await page.locator("button[data-rerun-source]").count(), 3);
   });
@@ -282,6 +289,11 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
     const target = page
       .getByRole("article", { name: "受付", exact: true })
       .getByRole("button", { name: "ここへつなぐ" });
+    await target.press("Enter");
+    await page.getByText(/接続不足 2件/).waitFor();
+    await page.getByRole("button", { name: /の接続を外す/ }).click();
+    await problems.waitFor();
+    await connect.press("Enter");
     await target.press("Enter");
     await page.getByText(/接続不足 2件/).waitFor();
     const memo = page.getByText("設計メモ（任意）");

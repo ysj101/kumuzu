@@ -7,6 +7,7 @@ import type { GuideStep } from "../guideProgress.ts";
 import type { RunHistoryState } from "./useRunHistory.ts";
 
 type RunPanelProps = {
+  targetId: string | null;
   children?: ReactNode;
   step?: GuideStep;
   history: RunHistoryState;
@@ -14,7 +15,14 @@ type RunPanelProps = {
   sampleInput: string;
 };
 
-export const RunPanel = ({ design, sampleInput, step, history, children }: RunPanelProps) => {
+export const RunPanel = ({
+  targetId,
+  design,
+  sampleInput,
+  step,
+  history,
+  children,
+}: RunPanelProps) => {
   return (
     <section className="run-area design-runs" aria-label="実行と観察">
       {history.requestError !== null && (
@@ -25,7 +33,7 @@ export const RunPanel = ({ design, sampleInput, step, history, children }: RunPa
       <InputForm
         design={design}
         sampleInput={sampleInput}
-        guided={!!step}
+        targetId={targetId}
         busy={history.busy || (!!step && step !== "publish")}
         highlight={step === "publish"}
         onSend={(nodeId, payload) => void history.sendInput(design, nodeId, payload)}

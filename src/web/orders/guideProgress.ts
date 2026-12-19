@@ -1,13 +1,10 @@
-import {
-  assessOrders,
-  currentOrderConfiguration,
-  defaultOrderRoles,
-} from "../../domain/orders/assessment.ts";
-import type { OrderRoles } from "../../domain/orders/roles.ts";
+import { assessOrders, currentOrderConfiguration } from "../../domain/orders/assessment.ts";
 import type { Design } from "../../domain/orders/design.ts";
 import type { RunRecord } from "../../domain/orders/runRecord.ts";
 import { connectionStatusOf } from "./design/elementStatus.ts";
 import type { DesignApplication } from "./design/useAppliedDesign.ts";
+
+export const REQUEST = "user-request";
 
 export const instructions = {
   snsTopic: [
@@ -15,29 +12,31 @@ export const instructions = {
     "注文の発信元を置こう",
     "注文を知らせる「SNS トピック」を押すか、矢印の先にドラッグしましょう。",
   ],
+  request: [2, "注文をSNSにつなごう", "「注文する」の「つなぐ」を押してください。"],
+  requestTarget: [2, "注文の入力先を選ぼう", "SNS トピックの「ここへつなぐ」を押してください。"],
   sqsQueue: [
-    2,
+    3,
     "配送担当の受け取り箱を置こう",
     "注文をためておく「SQS キュー」を矢印の先に置きましょう。",
   ],
-  connect: [3, "発信元と受け取り箱をつなごう", "SNS トピックの「つなぐ」を押しましょう。"],
-  target: [3, "配送先を選ぼう", "SQS キューの「ここへつなぐ」を押しましょう。"],
-  preparing: [4, "注文を発行しよう", "SNS から SQS への配送を準備しています。"],
-  retry: [4, "接続を確認しよう", "構成図で失敗した箇所を確認し、再試行してください。"],
+  connect: [4, "発信元と受け取り箱をつなごう", "SNS トピックの「つなぐ」を押しましょう。"],
+  target: [4, "配送先を選ぼう", "SQS キューの「ここへつなぐ」を押しましょう。"],
+  preparing: [5, "注文を発行しよう", "SNS から SQS への配送を準備しています。"],
+  retry: [5, "接続を確認しよう", "構成図で失敗した箇所を確認し、再試行してください。"],
   publish: [
-    4,
+    5,
     "注文を発行しよう",
     "「購読中」になりました。「トピックへ発行」で注文を流しましょう。",
   ],
   receive: [
-    5,
+    6,
     "配送担当はもう受け取った？",
     "SNS が注文を受け付けました。配送担当の箱で「受信して調べる」を押しましょう。",
   ],
   complete: [
-    5,
+    6,
     "配送担当が同じ注文を受信しました！",
-    "次は監査担当にも同じ注文を届けます。ここからはガイドなしで挑戦しましょう。",
+    "次の要件に進むか、今の構成を自由に編集できます。",
   ],
 } as const;
 
@@ -48,11 +47,12 @@ export function guideStep(
   records: RunRecord[],
   application: DesignApplication,
   source: string | null,
-  roles: OrderRoles = defaultOrderRoles(design),
+  targetId: string | null,
 ): GuideStep {
   const topic = design.nodes.find((n) => n.kind === "snsTopic");
   if (!topic) return "snsTopic";
-  const queue = design.nodes.find((n) => n.kind === "sqsQueue" && n.id === roles.delivery);
+  if (targetId !== topic.id) return source === REQUEST ? "requestTarget" : "request";
+  const queue = design.nodes.find((n) => n.kind === "sqsQueue");
   if (!queue) return "sqsQueue";
   const route = (c: { sourceNodeId: string; targetNodeId: string }) =>
     c.sourceNodeId === topic.id && c.targetNodeId === queue.id;
@@ -71,7 +71,7 @@ export function guideStep(
     sent.outcome.status !== "accepted"
   )
     return "publish";
-  const basic = assessOrders(design, records, roles)[0];
+  const basic = assessOrders(design, records, { delivery: queue.id, audit: null })[0];
   if (basic?.status === "achieved") return "complete";
   if (basic?.status === "unmet") return "publish";
   // 旧構成の発行は受信だけでは回復できない。

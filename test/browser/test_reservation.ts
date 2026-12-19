@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { inBrowser, openInBrowserMode, useBrowserSession } from "./browser_harness.ts";
 
 useBrowserSession();
-test("予約販売で方式の提示前に初案を記録し、遅延した決済と別案の抽選を比較する", async () => {
+test("予約販売で初案を記録し、遅延した決済と別案の抽選を比較する", async () => {
   await inBrowser("reservation", async (scene) => {
     const { page } = scene;
     await openInBrowserMode(scene);
@@ -19,8 +19,17 @@ test("予約販売で方式の提示前に初案を記録し、遅延した決�
     await page.getByRole("textbox").fill("先着を優先し、DBで予約");
     await click("設計を記録して試す");
     await click("即時確保");
+    await click("即時確保の接続を外す");
+    assert.equal(await page.getByRole("button", { name: /申込を受付/ }).count(), 0);
+    await click("即時確保");
     await click("申込を受付");
     await click("購入権を割り当てる");
+    const extra = page.getByText(/^追加要件：再送/);
+    assert.equal(await extra.count(), 0);
+    await click("追加要件を開く");
+    await extra.waitFor();
+    await click("基本要件に戻る");
+    assert.equal(await extra.count(), 0);
     await click("追加要件を開く");
     await click("同じ申込を再送");
     await click("15秒経過");

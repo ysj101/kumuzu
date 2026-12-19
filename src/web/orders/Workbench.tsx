@@ -1,3 +1,4 @@
+import { RoleField } from "../RoleField.tsx";
 import { assessOrders } from "../../domain/orders/assessment.ts";
 import { AssessmentPanel } from "../AssessmentPanel.tsx";
 import { useState } from "react";
@@ -15,10 +16,10 @@ import "./runs/results.css";
 import { useRunHistory } from "./runs/useRunHistory.ts";
 import { guideStep } from "./guideProgress.ts";
 import { OrderGuide } from "./OrderGuide.tsx";
-import { defaultOrderRoles, retainOrderRoles, type OrderRoles } from "../../domain/orders/roles.ts";
+import { orderChoices, type OrderRoles } from "../../domain/orders/roles.ts";
 
 const REQUIREMENT_NOTE =
-  "記録に基づき基本・追加要件を別々に判定します。実負荷や自由記述の設計メモは評価対象外です。";
+  "「注文する」を入力先につないでください。配送先は接続から決まり、候補が複数のときだけ選びます。";
 
 type WorkbenchProps = Omit<RequirementPanelProps, "challenge" | "note"> & {
   challenge: Challenge;
@@ -33,10 +34,22 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
 
   const history = useRunHistory();
   const [selectedRoles, setSelectedRoles] = useState<Partial<OrderRoles>>({});
-  const roles = { ...defaultOrderRoles(design), ...selectedRoles };
-  const queues = design.nodes.filter((node) => node.kind === "sqsQueue");
+  const [targetId, setTargetId] = useState<string | null>(null);
+  const [start, setStart] = useState(0);
+  const changeTarget = (id: string | null) => {
+    if (id === targetId) return;
+    setTargetId(id);
+    setStart(history.records.length);
+    const next = orderChoices(design, id, selectedRoles, true);
+    setSelectedRoles({ delivery: next.delivery.manual, audit: next.audit.manual });
+  };
+  const choices = orderChoices(design, targetId, selectedRoles, requirements.followUp);
+  const roles = { delivery: choices.delivery.id, audit: choices.audit.id };
+  const recent = history.records.slice(start);
+  const records =
+    recent.findLast((r) => r.kind === "input")?.target.nodeId === targetId ? recent : [];
   const [source, setSource] = useState<string | null>(null);
-  const step = guided ? guideStep(design, history.records, application, source, roles) : undefined;
+  const step = guided ? guideStep(design, records, application, source, targetId) : undefined;
   return (
     <div className="workbench orders-workbench">
       <WorkbenchHeader onLeave={onLeave} />
@@ -49,60 +62,53 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
           <RequirementPanel {...requirements} note={REQUIREMENT_NOTE} />
         )}
         <DesignCanvas
+          targetId={targetId}
+          onTarget={changeTarget}
           step={step}
           connectingFrom={source}
           setConnectingFrom={setSource}
           design={design}
           application={application}
           onChange={(next) => {
-            setSelectedRoles((previous) => retainOrderRoles(design, previous));
+            if (targetId && !next.nodes.some((n) => n.id === targetId)) changeTarget(null);
+            const nextChoices = orderChoices(next, targetId, selectedRoles, true);
+            setSelectedRoles({
+              delivery: nextChoices.delivery.manual,
+              audit: nextChoices.audit.manual,
+            });
             setDesign(next);
           }}
         />
         <RunPanel
           step={step}
+          targetId={targetId}
           history={history}
           design={design}
           sampleInput={requirements.challenge.sampleInput}
         >
-          <fieldset>
-            <legend>判定対象の役割（名前ではなく要素 ID で区別）</legend>
-            {(["delivery", "audit"] as const).map((role) => (
-              <label key={role}>
-                {role === "delivery" ? "配送" : "監査"}
-                <select
-                  value={roles[role] ?? ""}
-                  onChange={(event) =>
-                    setSelectedRoles((previous) => ({
-                      ...previous,
-                      [role]: event.target.value || null,
-                    }))
-                  }
-                >
-                  <option value="">未指定</option>
-                  {roles[role] && !queues.some((queue) => queue.id === roles[role]) && (
-                    <option value={roles[role]}>削除済み ({roles[role]})</option>
-                  )}
-                  {queues.map((queue) => (
-                    <option key={queue.id} value={queue.id}>
-                      {queue.label} ({queue.id})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </fieldset>
-          <AssessmentPanel
-            assessments={[
-              ...assessOrders(design, history.records, roles),
-              {
-                id: "orders-design",
-                title: "自由記述の設計メモ・実負荷",
-                status: "out-of-scope",
-                reason: "期待出力を定めない設計メモと実負荷は自動評価しません。",
-              },
-            ]}
-          />
+          <section className="run-section" aria-label="判定対象">
+            <RoleField
+              label="配送"
+              choice={choices.delivery}
+              empty="注文の入力先から届くキューをつないでください。"
+              onSelect={(delivery) => setSelectedRoles({ delivery })}
+            />
+            {requirements.followUp && (
+              <RoleField
+                label="監査"
+                choice={choices.audit}
+                empty={
+                  roles.delivery
+                    ? "別のキューを同じSNSにつないでください。"
+                    : "先に配送先を決めてください。"
+                }
+                onSelect={(audit) => setSelectedRoles({ ...selectedRoles, audit })}
+              />
+            )}
+            <AssessmentPanel
+              assessments={assessOrders(design, records, roles, requirements.followUp)}
+            />
+          </section>
         </RunPanel>
       </div>
     </div>
