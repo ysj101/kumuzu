@@ -240,6 +240,17 @@ test("初回ガイドでSNSからSQSへ届け、受信後は同じ構成でガ�
     await orders.publish("A-002");
     assert.match(await orders.receive("shipping"), /A-002/);
     assert.match(await orders.receive("audit"), /A-002/);
+
+    await orders.button("構成図をリセット").click();
+    await orders.button("リセットする").click();
+    await page.getByText("0 要素 / 0 接続").waitFor();
+    assert.equal(page.url(), origin + "/challenges/orders/follow-up/?mode=browser");
+    assert.doesNotMatch(
+      await page.getByRole("region", { name: "結果を調べる" }).innerText(),
+      /A-002/,
+    );
+    assert.match(await page.getByRole("region", { name: "実行履歴" }).innerText(), /A-002/);
+    assert.equal(await publish.count(), 0);
   });
 });
 

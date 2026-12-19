@@ -727,6 +727,50 @@ button.quiet {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.canvas-actions,
+button.reset-diagram,
+.reset-dialog > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.canvas-actions {
+  margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+button.reset-diagram {
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+button.reset-diagram:enabled:hover {
+  color: var(--integration);
+  border-color: currentColor;
+}
+.reset-dialog {
+  width: min(390px, 92vw);
+  padding: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 5px var(--ink);
+  color: var(--ink);
+  background: var(--paper);
+}
+.reset-dialog::backdrop {
+  background: #211e3b66;
+}
+.reset-dialog h3 {
+  font-size: 18px;
+}
+.reset-dialog p {
+  margin: 10px 0 20px;
+}
+.reset-dialog > div {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
 .canvas-empty strong {
   font-size: 20px;
   color: var(--ink);

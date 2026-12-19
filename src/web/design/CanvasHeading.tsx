@@ -1,3 +1,5 @@
+import { ResetDiagramButton } from "./ResetDiagramButton.tsx";
+
 export const CanvasTitle = () => (
   <h2>
     <svg
@@ -22,9 +24,13 @@ export function CanvasHeading({
   nodes,
   connections,
   hint,
+  resetDisabled,
+  onReset,
 }: {
   nodes: number;
   connections: number;
+  resetDisabled: boolean;
+  onReset: () => void;
   hint?: string | null;
 }) {
   return (
@@ -37,9 +43,12 @@ export function CanvasHeading({
       ) : (
         nodes > 0 && <span className="drag-hint">枠か「つなぐ」から相手のカードへドラッグ</span>
       )}
-      <span>
-        {nodes} 要素 / {connections} 接続
-      </span>
+      <div className="canvas-actions">
+        <span>
+          {nodes} 要素 / {connections} 接続
+        </span>
+        <ResetDiagramButton disabled={resetDisabled} onReset={onReset} />
+      </div>
     </div>
   );
 }

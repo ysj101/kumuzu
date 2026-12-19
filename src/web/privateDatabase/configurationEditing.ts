@@ -1,4 +1,5 @@
 import {
+  WITHOUT_CONNECTIONS,
   connectionRouteOf,
   isEc2Instance,
   type ConfigurationElement,
@@ -43,6 +44,12 @@ import {
 } from "./placement.ts";
 
 type Configuration = PrivateDatabaseConfiguration;
+export const EMPTY_CONFIGURATION: PrivateDatabaseConfiguration = {
+  elements: [],
+  ...WITHOUT_CONNECTIONS,
+  internet: { position: { x: 16, y: 12 } },
+};
+
 export type PlacementEdit = { placed: true; configuration: Configuration } | Refusal;
 
 const DEFAULT_LABEL_STEM: Record<ElementKind, string> = {

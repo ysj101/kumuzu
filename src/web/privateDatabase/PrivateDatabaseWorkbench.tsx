@@ -5,10 +5,7 @@ import { databaseChoices, type DatabaseRoles } from "../../domain/privateDatabas
 import { DatabaseRolePanel } from "./DatabaseRolePanel.tsx";
 import { useState } from "react";
 import { privateDatabaseChallenge } from "../../domain/privateDatabase/challenge.ts";
-import {
-  WITHOUT_CONNECTIONS,
-  type PrivateDatabaseConfiguration,
-} from "../../domain/privateDatabase/configuration.ts";
+import { EMPTY_CONFIGURATION } from "./configurationEditing.ts";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import { RequirementPanel } from "../RequirementPanel.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
@@ -20,11 +17,6 @@ import { useAppliedConfiguration } from "./useAppliedConfiguration.ts";
 import { useReadBackHistory } from "./useReadBackHistory.ts";
 import "./privateDatabase.css";
 
-const EMPTY_CONFIGURATION: PrivateDatabaseConfiguration = {
-  elements: [],
-  ...WITHOUT_CONNECTIONS,
-  internet: { position: { x: 16, y: 12 } },
-};
 const REQUIREMENT_NOTE =
   "インターネットから Web、Web から DB へ矢印でつなぎます。読み戻した設定から判定し、実通信は流しません。";
 
