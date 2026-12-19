@@ -111,7 +111,7 @@ const membershipProblemsOf = (elements: ConfigurationElement[]): string[] => {
   });
 };
 
-const sourceKeyOf = (source: ConnectionSource): string =>
+export const connectionSourceKeyOf = (source: ConnectionSource): string =>
   source.kind === "internet" ? "internet" : source.id;
 
 const connectionProblemsOf = (
@@ -135,7 +135,7 @@ const connectionProblemsOf = (
   return [
     ...connections.flatMap(problemsOf),
     ...duplicatesOf(
-      connections.map(({ from, to, port }) => `${sourceKeyOf(from)} → ${to}:${port}`),
+      connections.map(({ from, to, port }) => `${connectionSourceKeyOf(from)} → ${to}:${port}`),
     ).map((route) => `同じ接続が重複しています: ${route}`),
   ];
 };

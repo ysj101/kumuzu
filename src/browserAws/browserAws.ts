@@ -95,6 +95,10 @@ const loadedOnFirstUse = (load: () => Promise<PrivateNetwork>): PrivateNetwork =
     disassociateRouteTable: forward((network) => network.disassociateRouteTable),
     terminateInstance: forward((network) => network.terminateInstance),
     deleteSubnet: forward((network) => network.deleteSubnet),
+    createSecurityGroup: forward((network) => network.createSecurityGroup),
+    authorizeIngress: forward((network) => network.authorizeIngress),
+    revokeIngress: forward((network) => network.revokeIngress),
+    deleteSecurityGroup: forward((network) => network.deleteSecurityGroup),
     runInstance: forward((network) => network.runInstance),
   };
 };

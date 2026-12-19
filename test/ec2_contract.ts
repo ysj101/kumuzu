@@ -12,16 +12,19 @@ import {
   CreateVpcCommand,
   DeleteInternetGatewayCommand,
   DeleteRouteTableCommand,
+  DeleteSecurityGroupCommand,
   DeleteSubnetCommand,
   DeleteVpcCommand,
   DescribeImagesCommand,
   DescribeInstancesCommand,
   DescribeInternetGatewaysCommand,
   DescribeRouteTablesCommand,
+  DescribeSecurityGroupsCommand,
   DescribeSubnetsCommand,
   DescribeVpcsCommand,
   DetachInternetGatewayCommand,
   DisassociateRouteTableCommand,
+  RevokeSecurityGroupIngressCommand,
   RunInstancesCommand,
   TerminateInstancesCommand,
   waitUntilInstanceTerminated,
@@ -40,6 +43,7 @@ const INSTANCE_TYPE = "t3.micro";
 const SINGLE_INSTANCE = 1;
 const TERMINATED = "terminated";
 const ELEMENT_TAG_KEY = "kumuzu-element-id";
+const DEFAULT_SECURITY_GROUP = "default";
 const UNIQUE_SUFFIX_LENGTH = 8;
 const TERMINATION_WAIT_SECONDS = 30;
 const TERMINATION_POLL_SECONDS = 1;
@@ -213,9 +217,26 @@ const deleteSubnetsIn = async (client: EC2Client, vpcId: string): Promise<void> 
   }
 };
 
+// 既定のグループは消せない。互いを参照し合うグループを消せるよう、規則を取り消してから消す
+const deleteSecurityGroupsIn = async (client: EC2Client, vpcId: string): Promise<void> => {
+  const { SecurityGroups = [] } = await client.send(
+    new DescribeSecurityGroupsCommand({ Filters: [filter("vpc-id", vpcId)] }),
+  );
+  const added = SecurityGroups.filter(({ GroupName }) => GroupName !== DEFAULT_SECURITY_GROUP);
+  for (const { GroupId, IpPermissions = [] } of added) {
+    if (IpPermissions.length > 0) {
+      await client.send(new RevokeSecurityGroupIngressCommand({ GroupId, IpPermissions }));
+    }
+  }
+  for (const { GroupId } of added) {
+    await client.send(new DeleteSecurityGroupCommand({ GroupId }));
+  }
+};
+
 // AWS Emulator には前回の実行の要素が残り、中身のある VPC は消せないので、中身を依存の逆順に消してから消す
 export const deleteVpc = async (client: EC2Client, vpcId: string): Promise<void> => {
   await terminateInstancesIn(client, vpcId);
+  await deleteSecurityGroupsIn(client, vpcId);
   await deleteRouteTablesIn(client, vpcId);
   await deleteInternetGatewaysOf(client, vpcId);
   await deleteSubnetsIn(client, vpcId);

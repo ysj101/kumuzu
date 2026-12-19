@@ -1,3 +1,5 @@
+import type { Ingress } from "./ingress.ts";
+
 // 「…ResourceId」は AWS が振る ID（vpc-…・subnet-… など）、「elementId」は構成の要素 ID（タグの値）
 export const ELEMENT_TAG_KEY = "kumuzu-element-id";
 
@@ -25,11 +27,21 @@ export type ObservedRouteTable = {
   associations: { associationId: string; subnetResourceId: string }[];
 };
 
+// elementId は持ち主の EC2 の要素 ID。ingress は kumuzu が置ける形の許可だけ
+export type ObservedSecurityGroup = {
+  resourceId: string;
+  elementId: string;
+  vpcResourceId: string;
+  ingress: Ingress[];
+};
+
 // 終了したインスタンスは含めない。shuttingDown は終了を始めたがまだ終わっていないもの
 export type ObservedInstance = {
   resourceId: string;
   elementId: string;
   subnetResourceId: string | null;
+  securityGroupResourceIds: string[];
+  publicIp: boolean;
   state: "live" | "shuttingDown";
 };
 
@@ -39,6 +51,7 @@ export type ObservedNetwork = {
   subnets: ObservedSubnet[];
   internetGateways: ObservedInternetGateway[];
   routeTables: ObservedRouteTable[];
+  securityGroups: ObservedSecurityGroup[];
   instances: ObservedInstance[];
 };
 
@@ -62,7 +75,16 @@ export const EMPTY_NETWORK: ObservedNetwork = {
   subnets: [],
   internetGateways: [],
   routeTables: [],
+  securityGroups: [],
   instances: [],
+};
+
+// パブリック IP とセキュリティグループは起動時にしか決められないので、まとめて渡す
+export type InstanceLaunch = {
+  elementId: string;
+  subnetResourceId: string;
+  securityGroupResourceId: string;
+  publicIp: boolean;
 };
 
 // 作成はどれも、作るときに要素 ID のタグを付け、AWS が振った ID を返す
@@ -87,8 +109,12 @@ export type PrivateNetwork = {
   ) => Promise<void>;
   associateRouteTable: (routeTableResourceId: string, subnetResourceId: string) => Promise<void>;
   disassociateRouteTable: (associationId: string) => Promise<void>;
+  createSecurityGroup: (elementId: string, vpcResourceId: string) => Promise<string>;
+  authorizeIngress: (securityGroupResourceId: string, ingress: Ingress) => Promise<void>;
+  revokeIngress: (securityGroupResourceId: string, ingress: Ingress) => Promise<void>;
+  deleteSecurityGroup: (securityGroupResourceId: string) => Promise<void>;
   // 終了しきるまで待つ
   terminateInstance: (instanceResourceId: string) => Promise<void>;
   deleteSubnet: (subnetResourceId: string) => Promise<void>;
-  runInstance: (elementId: string, subnetResourceId: string) => Promise<string>;
+  runInstance: (launch: InstanceLaunch) => Promise<string>;
 };

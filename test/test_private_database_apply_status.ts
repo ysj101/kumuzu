@@ -12,13 +12,17 @@ import {
   type AppliedConfiguration,
 } from "../src/web/privateDatabase/applyStatus.ts";
 import {
+  connectionOf,
   DATABASE_SERVER,
+  FROM_INTERNET,
   MAIN_VPC,
   PRIVATE_DATABASE_CONFIGURATION,
   PRIVATE_SUBNET,
   PUBLIC_SUBNET,
   WEB_SERVER,
 } from "./private_database_fixtures.ts";
+
+const WEB_PORT = 80;
 
 const AVAILABLE_RESULT: PrivateDatabaseApplyResult = {
   elements: {
@@ -91,6 +95,33 @@ test("所属・範囲・インターネットへの切り替えが変わると�
     assert.notEqual(resourceKeyOf(changed), resourceKeyOf(PRIVATE_DATABASE_CONFIGURATION));
     assert.equal(elementStatusOf(applied, changed, MAIN_VPC).state, "pending");
   });
+});
+
+test("パブリック IP の切り替えと接続の変更も、反映し直すまで作成中にする", () => {
+  const applied = appliedWith({ applied: true, result: AVAILABLE_RESULT });
+  const changes = [
+    editing((element) =>
+      element.id === WEB_SERVER.id ? { ...WEB_SERVER, publicIp: true } : element,
+    ),
+    {
+      ...PRIVATE_DATABASE_CONFIGURATION,
+      connections: [connectionOf("conn0001", FROM_INTERNET, WEB_SERVER.id, WEB_PORT)],
+    },
+  ];
+
+  changes.forEach((changed) => {
+    assert.notEqual(resourceKeyOf(changed), resourceKeyOf(PRIVATE_DATABASE_CONFIGURATION));
+    assert.equal(elementStatusOf(applied, changed, MAIN_VPC).state, "pending");
+  });
+});
+
+test("インターネットの印を置いたり動かしたりしても、反映し直さない", () => {
+  const placed = {
+    ...PRIVATE_DATABASE_CONFIGURATION,
+    internet: { position: { x: 12, y: 34 } },
+  };
+
+  assert.equal(resourceKeyOf(placed), resourceKeyOf(PRIVATE_DATABASE_CONFIGURATION));
 });
 
 test("所属を変えた EC2 は、反映が終わるまで入れ替え中と示す。ほかの要素は作成中", () => {

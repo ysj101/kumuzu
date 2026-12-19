@@ -53,7 +53,14 @@ const instance = (
   elementId: string,
   subnetResourceId: string | null,
   state: ObservedInstance["state"] = "live",
-): ObservedInstance => ({ resourceId, elementId, subnetResourceId, state });
+): ObservedInstance => ({
+  resourceId,
+  elementId,
+  subnetResourceId,
+  securityGroupResourceIds: [],
+  publicIp: false,
+  state,
+});
 
 const activeRoute = (internetGatewayResourceId: string): InternetRouteReading => ({
   internetGatewayResourceId,
@@ -97,6 +104,7 @@ const networkOf = (
   subnets,
   internetGateways: [],
   routeTables: [],
+  securityGroups: [],
   instances,
 });
 

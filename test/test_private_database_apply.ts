@@ -6,17 +6,21 @@ import {
   type PrivateDatabaseApplyResult,
 } from "../src/domain/privateDatabase/applyResult.ts";
 import {
+  connectionSourceKeyOf,
+  privateDatabaseConfigurationSchema,
   WITHOUT_CONNECTIONS,
   isEc2Instance,
   isSubnet,
   isVpc,
   type ConfigurationElement,
+  type Connection,
   type PrivateDatabaseConfiguration,
 } from "../src/domain/privateDatabase/configuration.ts";
 import { nextSubnetCidrBlock } from "../src/domain/privateDatabase/subnetCidrBlock.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
 import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 import { applyConfiguration } from "../src/runner/privateDatabase/applyConfiguration.ts";
+import { INTERNET_SOURCE, type Ingress } from "../src/runner/privateDatabase/ingress.ts";
 import { planApply } from "../src/runner/privateDatabase/planApply.ts";
 import {
   createMemoryPrivateNetwork,
@@ -26,8 +30,12 @@ import {
 } from "./memory_private_network.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
 import {
+  connectionOf,
   DATABASE_SERVER,
+  fromInstance,
+  FROM_INTERNET,
   instanceOf,
+  INTERNET,
   MAIN_VPC,
   PRIVATE_DATABASE_CONFIGURATION,
   PRIVATE_SUBNET,
@@ -47,6 +55,9 @@ const MAX_INSTANCES_PER_SUBNET = 2;
 const UINT32_RANGE = 2 ** 32;
 const STOP_MODES: Interruption["when"][] = ["before", "after"];
 const INTERNET_CHANCE = 0.5;
+const PUBLIC_IP_CHANCE = 0.5;
+const MAX_CONNECTIONS = 3;
+const CONNECTION_PORTS = [80, 443, 5432];
 
 type Random = () => number;
 
@@ -91,7 +102,7 @@ const withVpc = (elements: Elements, random: Random, issueId: IssueId): Elements
     (current, subnetId) => [
       ...current,
       ...Array.from({ length: upTo(random, MAX_INSTANCES_PER_SUBNET) }, () =>
-        instanceOf(issueId("ec2"), subnetId),
+        instanceOf(issueId("ec2"), subnetId, random() < PUBLIC_IP_CHANCE),
       ),
     ],
     withSubnets,
@@ -110,10 +121,57 @@ const removing = (elements: Elements, id: string): Elements => {
   return elements.filter((element) => !removed.has(element.id));
 };
 
-type Edit = (elements: Elements, random: Random, issueId: IssueId) => Elements;
+const routeKeyOf = ({ from, to, port }: Connection): string =>
+  `${connectionSourceKeyOf(from)} → ${to}:${port}`;
+
+// 送り元か送り先を外した接続と、同じ経路の重複は、構成の検査が断るので取り除く
+const liveConnections = (elements: Elements, connections: Connection[]): Connection[] => {
+  const instanceIds = new Set(elements.filter(isEc2Instance).map(({ id }) => id));
+  return connections
+    .filter(
+      ({ from, to }) =>
+        instanceIds.has(to) && (from.kind === "internet" || instanceIds.has(from.id)),
+    )
+    .filter(
+      (connection, index, kept) =>
+        kept.findIndex((other) => routeKeyOf(other) === routeKeyOf(connection)) === index,
+    );
+};
+
+// 送り元はインターネットか、送り先と違う EC2
+const connectionTo = (elements: Elements, random: Random, issueId: IssueId): Connection[] => {
+  const instances = elements.filter(isEc2Instance);
+  const to = pick(random, instances);
+  const from = pick(
+    random,
+    instances.filter(({ id }) => id !== to?.id),
+  );
+  const port = pick(random, CONNECTION_PORTS);
+  if (to === undefined || port === undefined) return [];
+  const source =
+    from === undefined || random() < INTERNET_CHANCE ? FROM_INTERNET : fromInstance(from.id);
+  return [connectionOf(issueId("conn"), source, to.id, port)];
+};
+
+type Edit = (
+  configuration: PrivateDatabaseConfiguration,
+  random: Random,
+  issueId: IssueId,
+) => PrivateDatabaseConfiguration;
+
+const editingElements =
+  (change: (elements: Elements, random: Random, issueId: IssueId) => Elements): Edit =>
+  (configuration, random, issueId) => {
+    const elements = change(configuration.elements, random, issueId);
+    return {
+      ...configuration,
+      elements,
+      connections: liveConnections(elements, configuration.connections),
+    };
+  };
 
 // 画面でできる変更。外したサブネットの範囲は、次に足すサブネットが使う
-const EDITS: Edit[] = [
+const ELEMENT_EDITS: ((elements: Elements, random: Random, issueId: IssueId) => Elements)[] = [
   (elements, random) => {
     const subnet = pick(random, elements.filter(isSubnet));
     return elements.map((element) =>
@@ -152,15 +210,50 @@ const EDITS: Edit[] = [
     return vpc === undefined ? elements : removing(elements, vpc.id);
   },
   (elements, random, issueId) => withVpc(elements, random, issueId),
+  (elements, random) => {
+    const instance = pick(random, elements.filter(isEc2Instance));
+    return elements.map((element) =>
+      element.kind === "ec2Instance" && element.id === instance?.id
+        ? { ...element, publicIp: !element.publicIp }
+        : element,
+    );
+  },
 ];
 
-const randomConfiguration = (random: Random, issueId: IssueId): PrivateDatabaseConfiguration => ({
-  ...WITHOUT_CONNECTIONS,
-  elements: Array.from({ length: 1 + upTo(random, MAX_VPCS - 1) }).reduce<Elements>(
-    (elements) => withVpc(elements, random, issueId),
+const EDITS: Edit[] = [
+  ...ELEMENT_EDITS.map(editingElements),
+  (configuration, random, issueId) => ({
+    ...configuration,
+    connections: liveConnections(configuration.elements, [
+      ...configuration.connections,
+      ...connectionTo(configuration.elements, random, issueId),
+    ]),
+  }),
+  (configuration, random) => {
+    const dropped = pick(random, configuration.connections);
+    return {
+      ...configuration,
+      connections: configuration.connections.filter(({ id }) => id !== dropped?.id),
+    };
+  },
+];
+
+// インターネットの印はいつも置く。接続を持たない構成でも、置けることは構成の検査が認めている
+const randomConfiguration = (random: Random, issueId: IssueId): PrivateDatabaseConfiguration => {
+  const elements = Array.from({ length: 1 + upTo(random, MAX_VPCS - 1) }).reduce<Elements>(
+    (current) => withVpc(current, random, issueId),
     [],
-  ),
-});
+  );
+  const connections = Array.from({ length: upTo(random, MAX_CONNECTIONS) }).reduce<Connection[]>(
+    (current) =>
+      liveConnections(elements, [...current, ...connectionTo(elements, random, issueId)]),
+    [],
+  );
+  return { elements, internet: INTERNET, connections };
+};
+
+const ingressKeyOf = ({ source, port }: Ingress): string =>
+  `${source.kind === "internet" ? source.kind : source.resourceId}:${port}`;
 
 const countBy = <Item>(items: Item[], keyOf: (item: Item) => string): Map<string, number> =>
   items.reduce(
@@ -175,6 +268,7 @@ const assertNoDuplicates = (state: MemoryNetworkState, context: string): void =>
     state.subnets,
     state.internetGateways,
     state.routeTables,
+    state.securityGroups,
     state.instances.filter((instance) => !instance.terminated),
   ];
   groups.forEach((resources) => {
@@ -234,15 +328,51 @@ const assertMirrors = (
     assert.deepEqual(table.internetGatewayResourceIds, [gateway.resourceId], context);
     assert.deepEqual(gateway.attachedVpcResourceIds, [vpcResourceOf(subnet.vpcId)], context);
   });
+  const securityGroupOfElement = (instanceId: string) =>
+    onlyOne(
+      state.securityGroups.filter(({ elementId }) => elementId === instanceId),
+      `${context}: セキュリティグループ ${instanceId}`,
+    );
   configuration.elements.filter(isEc2Instance).forEach((instance) => {
     const found = onlyOne(
       state.instances.filter((i) => i.elementId === instance.id && !i.terminated),
       `${context}: EC2 ${instance.id}`,
     );
+    const subnet = subnetOfElement(instance.subnetId);
+    assert.equal(found.subnetResourceId, subnet.resourceId, `${context}: ${instance.id} の所属`);
+    assert.equal(found.publicIp, instance.publicIp, `${context}: ${instance.id} のパブリック IP`);
+    const group = securityGroupOfElement(instance.id);
     assert.equal(
-      found.subnetResourceId,
-      subnetOfElement(instance.subnetId).resourceId,
-      `${context}: ${instance.id} の所属`,
+      group.vpcResourceId,
+      subnet.vpcResourceId,
+      `${context}: ${instance.id} のグループ`,
+    );
+    assert.deepEqual(
+      found.securityGroupResourceIds,
+      [group.resourceId],
+      `${context}: ${instance.id} の入っているグループ`,
+    );
+    // 別の VPC のグループは送り元にできないので、同じ VPC からの接続だけが許可になる
+    assert.deepEqual(
+      group.ingress.map(ingressKeyOf).toSorted(),
+      configuration.connections
+        .filter(({ to }) => to === instance.id)
+        .flatMap(({ from, port }) => {
+          if (from.kind === "internet") {
+            return [ingressKeyOf({ source: INTERNET_SOURCE, port })];
+          }
+          const source = securityGroupOfElement(from.id);
+          return source.vpcResourceId === group.vpcResourceId
+            ? [
+                ingressKeyOf({
+                  source: { kind: "securityGroup", resourceId: source.resourceId },
+                  port,
+                }),
+              ]
+            : [];
+        })
+        .toSorted(),
+      `${context}: ${instance.id} の受信の許可`,
     );
   });
   state.subnets
@@ -257,6 +387,14 @@ const assertMirrors = (
     .filter(({ vpcResourceId, terminated }) => !terminated && managed.has(vpcResourceId))
     .forEach(({ elementId }) => {
       assert.ok(desiredIds.has(elementId), `${context}: 外した EC2 ${elementId} が動いています`);
+    });
+  state.securityGroups
+    .filter(({ vpcResourceId }) => managed.has(vpcResourceId))
+    .forEach(({ elementId }) => {
+      assert.ok(
+        desiredIds.has(elementId),
+        `${context}: 外した EC2 ${elementId} のグループが残っています`,
+      );
     });
 };
 
@@ -298,6 +436,12 @@ const assertConvergesFromEveryStop = async (
       assertNoDuplicates(trial.state(), stopAt);
       trial.stopInterrupting();
       const retried = await applyConfiguration(trial, configuration);
+      // 図に無いリソースを片付ける手順の失敗は、要素の状態に出ないので、手順の結果も確かめる
+      assert.deepEqual(
+        retried.steps.filter(({ outcome }) => outcome !== "done"),
+        [],
+        stopAt,
+      );
       assertAllAvailable(retried, configuration, stopAt);
       assertMirrors(trial.state(), configuration, stopAt);
     }
@@ -319,10 +463,9 @@ test("生成した構成を順に反映すると、どの手順の前やあと�
       assert.deepEqual(planApply(configuration, await network.observe()).steps, [], context);
       const change = pick(random, EDITS);
       assert.ok(change);
-      history.configuration = {
-        elements: change(configuration.elements, random, issueId),
-        ...WITHOUT_CONNECTIONS,
-      };
+      history.configuration = privateDatabaseConfigurationSchema.parse(
+        change(configuration, random, issueId),
+      );
     }
   }
 });

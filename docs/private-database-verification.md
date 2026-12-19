@@ -2,7 +2,7 @@
 
 Issue #131 の記録。お題「注文データベースをインターネットから隠す」（#130）が使う EC2 の操作が、ブラウザ版の Moto とローカルの AWS Emulator で動くかを確かめた。
 
-確認日は 2026-12-19。確認した版は次のとおり。
+確認日は 2026-12-19。セキュリティグループとパブリック IP の行は、同じ版で Issue #191 のときに確かめた。確認した版は次のとおり。
 
 - AWS Emulator 1.0.1046（2026-12-04 公開、コミット `b781565bf7905b502dfd7e495b136ef677cac3cc`）。手元のイメージの版は `docker run --rm --entrypoint aws-emulator kumuzu-aws-emulator -v` で表示できる
 - ブラウザ版の Moto は配布物 `pyodide-0.29.3-moto-5.2.7-r1`（Moto 5.2.7）
@@ -68,7 +68,26 @@ EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` �
 | 経路表を関連付けたままのサブネットの `DeleteSubnet` | 成功。経路表には消えたサブネットへの関連付けが残る | 成功。関連付けも消える | 試験なし |
 | 終了していないインスタンスがあるサブネットの `DeleteSubnet` | 成功（サブネットが消える） | `DependencyViolation` で断られる | 試験なし |
 | サブネットが残っている VPC の `DeleteVpc` | `DependencyViolation` で断られる | 同じ | 試験なし |
+| `CreateSecurityGroup`（`TagSpecifications` 付き） | 成功。応答にタグが入る | 同じ | あり（#191 の反映の試験） |
+| 同じ名前のグループを同じ VPC に作る | `InvalidGroup.Duplicate` で断られる | 同じ（メッセージに VPC が入る） | 試験なし |
+| 同じ名前のグループを別の VPC に作る | 成功 | 同じ | 試験なし |
+| `DescribeSecurityGroups`（`tag-key` で絞る） | そのキーのタグを持つグループだけを返す。既定のグループは返らない | 同じ | あり（#191 の反映の試験） |
+| `AuthorizeSecurityGroupIngress`（`0.0.0.0/0` から TCP の一つのポート） | 成功 | 同じ | あり（#191 の反映の試験） |
+| `AuthorizeSecurityGroupIngress`（送り元が同じ VPC のグループ） | 成功。読み戻すと `UserIdGroupPairs` に入る | 同じ | あり（#191 の反映の試験） |
+| `AuthorizeSecurityGroupIngress`（送り元が別の VPC のグループ） | 成功してしまう | `InvalidGroup.NotFound`「別のネットワークに属する二つのリソース」で断られる | あり（#191 の反映は置かない） |
+| 同じ許可をもう一度 `AuthorizeSecurityGroupIngress` | `InvalidPermission.Duplicate` で断られる | 同じ | あり（#191 の反映の試験が、二度目に足さないことを確かめる） |
+| `RevokeSecurityGroupIngress`（無い規則） | `InvalidPermission.NotFound` で断られる | 同じ | 試験なし |
+| `RevokeSecurityGroupIngress`（送り元のグループが消えている規則） | `InvalidGroup.NotFound` で断られる | その状態を作れない（参照されたグループを消せないため） | 試験なし |
+| `DeleteSecurityGroup`（自分の規則を持つ） | 成功 | 同じ | 試験なし |
+| `DeleteSecurityGroup`（ほかのグループの規則から参照されている） | 成功 | `DependencyViolation` で断られる | あり（#191 の反映の試験） |
+| `DeleteSecurityGroup`（終了していないインスタンスが使っている） | 成功 | `DependencyViolation` で断られる | あり（#191 の反映の試験） |
+| `RunInstances`（網の口に `AssociatePublicIpAddress` と `Groups`） | 成功。`PublicIpAddress` が返る | 同じ | あり（#191 の反映の試験） |
+| `RunInstances`（上位の `SubnetId` と `NetworkInterfaces` の併用） | `InvalidParameterCombination` で断られる | 同じ | 試験なし |
+| 網の口で起動したインスタンスの `DescribeInstances` | `SecurityGroups` は空で、網の口の `Groups` にグループが入る | どちらにも入る | あり（#191 の反映の試験） |
+| パブリック IP（インターネットへの経路が無いサブネット） | 付く | 同じ | 試験なし |
+| 起動直後の `PublicIpAddress` | 返る（`State` は `running`） | 返る（`State` は `pending`） | あり（#191 の反映の試験） |
 | 既定の VPC | `172.31.0.0/16` の既定の VPC がある | 同じ | 試験なし |
+| 既定のセキュリティグループ | VPC ごとに `default` が一つある。タグは無い | 同じ | 試験なし |
 | 要素の ID | 乱数の 16 進 | 0 で埋めた 16 進（例 `vpc-000000000000000df`）。作るたびに値が増えていた | 試験なし |
 
 ## 二つの実行環境の差と、お題にとっての意味
@@ -79,6 +98,9 @@ EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` �
 - **消す順序の厳しさが違う。** エミュレーターは、終了していないインスタンスのあるサブネットを消させない。Moto は消す。Moto で通る後始末がエミュレーターで落ちることがあるので、後始末の順序はエミュレーターで確かめる
 - **マシンイメージの一覧が違う。** 両方に共通の ID は無い。どちらも存在しない ID で起動できた。反映（#134）は固定の ID で起動する（`plans/feat-private-database-apply.md`）
 - **インターネットへの経路の読み方は同じ。** サブネットで絞った `DescribeRouteTables` に `0.0.0.0/0` → インターネットゲートウェイの経路があれば、そのサブネットはインターネットへ出られる。空なら明示の関連付けが無い。AWS の仕様では、そのサブネットはメイン経路表を使う。読み戻し（#135）は、空を「経路なし」と読まずに、`vpc-id` で絞った `DescribeRouteTables` からメイン経路表を探し、その経路表の経路を読む。根拠には、読んだ経路表の ID を示す
+- **インスタンスのグループの読み戻しが違う。** 網の口（`NetworkInterfaces`）で起動すると、Moto はインスタンスの `SecurityGroups` を空で返し、網の口の `Groups` にだけ返す。AWS Emulator は両方に返す。反映（#191）は、インスタンスが自分のグループに入っているかを見て作り直すかを決めるので、両方を合わせて読む
+- **グループを消させない厳しさが違う。** AWS Emulator は、ほかのグループの規則から参照されているグループと、終了していないインスタンスが使っているグループを消させない。Moto はどちらも消す。反映（#191）は厳しい側に合わせ、許可を取り消し、インスタンスを終了してからグループを消す
+- **別の VPC のグループを送り元にできるかが違う。** AWS Emulator は本物と同じく断る。Moto は通してしまう。反映（#191）は、送り元と送り先が別の VPC の接続には許可を置かない。#189 の範囲外「VPC 間は届かない」に沿う
 - **送り先の外れた経路の状態が違う。** エミュレーターは、送り先のゲートウェイを VPC から外すと経路を `blackhole` で返す。Moto は `active` のまま返す。読み戻し（#174）は `blackhole` を「経路なし」とするので、同じ操作でもブラウザ版では「経路あり」と出る
 
 本物のブラウザの Worker での EC2 の呼び出しは、#134 のブラウザ試験（`test/browser/test_private_database.ts`）が構成を反映して確かめている。

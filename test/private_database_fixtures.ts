@@ -28,13 +28,13 @@ export const subnetOf = (
   routesToInternet,
 });
 
-export const instanceOf = (id: string, subnetId: string): Ec2Instance => ({
+export const instanceOf = (id: string, subnetId: string, publicIp = false): Ec2Instance => ({
   kind: "ec2Instance",
   id,
   label: id,
   position: { x: 0, y: 0 },
   subnetId,
-  publicIp: false,
+  publicIp,
 });
 
 export const MAIN_VPC = vpcOf("vpc00001");

@@ -20,12 +20,22 @@ import {
 } from "../src/runner/privateDatabase/privateNetwork.ts";
 import { createSdkPrivateNetwork } from "../src/runner/privateDatabase/sdkPrivateNetwork.ts";
 import { deleteVpc } from "./ec2_contract.ts";
-import { instanceOf, subnetOf, vpcOf } from "./private_database_fixtures.ts";
+import {
+  connectionOf,
+  fromInstance,
+  FROM_INTERNET,
+  instanceOf,
+  INTERNET,
+  subnetOf,
+  vpcOf,
+} from "./private_database_fixtures.ts";
 
 const UNIQUE_SUFFIX_LENGTH = 8;
 export const PUBLIC_CIDR_BLOCK = "10.0.0.0/24";
 export const PRIVATE_CIDR_BLOCK = "10.0.1.0/24";
 export const INTERNET_CIDR_BLOCK = "0.0.0.0/0";
+export const WEB_PORT = 80;
+export const DATABASE_PORT = 5432;
 
 // 試験ごとに別の要素 ID を使う。AWS Emulator には前の試験や画面のリソースが残っている
 const scenario = () => {
@@ -45,6 +55,16 @@ export const configurationOf = (
 
 export const fullConfiguration = (s: Scenario) =>
   configurationOf(s.vpc, s.publicSubnet, s.privateSubnet, s.web, s.database);
+
+// インターネットから Web へ、Web からデータベースへの接続と、Web のパブリック IP を足した構成
+export const connectedConfiguration = (s: Scenario): PrivateDatabaseConfiguration => ({
+  elements: [s.vpc, s.publicSubnet, s.privateSubnet, { ...s.web, publicIp: true }, s.database],
+  internet: INTERNET,
+  connections: [
+    connectionOf(`conna${s.suffix}`, FROM_INTERNET, s.web.id, WEB_PORT),
+    connectionOf(`connb${s.suffix}`, fromInstance(s.web.id), s.database.id, DATABASE_PORT),
+  ],
+});
 
 export const byElements = (elementIds: string[]): { Filters: Filter[] } => ({
   Filters: [{ Name: `tag:${ELEMENT_TAG_KEY}`, Values: elementIds }],

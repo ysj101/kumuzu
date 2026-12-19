@@ -1,29 +1,36 @@
 import {
   AssociateRouteTableCommand,
   AttachInternetGatewayCommand,
+  AuthorizeSecurityGroupIngressCommand,
   CreateInternetGatewayCommand,
   CreateRouteCommand,
   ReplaceRouteCommand,
   CreateRouteTableCommand,
+  CreateSecurityGroupCommand,
   CreateSubnetCommand,
   CreateVpcCommand,
+  DeleteSecurityGroupCommand,
   DeleteSubnetCommand,
   DescribeInstancesCommand,
   DescribeInternetGatewaysCommand,
   DescribeRouteTablesCommand,
+  DescribeSecurityGroupsCommand,
   DescribeSubnetsCommand,
   DescribeVpcsCommand,
   DisassociateRouteTableCommand,
   EC2Client,
+  RevokeSecurityGroupIngressCommand,
   RunInstancesCommand,
   TerminateInstancesCommand,
   waitUntilInstanceTerminated,
   type EC2ClientConfig,
   type Instance,
   type InternetGateway,
+  type IpPermission,
   type ResourceType,
   type Route,
   type RouteTable,
+  type SecurityGroup,
   type Subnet,
   type Tag,
   type TagSpecification,
@@ -32,12 +39,19 @@ import {
 import { reportingUnreachable, type BackendConnection } from "../reportingUnreachable.ts";
 import { required } from "../requiredField.ts";
 import {
+  ingressOfPermissions,
+  INTERNET_CIDR_BLOCK,
+  TCP_PROTOCOL,
+  type Ingress,
+} from "./ingress.ts";
+import {
   ELEMENT_TAG_KEY,
   type InternetRouteReading,
   type ObservedInstance,
   type ObservedInternetGateway,
   type ObservedNetwork,
   type ObservedRouteTable,
+  type ObservedSecurityGroup,
   type ObservedSubnet,
   type ObservedVpc,
   type PrivateNetwork,
@@ -49,7 +63,8 @@ import {
 const IMAGE_ID = "ami-0abcdef1234567890";
 const INSTANCE_TYPE = "t3.micro";
 const SINGLE_INSTANCE = 1;
-const INTERNET_CIDR_BLOCK = "0.0.0.0/0";
+// 起動時にだけ使う網の口。構成図の EC2 は一つずつしか持たない
+const PRIMARY_NETWORK_INTERFACE = 0;
 // AWS Emulator は終了の直後を shutting-down と返し、終わるまでサブネットを消させない
 const TERMINATION_WAIT_SECONDS = 60;
 const TERMINATION_POLL_SECONDS = 1;
@@ -141,6 +156,26 @@ const readRouteTables = async (
   return RouteTables.map(routeTableReading);
 };
 
+const observedSecurityGroup = (
+  securityGroup: SecurityGroup,
+  elementId: string,
+): ObservedSecurityGroup => ({
+  resourceId: required(securityGroup.GroupId, "GroupId"),
+  elementId,
+  vpcResourceId: required(securityGroup.VpcId, "VpcId"),
+  ingress: ingressOfPermissions(securityGroup.IpPermissions),
+});
+
+// Moto は、網の口で起動したインスタンスの SecurityGroups を空で返し、網の口の Groups にだけ返す
+const securityGroupResourceIdsOf = (instance: Instance): string[] => [
+  ...new Set(
+    [
+      ...(instance.SecurityGroups ?? []),
+      ...(instance.NetworkInterfaces ?? []).flatMap(({ Groups = [] }) => Groups),
+    ].flatMap(({ GroupId }) => (GroupId === undefined ? [] : [GroupId])),
+  ),
+];
+
 // 終了したものは除く。AWS Emulator は終了したインスタンスの所属を空にし、Moto は残すので、そのまま扱うと環境で結果が変わる
 const observedInstances = (instances: Instance[]): ObservedInstance[] =>
   withElementId(
@@ -149,28 +184,45 @@ const observedInstances = (instances: Instance[]): ObservedInstance[] =>
       resourceId: required(instance.InstanceId, "InstanceId"),
       elementId,
       subnetResourceId: instance.SubnetId ?? null,
+      securityGroupResourceIds: securityGroupResourceIdsOf(instance),
+      publicIp: instance.PublicIpAddress !== undefined,
       state: instance.State?.Name === "shutting-down" ? "shuttingDown" : "live",
     }),
   );
 
 const observe = async (client: EC2Client): Promise<ObservedNetwork> => {
-  const [vpcs, subnets, internetGateways, routeTables, instances] = await Promise.all([
-    client.send(new DescribeVpcsCommand(BY_ELEMENT_TAG)),
-    client.send(new DescribeSubnetsCommand(BY_ELEMENT_TAG)),
-    client.send(new DescribeInternetGatewaysCommand(BY_ELEMENT_TAG)),
-    client.send(new DescribeRouteTablesCommand(BY_ELEMENT_TAG)),
-    client.send(new DescribeInstancesCommand(BY_ELEMENT_TAG)),
-  ]);
+  const [vpcs, subnets, internetGateways, routeTables, securityGroups, instances] =
+    await Promise.all([
+      client.send(new DescribeVpcsCommand(BY_ELEMENT_TAG)),
+      client.send(new DescribeSubnetsCommand(BY_ELEMENT_TAG)),
+      client.send(new DescribeInternetGatewaysCommand(BY_ELEMENT_TAG)),
+      client.send(new DescribeRouteTablesCommand(BY_ELEMENT_TAG)),
+      client.send(new DescribeSecurityGroupsCommand(BY_ELEMENT_TAG)),
+      client.send(new DescribeInstancesCommand(BY_ELEMENT_TAG)),
+    ]);
   return {
     vpcs: withElementId(vpcs.Vpcs, observedVpc),
     subnets: withElementId(subnets.Subnets, observedSubnet),
     internetGateways: withElementId(internetGateways.InternetGateways, observedInternetGateway),
     routeTables: withElementId(routeTables.RouteTables, observedRouteTable),
+    securityGroups: withElementId(securityGroups.SecurityGroups, observedSecurityGroup),
     instances: observedInstances(
       (instances.Reservations ?? []).flatMap(({ Instances }) => Instances ?? []),
     ),
   };
 };
+
+// AWS はグループの名前を VPC ごとに見分けるので、EC2 が別の VPC へ移っても名前はぶつからない
+const securityGroupNameOf = (elementId: string): string => `kumuzu-${elementId}`;
+
+const ipPermissionOf = ({ source, port }: Ingress): IpPermission => ({
+  IpProtocol: TCP_PROTOCOL,
+  FromPort: port,
+  ToPort: port,
+  ...(source.kind === "internet"
+    ? { IpRanges: [{ CidrIp: INTERNET_CIDR_BLOCK }] }
+    : { UserIdGroupPairs: [{ GroupId: source.resourceId }] }),
+});
 
 const operations = (client: EC2Client): PrivateNetwork => ({
   observe: () => observe(client),
@@ -260,14 +312,52 @@ const operations = (client: EC2Client): PrivateNetwork => ({
   deleteSubnet: async (subnetResourceId) => {
     await client.send(new DeleteSubnetCommand({ SubnetId: subnetResourceId }));
   },
-  runInstance: async (elementId, subnetResourceId) => {
+  createSecurityGroup: async (elementId, vpcResourceId) => {
+    const { GroupId } = await client.send(
+      new CreateSecurityGroupCommand({
+        GroupName: securityGroupNameOf(elementId),
+        Description: `kumuzu ${elementId}`,
+        VpcId: vpcResourceId,
+        TagSpecifications: taggedAs("security-group", elementId),
+      }),
+    );
+    return required(GroupId, "GroupId");
+  },
+  authorizeIngress: async (securityGroupResourceId, ingress) => {
+    await client.send(
+      new AuthorizeSecurityGroupIngressCommand({
+        GroupId: securityGroupResourceId,
+        IpPermissions: [ipPermissionOf(ingress)],
+      }),
+    );
+  },
+  revokeIngress: async (securityGroupResourceId, ingress) => {
+    await client.send(
+      new RevokeSecurityGroupIngressCommand({
+        GroupId: securityGroupResourceId,
+        IpPermissions: [ipPermissionOf(ingress)],
+      }),
+    );
+  },
+  deleteSecurityGroup: async (securityGroupResourceId) => {
+    await client.send(new DeleteSecurityGroupCommand({ GroupId: securityGroupResourceId }));
+  },
+  // 上位の SubnetId と網の口は同じ依頼に書けないので、所属もグループも網の口に書く
+  runInstance: async ({ elementId, subnetResourceId, securityGroupResourceId, publicIp }) => {
     const { Instances = [] } = await client.send(
       new RunInstancesCommand({
         ImageId: IMAGE_ID,
         InstanceType: INSTANCE_TYPE,
         MinCount: SINGLE_INSTANCE,
         MaxCount: SINGLE_INSTANCE,
-        SubnetId: subnetResourceId,
+        NetworkInterfaces: [
+          {
+            DeviceIndex: PRIMARY_NETWORK_INTERFACE,
+            SubnetId: subnetResourceId,
+            Groups: [securityGroupResourceId],
+            AssociatePublicIpAddress: publicIp,
+          },
+        ],
         TagSpecifications: taggedAs("instance", elementId),
       }),
     );
@@ -318,7 +408,14 @@ export const createSdkPrivateNetwork = ({
     terminateInstance: (instanceResourceId) =>
       run((network) => network.terminateInstance(instanceResourceId)),
     deleteSubnet: (subnetResourceId) => run((network) => network.deleteSubnet(subnetResourceId)),
-    runInstance: (elementId, subnetResourceId) =>
-      run((network) => network.runInstance(elementId, subnetResourceId)),
+    createSecurityGroup: (elementId, vpcResourceId) =>
+      run((network) => network.createSecurityGroup(elementId, vpcResourceId)),
+    authorizeIngress: (securityGroupResourceId, ingress) =>
+      run((network) => network.authorizeIngress(securityGroupResourceId, ingress)),
+    revokeIngress: (securityGroupResourceId, ingress) =>
+      run((network) => network.revokeIngress(securityGroupResourceId, ingress)),
+    deleteSecurityGroup: (securityGroupResourceId) =>
+      run((network) => network.deleteSecurityGroup(securityGroupResourceId)),
+    runInstance: (launch) => run((network) => network.runInstance(launch)),
   };
 };
