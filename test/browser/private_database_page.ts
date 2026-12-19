@@ -123,8 +123,11 @@ export const assertTrafficProgress = async (page: Page, completed: 0 | 1 | 2 | 3
     "Web → DB:5432 に届く",
   ];
   for (const [index, title] of titles.entries()) {
+    const status = index < completed ? "達成" : "未確認";
     await panel
-      .getByText(`${title}：${index < completed ? "達成" : "未確認"}`, { exact: true })
+      .getByRole("listitem")
+      .filter({ has: page.getByText(title, { exact: true }) })
+      .getByText(status, { exact: true })
       .waitFor();
   }
 };

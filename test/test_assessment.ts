@@ -24,7 +24,7 @@ test("達成・未達成・未確認・評価対象外を異なる文字で表�
   assert.equal(failed.nextAction, "再送する");
 });
 
-test("共通パネルは全状態・根拠・次の操作と読み上げ更新を表示する", async () => {
+test("共通パネルは状態と要件名を一行で示し、根拠と次の操作は開いたときに見せる", async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: "custom" });
   try {
     const { AssessmentPanel } = await server.ssrLoadModule("/src/web/AssessmentPanel.tsx");
@@ -42,11 +42,13 @@ test("共通パネルは全状態・根拠・次の操作と読み上げ更新�
     ];
     const html = renderToStaticMarkup(createElement(AssessmentPanel, { assessments }));
     for (const item of assessments) {
-      assert.ok(html.includes(item.title + "：" + ASSESSMENT_LABEL[item.status]));
-      assert.ok(html.includes(item.reason));
+      const summary = `${ASSESSMENT_LABEL[item.status]}</span><span class="assessment-title">${item.title}</span></summary>`;
+      assert.ok(html.includes(summary));
+      assert.ok(html.includes(`${summary}<p>${item.reason}</p>`));
       assert.ok(html.includes(`data-assessment-status="${item.status}"`));
     }
     assert.ok(html.includes("次の操作：再送する"));
+    assert.ok(!html.includes("<details open"));
     assert.ok(html.includes(`aria-live="polite"`));
     assert.ok(html.includes(`aria-atomic="true"`));
   } finally {

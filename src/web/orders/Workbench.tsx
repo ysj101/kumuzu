@@ -17,8 +17,7 @@ import { guideStep } from "./guideProgress.ts";
 import { OrderGuide } from "./OrderGuide.tsx";
 import { defaultOrderRoles, retainOrderRoles, type OrderRoles } from "../../domain/orders/roles.ts";
 
-const REQUIREMENT_NOTE =
-  "記録に基づき基本・追加要件を別々に判定します。実負荷や自由記述の設計メモは評価対象外です。";
+const REQUIREMENT_NOTE = "実行記録から判定します。";
 
 type WorkbenchProps = Omit<RequirementPanelProps, "challenge" | "note"> & {
   challenge: Challenge;
@@ -46,7 +45,19 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
         {step ? (
           <OrderGuide step={step} onChangeStep={requirements.onChangeStep} />
         ) : (
-          <RequirementPanel {...requirements} note={REQUIREMENT_NOTE} />
+          <RequirementPanel {...requirements} note={REQUIREMENT_NOTE}>
+            <AssessmentPanel
+              assessments={[
+                ...assessOrders(design, history.records, roles),
+                {
+                  id: "orders-design",
+                  title: "自由記述の設計メモ・実負荷",
+                  status: "out-of-scope",
+                  reason: "期待出力を定めない設計メモと実負荷は自動評価しません。",
+                },
+              ]}
+            />
+          </RequirementPanel>
         )}
         <DesignCanvas
           step={step}
@@ -92,17 +103,6 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
               </label>
             ))}
           </fieldset>
-          <AssessmentPanel
-            assessments={[
-              ...assessOrders(design, history.records, roles),
-              {
-                id: "orders-design",
-                title: "自由記述の設計メモ・実負荷",
-                status: "out-of-scope",
-                reason: "期待出力を定めない設計メモと実負荷は自動評価しません。",
-              },
-            ]}
-          />
         </RunPanel>
       </div>
     </div>

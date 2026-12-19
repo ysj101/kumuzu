@@ -25,8 +25,7 @@ import { useReadBackHistory } from "./useReadBackHistory.ts";
 import "./privateDatabase.css";
 
 const EMPTY_CONFIGURATION: PrivateDatabaseConfiguration = { elements: [], ...WITHOUT_CONNECTIONS };
-const REQUIREMENT_NOTE =
-  "経路と通信の条件を別々に判定します。「届くかを確かめる」で現在の構成の3組を確認してください。判定は読み戻した設定に基づき、実通信は未検証です。";
+const REQUIREMENT_NOTE = "読み戻した設定から判定します。実通信は流しません。";
 
 export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) => {
   const [configuration, setConfiguration] = useState(EMPTY_CONFIGURATION);
@@ -47,7 +46,22 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
           followUp={followUp}
           onChangeStep={setFollowUp}
           note={REQUIREMENT_NOTE}
-        />
+        >
+          <AssessmentPanel
+            assessments={assessPrivateDatabase(
+              configuration,
+              roles,
+              databaseObservationOf(
+                configuration,
+                readBackHistory,
+                application.applied,
+                environmentReady,
+                roles,
+              ),
+              followUp,
+            )}
+          />
+        </RequirementPanel>
         <AreaCanvas
           configuration={configuration}
           application={application}
@@ -63,20 +77,6 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
             configuration={configuration}
             roles={roles}
             onChange={setSelectedRoles}
-          />
-          <AssessmentPanel
-            assessments={assessPrivateDatabase(
-              configuration,
-              roles,
-              databaseObservationOf(
-                configuration,
-                readBackHistory,
-                application.applied,
-                environmentReady,
-                roles,
-              ),
-              followUp,
-            )}
           />
           <ReadBackPanel
             configuration={configuration}
