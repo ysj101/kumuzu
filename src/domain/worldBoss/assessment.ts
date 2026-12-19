@@ -7,7 +7,7 @@ import type { WorldBossRun } from "./run.ts";
 import { executionOfRun } from "./stepApplicability.ts";
 import { terminalReadingOf } from "./terminalDisplayLog.ts";
 
-export type WorldBossAssessmentKind = "free";
+export type WorldBossAssessmentKind = "free" | "queued";
 export type AssessmentRecord = {
   observations: ObservationEvent[];
   executedSteps: ExperimentStep[];
@@ -15,6 +15,7 @@ export type AssessmentRecord = {
 
 export const WORLD_BOSS_CRITERIA: Record<WorldBossAssessmentKind, string> = {
   free: "最新のDBと両端末がHP 0、決定打は1件で勝者と攻撃IDが一致する",
+  queued: "HP 1で集計停止中に受付済み・DB未確定を観察し、同じ実行・攻撃を再開して決定打にする",
 };
 
 const winnerMatches = (snapshot: ConfirmedSnapshot): boolean => {
@@ -46,6 +47,12 @@ export const assessWorldBoss = (
     result("unmet", reason, "観測履歴と構成を確認し、条件をそろえて新しく実行してください。");
   const execution = executionOfRun(run.configuration);
   if (!execution) return missing("実行開始時の構成を解決できません。");
+  if (kind === "queued" && execution.mode !== "async")
+    return result(
+      "out-of-scope",
+      "同期構成では集計の停止・再開を適用できません。",
+      "キューと集計ワーカーを通す構成で実行してください。",
+    );
   if (!record) return missing("この実行の観測記録を読み出していません。");
   const parsed = observationLogSchema.safeParse(record.observations);
   if (!parsed.success || record.observations.some((e) => e.runId !== run.runId))
@@ -61,7 +68,36 @@ export const assessWorldBoss = (
   const snapshot = read.confirmed;
   if (!confirmedSnapshotSchema.safeParse(snapshot).success)
     return mismatch("勝者と決定打の記録が一致しません。");
-  const { boss } = snapshot;
+  const { boss, attackResults: results } = snapshot;
+  const observed = events.filter((e) => e.outcome.status === "observed");
+  const presses = observed.filter((e) => e.point === "pressed");
+  const point = (name: ObservationEvent["point"], attackId?: string) =>
+    observed.find((e) => e.point === name && (attackId === undefined || e.attackId === attackId));
+  const confirmationMatches = (attackId: string) => {
+    const confirmation = point("confirmed", attackId);
+    const saved = results.find((r) => r.attackId === attackId);
+    if (
+      !confirmation ||
+      confirmation.point !== "confirmed" ||
+      confirmation.outcome.status !== "observed" ||
+      !saved
+    )
+      return false;
+    const value = confirmation.outcome.response;
+    return (
+      confirmation.terminalPlayerId === saved.playerId &&
+      value.attackId === saved.attackId &&
+      value.playerId === saved.playerId &&
+      value.damage === saved.damage &&
+      value.confirmedHp === saved.confirmedHp &&
+      value.stateVersion === saved.stateVersion &&
+      (value.outcome === "hitConfirmed" && saved.outcome === "hitConfirmed"
+        ? value.decisive === saved.decisive
+        : value.outcome === "rejectedAfterDefeat" &&
+          saved.outcome === "rejectedAfterDefeat" &&
+          value.decisiveAttackId === saved.decisiveAttackId)
+    );
+  };
   const players = ["aoi", "ren"] as const;
   const terminalsAt = (sequence: number) =>
     players.map((player) =>
@@ -97,6 +133,73 @@ export const assessWorldBoss = (
     return (
       displaysMatch(0) ??
       finish(winnerMatches(snapshot), "HP共有と唯一の決定打・勝者を照合しました。")
+    );
+  }
+  const initialHp = 1;
+  if (run.initialHp !== initialHp) return mismatch(`初期HPは ${initialHp} が必要です。`);
+  if (kind === "queued") {
+    const stop = point("workerStopped");
+    const resume = point("workerResumed");
+    if (!stop || !resume) return missing("集計停止と再開の観測が必要です。");
+    const paused = events.find(
+      (e) =>
+        e.point === "confirmedStateRead" &&
+        e.sequence > stop.sequence &&
+        e.sequence < resume.sequence &&
+        e.outcome.status === "observed",
+    );
+    if (!paused || paused.point !== "confirmedStateRead" || paused.outcome.status !== "observed")
+      return missing("集計停止中のDB読出しがありません。");
+    const press = presses[0];
+    if (!press) return missing("攻撃が未観察です。");
+    const accepted = point("accepted", press.attackId ?? undefined);
+    const enqueued = point("enqueued", press.attackId ?? undefined);
+    const pendingDisplay = terminalReadingOf(
+      initialHp,
+      events.filter((e) => e.sequence <= paused.sequence),
+      press.terminalPlayerId,
+    );
+    const hit = results[0];
+    const confirmation = point("confirmed", press.attackId ?? undefined);
+    if (!accepted || !enqueued || !confirmation || !hit)
+      return missing("同じ攻撃の受付・キュー登録・確定の証拠が不足しています。");
+    return finish(
+      presses.length === 1 &&
+        results.length === 1 &&
+        press.terminalPlayerId === "aoi" &&
+        stop.sequence < press.sequence &&
+        press.sequence < accepted.sequence &&
+        accepted.sequence < paused.sequence &&
+        accepted.terminalPlayerId === press.terminalPlayerId &&
+        enqueued.terminalPlayerId === press.terminalPlayerId &&
+        accepted.sequence < enqueued.sequence &&
+        enqueued.sequence < paused.sequence &&
+        resume.sequence < confirmation.sequence &&
+        confirmation.sequence < read.sequence &&
+        confirmationMatches(press.attackId) &&
+        !observed.some(
+          (e) =>
+            e.point === "workerResumed" &&
+            e.sequence > stop.sequence &&
+            e.sequence < paused.sequence,
+        ) &&
+        paused.outcome.response.boss.confirmedHp === initialHp &&
+        paused.outcome.response.boss.stateVersion === 0 &&
+        paused.outcome.response.boss.lastHit === null &&
+        paused.outcome.response.attackResults.length === 0 &&
+        pendingDisplay.failedRefresh === null &&
+        pendingDisplay.display.attacks.some(
+          (a) => a.attackId === press.attackId && a.status === "accepted",
+        ) &&
+        hit.attackId === press.attackId &&
+        hit.playerId === "aoi" &&
+        hit.outcome === "hitConfirmed" &&
+        hit.damage === 1 &&
+        hit.confirmedHp === initialHp - 1 &&
+        boss.confirmedHp === initialHp - 1 &&
+        boss.stateVersion === 1 &&
+        winnerMatches(snapshot),
+      `停止中のHP ${initialHp}と受付済み、再開後の同じ攻撃1件によるHP ${initialHp - 1}を照合しました。`,
     );
   }
   return missing("必要な観測が不足しています。");
