@@ -17,8 +17,11 @@ import {
   confirmed,
   confirmedStateRead,
   enqueued,
+  held,
   observationLogOf,
   pressed,
+  released,
+  REN_ATTACK_ID,
   terminalReflected,
   workerSwitched,
   E1_REFERENCE_SYNC_LOG,
@@ -93,6 +96,55 @@ const queuedLog = observationLogOf("run-queued", [
   confirmedStateRead(queuedSnapshot),
 ]);
 
+const raceLog = (winner: "aoi" | "ren") => {
+  const loser = winner === "aoi" ? "ren" : "aoi";
+  const winnerId = winner === "aoi" ? AOI_ATTACK_ID : REN_ATTACK_ID;
+  const loserId = loser === "aoi" ? AOI_ATTACK_ID : REN_ATTACK_ID;
+  const snapshot: ConfirmedSnapshot = {
+    boss: {
+      confirmedHp: 0,
+      stateVersion: 1,
+      lastHit: { winnerPlayerId: winner, decisiveAttackId: winnerId },
+    },
+    attackResults: [
+      {
+        attackId: winnerId,
+        playerId: winner,
+        damage: 1,
+        outcome: "hitConfirmed",
+        confirmedHp: 0,
+        stateVersion: 1,
+        decisive: true,
+      },
+      {
+        attackId: loserId,
+        playerId: loser,
+        damage: 1,
+        outcome: "rejectedAfterDefeat",
+        confirmedHp: 0,
+        stateVersion: 1,
+        decisiveAttackId: winnerId,
+      },
+    ],
+  };
+  return observationLogOf("run-race", [
+    pressed(AOI_ATTACK_ID, "aoi"),
+    held(AOI_ATTACK_ID, "aoi"),
+    pressed(REN_ATTACK_ID, "ren"),
+    held(REN_ATTACK_ID, "ren"),
+    released(AOI_ATTACK_ID, "aoi"),
+    released(REN_ATTACK_ID, "ren"),
+    accepted(winnerId, winner),
+    accepted(loserId, loser),
+    ...snapshot.attackResults.map(confirmed),
+    confirmedStateRead(snapshot),
+  ]);
+};
+const raceRecord = (winner: "aoi" | "ren"): AssessmentRecord => ({
+  observations: raceLog(winner),
+  executedSteps: [{ action: "releaseTogether", attackIds: [AOI_ATTACK_ID, REN_ATTACK_ID] }],
+});
+
 test("#207 fresh DB HP 0 and both terminal displays prove shared defeat", () => {
   assert.equal(statusOf("free", E2_REFERENCE_SYNC_LOG), "achieved");
   assert.equal(statusOf("free", E1_REFERENCE_SYNC_LOG, 3), "unobserved");
@@ -159,8 +211,36 @@ test("#208 paused accepted HP 1 and same-attack resumed decisive hit", () => {
   assert.equal(statusOf("queued", queuedLog), "out-of-scope");
 });
 
+test("#209 either race winner is valid, but both simultaneous releases are required", () => {
+  for (const winner of ["aoi", "ren"] as const) {
+    const record = raceRecord(winner);
+    const run = runOf(record.observations, 1);
+    assert.equal(assessWorldBoss(run, record, "race").status, "achieved");
+    assert.equal(
+      assessWorldBoss(run, { ...record, executedSteps: [] }, "race").status,
+      "unobserved",
+    );
+    assert.equal(
+      assessWorldBoss(
+        run,
+        { ...record, observations: without(record.observations, "released") },
+        "race",
+      ).status,
+      "unobserved",
+    );
+    assert.equal(
+      assessWorldBoss(
+        run,
+        { ...record, observations: without(record.observations, "held") },
+        "race",
+      ).status,
+      "unmet",
+    );
+  }
+});
+
 test("each unmet or unobserved assessment provides a Japanese reason and next action", () => {
-  for (const kind of ["free", "queued"] as const) {
+  for (const kind of ["free", "queued", "race"] as const) {
     const assessment = assessWorldBoss(runOf([], 1), null, kind);
     assert.ok(assessment.reason);
     assert.ok(assessment.nextAction);

@@ -7,7 +7,7 @@ import type { WorldBossRun } from "./run.ts";
 import { executionOfRun } from "./stepApplicability.ts";
 import { terminalReadingOf } from "./terminalDisplayLog.ts";
 
-export type WorldBossAssessmentKind = "free" | "queued";
+export type WorldBossAssessmentKind = "free" | "queued" | "race";
 export type AssessmentRecord = {
   observations: ObservationEvent[];
   executedSteps: ExperimentStep[];
@@ -16,6 +16,7 @@ export type AssessmentRecord = {
 export const WORLD_BOSS_CRITERIA: Record<WorldBossAssessmentKind, string> = {
   free: "最新のDBと両端末がHP 0、決定打は1件で勝者と攻撃IDが一致する",
   queued: "HP 1で集計停止中に受付済み・DB未確定を観察し、同じ実行・攻撃を再開して決定打にする",
+  race: "HP 1で2人の攻撃を同時解放し、決定打1件とそれを参照する不成立1件を確認する（どちらの勝利も可）",
 };
 
 const winnerMatches = (snapshot: ConfirmedSnapshot): boolean => {
@@ -200,6 +201,61 @@ export const assessWorldBoss = (
         boss.stateVersion === 1 &&
         winnerMatches(snapshot),
       `停止中のHP ${initialHp}と受付済み、再開後の同じ攻撃1件によるHP ${initialHp - 1}を照合しました。`,
+    );
+  }
+  if (kind === "race") {
+    if (results.length < 2 || presses.length < 2) return missing("2人の押下と確定結果が必要です。");
+    const aoi = presses.find((e) => e.terminalPlayerId === "aoi");
+    const ren = presses.find((e) => e.terminalPlayerId === "ren");
+    if (!aoi || !ren) return mismatch("アオイとレンの攻撃が各1件必要です。");
+    const ids = [aoi.attackId, ren.attackId];
+    const rejected = results.find((r) => r.outcome === "rejectedAfterDefeat");
+    const fatal = results.find((r) => r.outcome === "hitConfirmed" && r.decisive);
+    const releases = ids.map((id) => point("released", id ?? undefined));
+    const confirmations = ids.map((id) => point("confirmed", id ?? undefined));
+    if (confirmations.some((e) => !e)) return missing("両攻撃の確定の観測が不足しています。");
+    if (kind === "race" && releases.some((e) => !e))
+      return missing("両攻撃の解放の観測が不足しています。");
+    const together = record.executedSteps.some(
+      (s) =>
+        s.action === "releaseTogether" &&
+        s.attackIds.length === 2 &&
+        ids.every((id) => id !== null && s.attackIds.includes(id)),
+    );
+    if (!together) return missing("同時解放を実行した証拠がありません。");
+    const ordered = ids.every((id) => {
+      const hold = point("held", id ?? undefined);
+      const release = point("released", id ?? undefined);
+      const acceptance = point("accepted", id ?? undefined);
+      if (!hold || !release || !acceptance) return false;
+      const confirmation = point("confirmed", id ?? undefined);
+      return (
+        !!confirmation &&
+        hold.sequence < release.sequence &&
+        Math.max(...releases.flatMap((e) => (e ? [e.sequence] : []))) < acceptance.sequence &&
+        acceptance.sequence < confirmation.sequence
+      );
+    });
+    return finish(
+      ordered &&
+        presses.length === 2 &&
+        results.length === 2 &&
+        winnerMatches(snapshot) &&
+        boss.stateVersion === 1 &&
+        results.every(
+          (r) =>
+            ids.includes(r.attackId) &&
+            r.damage === 1 &&
+            r.stateVersion === 1 &&
+            confirmationMatches(r.attackId),
+        ) &&
+        fatal?.attackId !== rejected?.attackId &&
+        rejected?.outcome === "rejectedAfterDefeat" &&
+        rejected.decisiveAttackId === fatal?.attackId &&
+        results.every((r) =>
+          presses.some((p) => p.attackId === r.attackId && p.terminalPlayerId === r.playerId),
+        ),
+      "解放順序と唯一の決定打、それを参照する不成立を照合しました。",
     );
   }
   return missing("必要な観測が不足しています。");
