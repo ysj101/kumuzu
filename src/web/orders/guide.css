@@ -122,6 +122,9 @@
     left: calc(50% - 18px);
     transform: rotate(-90deg);
   }
+  @media (min-width: 961px) {
+    grid-template-rows: max-content minmax(0, 1fr);
+  }
   @media (max-width: 960px) {
     grid-template-columns: minmax(0, 1fr);
     .order-guide {
