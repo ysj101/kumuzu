@@ -14,6 +14,8 @@ export type PendingRequest = "readBack" | "reachability";
 
 export type ReadBackHistory = {
   records: ReadBackRecord[];
+  assessmentStart: number;
+  invalidateAssessment: () => void;
   pending: PendingRequest | null;
   requestError: string | null;
   readBack: (configuration: PrivateDatabaseConfiguration) => Promise<void>;
@@ -26,6 +28,7 @@ export type ReadBackHistory = {
 // 調べた結果は画面のメモリにだけ持つ。依頼が届かなかったときだけ画面のエラーにし、結果には残さない
 export const useReadBackHistory = (): ReadBackHistory => {
   const [records, setRecords] = useState<ReadBackRecord[]>([]);
+  const [assessmentStart, setAssessmentStart] = useState(0);
   const [pending, setPending] = useState<PendingRequest | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
 
@@ -39,12 +42,13 @@ export const useReadBackHistory = (): ReadBackHistory => {
       try {
         setRecords(await ask());
       } catch (error) {
+        setAssessmentStart(records.length);
         setRequestError(error instanceof Error ? error.message : String(error));
       } finally {
         setPending(null);
       }
     },
-    [],
+    [records.length],
   );
 
   const readBack = useCallback(
@@ -73,5 +77,16 @@ export const useReadBackHistory = (): ReadBackHistory => {
     [request],
   );
 
-  return { records, pending, requestError, readBack, checkReachability };
+  // A pending response still belongs in the log, but not in the new assessment.
+  const invalidateAssessment = () =>
+    setAssessmentStart(records.length + (pending === null ? 0 : 1));
+  return {
+    assessmentStart,
+    invalidateAssessment,
+    records,
+    pending,
+    requestError,
+    readBack,
+    checkReachability,
+  };
 };

@@ -17,7 +17,7 @@ import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import { RequirementPanel } from "../RequirementPanel.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 import { WorkbenchHeader } from "../WorkbenchHeader.tsx";
-import { applyProgressOf } from "./applyStatus.ts";
+import { applyProgressOf, resourceKeyOf } from "./applyStatus.ts";
 import { AreaCanvas } from "./AreaCanvas.tsx";
 import { ReadBackPanel } from "./ReadBackPanel.tsx";
 import { useAppliedConfiguration } from "./useAppliedConfiguration.ts";
@@ -26,7 +26,7 @@ import "./privateDatabase.css";
 
 const EMPTY_CONFIGURATION: PrivateDatabaseConfiguration = { elements: [], ...WITHOUT_CONNECTIONS };
 const REQUIREMENT_NOTE =
-  "達成したかどうかは、要件を決めた人が判断します。KUZUMU が示すのは、置いた構成と、エミュレーターから読み戻した各サーバーの所属と経路、その設定から判断した届くかどうかです。通信は流しません。";
+  "経路と通信の条件を別々に判定します。「届くかを確かめる」で現在の構成の3組を確認してください。判定は読み戻した設定に基づき、実通信は未検証です。";
 
 export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) => {
   const [configuration, setConfiguration] = useState(EMPTY_CONFIGURATION);
@@ -53,6 +53,8 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
           application={application}
           onChange={(next) => {
             setSelectedRoles((previous) => retainDatabaseRoles(configuration, previous));
+            if (resourceKeyOf(configuration) !== resourceKeyOf(next))
+              readBackHistory.invalidateAssessment();
             setConfiguration(next);
           }}
         />
@@ -71,7 +73,9 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
                 readBackHistory,
                 application.applied,
                 environmentReady,
+                roles,
               ),
+              followUp,
             )}
           />
           <ReadBackPanel

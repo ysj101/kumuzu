@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "node:test";
 
+import type { ReachabilityVerdict } from "../src/domain/privateDatabase/reachability.ts";
 import { assessPrivateDatabase } from "../src/domain/privateDatabase/assessment.ts";
 
 import {
@@ -67,7 +68,7 @@ const resultOf = (
 });
 
 const assess = (result = resultOf(), current = configuration) =>
-  assessPrivateDatabase(current, roles, { status: "observed", result });
+  assessPrivateDatabase(current, roles, { status: "observed", result, verdicts: [] });
 
 const routeStatuses = (result = resultOf()) =>
   assess(result)
@@ -81,8 +82,9 @@ const applied: AppliedConfiguration = {
 
 const history = (
   result = resultOf(),
-): Pick<ReadBackHistory, "records" | "pending" | "requestError"> => ({
+): Pick<ReadBackHistory, "records" | "assessmentStart" | "pending" | "requestError"> => ({
   records: [{ order: 1, version: 1, configuration, result, verdicts: [] }],
+  assessmentStart: 0,
   pending: null,
   requestError: null,
 });
@@ -132,6 +134,7 @@ test("#198 unplaced, deleted, non-EC2, and duplicate role IDs never achieve rout
     assert.ok(
       assessPrivateDatabase(configuration, invalid, {
         status: "observed",
+        verdicts: [],
         result: resultOf(),
       }).every(({ status }) => status !== "achieved"),
     );
@@ -146,7 +149,7 @@ test("#202 current successful readback achieves only route conditions with evide
     assert.match(assessment.reason, /実通信は未検証/);
   }
   assert.deepEqual(routeStatuses(resultOf("active", "blackhole")), ["achieved", "achieved"]);
-  const state = databaseObservationOf(configuration, history(), applied, true);
+  const state = databaseObservationOf(configuration, history(), applied, true, roles);
   assert.equal(state.status, "observed");
 });
 
@@ -220,7 +223,10 @@ test("#202 ignores stale history and earlier success after failures or missing o
     configuration: moved,
     outcome: { applied: true, result: resultOf().applied },
   };
-  assert.equal(databaseObservationOf(moved, history(), movedApplied, true).status, "unobserved");
+  assert.equal(
+    databaseObservationOf(moved, history(), movedApplied, true, roles).status,
+    "unobserved",
+  );
   const cases = [
     { ...history(), records: [] },
     { ...history(), pending: "readBack" as const },
@@ -234,7 +240,7 @@ test("#202 ignores stale history and earlier success after failures or missing o
     },
   ];
   for (const current of cases) {
-    const observation = databaseObservationOf(configuration, current, applied, true);
+    const observation = databaseObservationOf(configuration, current, applied, true, roles);
     assert.equal(observation.status, "unobserved");
     assert.ok(
       assessPrivateDatabase(configuration, roles, observation)
@@ -248,12 +254,12 @@ test("#202 ignores stale history and earlier success after failures or missing o
     { configuration, outcome: { applied: false as const, reason: "apply failed" } },
   ]) {
     assert.equal(
-      databaseObservationOf(configuration, history(), application, true).status,
+      databaseObservationOf(configuration, history(), application, true, roles).status,
       "unobserved",
     );
   }
   assert.equal(
-    databaseObservationOf(configuration, history(), applied, false).status,
+    databaseObservationOf(configuration, history(), applied, false, roles).status,
     "unobserved",
   );
 });
@@ -267,12 +273,142 @@ test("#202 renames and drawing-only movement preserve current observation and ex
         : element,
     ),
   };
-  const observation = databaseObservationOf(renamed, history(), applied, true);
+  const observation = databaseObservationOf(renamed, history(), applied, true, roles);
   assert.equal(observation.status, "observed");
   assert.deepEqual(
     assessPrivateDatabase(renamed, roles, observation)
       .slice(0, 2)
       .map(({ status }) => status),
     ["achieved", "achieved"],
+  );
+});
+
+const webCheck: ReachabilityVerdict = {
+  query: { from: { kind: "internet" }, to: WEB_SERVER.id, port: 443 },
+  reachability: {
+    status: "reachable",
+    stages: [{ check: "ingress", met: true, detail: "allow 443" }],
+  },
+};
+const record = (verdicts: ReachabilityVerdict[] = [], result = resultOf()) => ({
+  order: 1,
+  version: 1,
+  configuration,
+  result,
+  verdicts,
+});
+
+test("#203 only consecutive valid observations contribute, even when a version is reused", () => {
+  const current = history();
+  const inspect = () => databaseObservationOf(configuration, current, applied, true, roles);
+  const checks = () => {
+    const observation = inspect();
+    assert.equal(observation.status, "observed");
+    return observation.verdicts;
+  };
+  current.records = [record([webCheck]), record(), record([webCheck])];
+  assert.deepEqual(checks(), [webCheck, webCheck]);
+  current.pending = "reachability";
+  assert.equal(inspect().status, "unobserved");
+  current.pending = null;
+  current.assessmentStart = current.records.length;
+  assert.equal(inspect().status, "unobserved");
+  current.records.push(record());
+  assert.deepEqual(checks(), []);
+  current.assessmentStart = 0;
+  const broken = resultOf();
+  broken.servers[WEB_SERVER.id] = { status: "unread", reason: "error" };
+  const replaced = resultOf();
+  replaced.servers[WEB_SERVER.id] = located("old", PUBLIC_SUBNET.id, "active");
+  replaced.applied.elements[WEB_SERVER.id] = {
+    status: "available",
+    resourceId: "r-old",
+    replacedResourceIds: [],
+  };
+  for (const gap of [
+    record([], broken),
+    record([], replaced),
+    { ...record(), configuration: { ...configuration, elements: [] } },
+  ]) {
+    current.records = [record([webCheck]), gap, record()];
+    assert.deepEqual(checks(), []);
+  }
+});
+
+const dbCheck: ReachabilityVerdict = {
+  query: { from: { kind: "internet" }, to: DATABASE_SERVER.id, port: 5432 },
+  reachability: {
+    status: "unreachable",
+    stages: [{ check: "internetRoute", met: false, detail: "no public route" }],
+  },
+};
+const internalCheck: ReachabilityVerdict = {
+  query: { from: { kind: "ec2Instance", id: WEB_SERVER.id }, to: DATABASE_SERVER.id, port: 5432 },
+  reachability: webCheck.reachability,
+};
+const allChecks = [webCheck, dbCheck, internalCheck];
+const traffic = (verdicts: ReachabilityVerdict[], followUp = false, selected = roles) =>
+  assessPrivateDatabase(
+    configuration,
+    selected,
+    { status: "observed", result: resultOf(), verdicts },
+    followUp,
+  ).slice(2);
+
+test("#203 each latest matching verdict independently confirms or contradicts its requirement", () => {
+  assert.deepEqual(
+    traffic([]).map((row) => row.status),
+    ["unobserved", "unobserved", "unobserved"],
+  );
+  assert.deepEqual(
+    traffic([dbCheck]).map((row) => row.status),
+    ["unobserved", "achieved", "unobserved"],
+  );
+  const complete = traffic(allChecks, true);
+  assert.deepEqual(
+    complete.map((row) => row.status),
+    ["achieved", "achieved", "achieved", "out-of-scope"],
+  );
+  assert.match(complete[1]?.reason ?? "", /no public route/);
+  for (const [index, check] of allChecks.entries()) {
+    const reverse = {
+      ...check,
+      reachability: check === dbCheck ? webCheck.reachability : dbCheck.reachability,
+    };
+    const failed = traffic([...allChecks, reverse]);
+    assert.equal(failed[index]?.status, "unmet");
+    assert.ok(failed[index]?.nextAction);
+    assert.equal(traffic([reverse, ...allChecks])[index]?.status, "achieved");
+    const unread = traffic([
+      ...allChecks,
+      { ...check, reachability: { status: "unread", reason: "denied" } },
+    ])[index];
+    assert.equal(unread?.status, "unobserved");
+    assert.match(unread.reason, /denied/);
+    assert.match(failed[index]?.reason ?? "", /実通信は未検証/);
+  }
+});
+
+test("#203 ignores other ports, directions and source IDs, including after reassignment", () => {
+  const unrelated: ReachabilityVerdict[] = [
+    { ...webCheck, query: { ...webCheck.query, port: 80 } },
+    ...[DATABASE_SERVER.id, "internet"].map((id) => ({
+      ...internalCheck,
+      query: { ...internalCheck.query, from: { kind: "ec2Instance" as const, id } },
+    })),
+    {
+      ...internalCheck,
+      query: {
+        from: { kind: "ec2Instance", id: DATABASE_SERVER.id },
+        to: WEB_SERVER.id,
+        port: 5432,
+      },
+    },
+  ];
+  assert.ok(traffic(unrelated).every((row) => row.status === "unobserved"));
+  assert.ok(
+    traffic(allChecks, false, { webId: DATABASE_SERVER.id, databaseId: WEB_SERVER.id }).every(
+      (row) => row.status === "unobserved",
+    ),
   );
 });
