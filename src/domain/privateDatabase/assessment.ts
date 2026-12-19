@@ -1,3 +1,4 @@
+import { CHALLENGE_PORTS } from "./challenge.ts";
 import type { ReachabilityVerdict } from "./reachability.ts";
 import type { Assessment } from "../assessment.ts";
 import type { PrivateDatabaseConfiguration } from "./configuration.ts";
@@ -63,6 +64,7 @@ export const assessPrivateDatabase = (
   configuration: PrivateDatabaseConfiguration,
   roles: DatabaseRoles,
   observation: DatabaseObservation,
+  followUp = false,
 ): Assessment[] => {
   const roleProblem = databaseRoleProblem(configuration, roles);
   const problem =
@@ -124,5 +126,76 @@ export const assessPrivateDatabase = (
           }),
     };
   });
-  return routes;
+  const { web, database } = CHALLENGE_PORTS;
+  const requirements = [
+    {
+      id: "database-internet-web",
+      title: `インターネット → Web:${web} に届く`,
+      internet: true,
+      to: roles.webId,
+      port: web,
+      expected: true,
+    },
+    {
+      id: "database-internet-db",
+      title: `インターネット → DB:${database} に届かない`,
+      internet: true,
+      to: roles.databaseId,
+      port: database,
+      expected: false,
+    },
+    {
+      id: "database-web-db",
+      title: `Web → DB:${database} に届く`,
+      internet: false,
+      to: roles.databaseId,
+      port: database,
+      expected: true,
+    },
+  ];
+  const traffic = requirements.map(({ id, title, internet, to, port, expected }): Assessment => {
+    const result =
+      observation.status === "observed" && problem === null
+        ? observation.verdicts.findLast(
+            ({ query }) =>
+              query.to === to &&
+              query.port === port &&
+              (internet
+                ? query.from.kind === "internet"
+                : query.from.kind === "ec2Instance" && query.from.id === roles.webId),
+          )?.reachability
+        : undefined;
+    if (!result || result.status === "unread")
+      return {
+        id,
+        title,
+        status: roleProblem === null ? "unobserved" : "unmet",
+        reason:
+          (problem ?? result?.reason ?? "現在の構成でこの組をまだ確かめていません") +
+          "。実通信は未検証です。",
+        nextAction:
+          roleProblem === null
+            ? "「届くかを確かめる」でこの組を確認してください"
+            : "異なる有効な EC2 を Web と DB に指定してください",
+      };
+    const reachable = result.status === "reachable";
+    const achieved = reachable === expected;
+    const details = result.stages.map((stage) => stage.detail).join("、");
+    return {
+      id,
+      title,
+      status: achieved ? "achieved" : "unmet",
+      reason: `設定上は${reachable ? "届きます" : "届きません"}。${details ? details + "。" : ""}実通信は未検証です。`,
+      ...(achieved ? {} : { nextAction: "経路と受信許可を見直し、この組を確かめ直してください" }),
+    };
+  });
+  if (followUp)
+    traffic.push({
+      id: "database-admin",
+      title: `同じサブネットの管理画面を公開する（${web} 番）`,
+      status: "out-of-scope",
+      reason:
+        "管理画面の役割は自動判定しません。配置とインターネットからの到達性を別途確認してください。",
+    });
+  return [...routes, ...traffic];
 };

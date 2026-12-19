@@ -334,3 +334,81 @@ test("#203 only consecutive valid observations contribute, even when a version i
     assert.deepEqual(checks(), []);
   }
 });
+
+const dbCheck: ReachabilityVerdict = {
+  query: { from: { kind: "internet" }, to: DATABASE_SERVER.id, port: 5432 },
+  reachability: {
+    status: "unreachable",
+    stages: [{ check: "internetRoute", met: false, detail: "no public route" }],
+  },
+};
+const internalCheck: ReachabilityVerdict = {
+  query: { from: { kind: "ec2Instance", id: WEB_SERVER.id }, to: DATABASE_SERVER.id, port: 5432 },
+  reachability: webCheck.reachability,
+};
+const allChecks = [webCheck, dbCheck, internalCheck];
+const traffic = (verdicts: ReachabilityVerdict[], followUp = false, selected = roles) =>
+  assessPrivateDatabase(
+    configuration,
+    selected,
+    { status: "observed", result: resultOf(), verdicts },
+    followUp,
+  ).slice(2);
+
+test("#203 each latest matching verdict independently confirms or contradicts its requirement", () => {
+  assert.deepEqual(
+    traffic([]).map((row) => row.status),
+    ["unobserved", "unobserved", "unobserved"],
+  );
+  assert.deepEqual(
+    traffic([dbCheck]).map((row) => row.status),
+    ["unobserved", "achieved", "unobserved"],
+  );
+  const complete = traffic(allChecks, true);
+  assert.deepEqual(
+    complete.map((row) => row.status),
+    ["achieved", "achieved", "achieved", "out-of-scope"],
+  );
+  assert.match(complete[1]?.reason ?? "", /no public route/);
+  for (const [index, check] of allChecks.entries()) {
+    const reverse = {
+      ...check,
+      reachability: check === dbCheck ? webCheck.reachability : dbCheck.reachability,
+    };
+    const failed = traffic([...allChecks, reverse]);
+    assert.equal(failed[index]?.status, "unmet");
+    assert.ok(failed[index]?.nextAction);
+    assert.equal(traffic([reverse, ...allChecks])[index]?.status, "achieved");
+    const unread = traffic([
+      ...allChecks,
+      { ...check, reachability: { status: "unread", reason: "denied" } },
+    ])[index];
+    assert.equal(unread?.status, "unobserved");
+    assert.match(unread.reason, /denied/);
+    assert.match(failed[index]?.reason ?? "", /実通信は未検証/);
+  }
+});
+
+test("#203 ignores other ports, directions and source IDs, including after reassignment", () => {
+  const unrelated: ReachabilityVerdict[] = [
+    { ...webCheck, query: { ...webCheck.query, port: 80 } },
+    ...[DATABASE_SERVER.id, "internet"].map((id) => ({
+      ...internalCheck,
+      query: { ...internalCheck.query, from: { kind: "ec2Instance" as const, id } },
+    })),
+    {
+      ...internalCheck,
+      query: {
+        from: { kind: "ec2Instance", id: DATABASE_SERVER.id },
+        to: WEB_SERVER.id,
+        port: 5432,
+      },
+    },
+  ];
+  assert.ok(traffic(unrelated).every((row) => row.status === "unobserved"));
+  assert.ok(
+    traffic(allChecks, false, { webId: DATABASE_SERVER.id, databaseId: WEB_SERVER.id }).every(
+      (row) => row.status === "unobserved",
+    ),
+  );
+});
