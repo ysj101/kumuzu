@@ -41,6 +41,7 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
     <div className="workbench orders-workbench">
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
+
       <div className="workbench-columns" data-guide={step}>
         {step ? (
           <OrderGuide step={step} onChangeStep={requirements.onChangeStep} />
@@ -91,7 +92,17 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
               </label>
             ))}
           </fieldset>
-          <AssessmentPanel assessments={assessOrders(design, history.records, roles)} />
+          <AssessmentPanel
+            assessments={[
+              ...assessOrders(design, history.records, roles),
+              {
+                id: "orders-design",
+                title: "自由記述の設計メモ・実負荷",
+                status: "out-of-scope",
+                reason: "期待出力を定めない設計メモと実負荷は自動評価しません。",
+              },
+            ]}
+          />
         </RunPanel>
       </div>
     </div>

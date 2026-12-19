@@ -76,7 +76,14 @@ export const assessOrders = (
     reason: "現在の構成で orderId 付き JSON を送信して配送担当で受信してください。",
     nextAction: "役割を指定し、注文を送信して配送キューを受信する。",
   };
-  const result = [basic];
+  const extra: Assessment = {
+    id: "orders-audit",
+    title: "追加要件：配送の後に監査が同じ発行を受信",
+    status: "unobserved",
+    reason: "配送と監査は別のキューで、配送、監査の順に SNS の同じ発行を受信します。",
+    nextAction: "SNS から発行し、配送、監査の順に受信する。",
+  };
+  const result = [basic, extra];
   const isQueue = (id: string | null) =>
     design.nodes.some((n) => n.id === id && n.kind === "sqsQueue");
   if (!isQueue(roles.delivery)) return result;
@@ -118,5 +125,30 @@ export const assessOrders = (
         ? "配送キューの受信結果は空です。新しい注文を送信して再受信してください。"
         : "本文、メッセージ ID または現在の購読経路が今回の注文と一致しません。";
   if (basic.status === "achieved") delete basic.nextAction;
+  if (!isQueue(roles.audit)) return result;
+  if (sent.operation !== "publish") {
+    extra.status = "unmet";
+    extra.reason =
+      "キューへの直接送信では監査への同時配送を確認できません。SNS から発行し直してください。";
+    return result;
+  }
+  const audit = latestReceive(roles.audit);
+  if (
+    !audit ||
+    !currentOrderConfiguration(audit.configuration, design) ||
+    audit.outcome.status === "failed"
+  )
+    return result;
+  extra.status =
+    basic.status === "achieved" &&
+    matchesOrder(sent, audit, design) &&
+    records.indexOf(delivery) < records.indexOf(audit)
+      ? "achieved"
+      : "unmet";
+  extra.reason =
+    extra.status === "achieved"
+      ? `受信 ${delivery.id}、${audit.id} の順に同じ発行 ID と本文を確認しました。`
+      : "配送、監査の順序、発行 ID または本文が一致しません。新規発行からやり直してください。";
+  if (extra.status === "achieved") delete extra.nextAction;
   return result;
 };
