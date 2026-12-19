@@ -131,7 +131,8 @@ const liveConnections = (elements: Elements, connections: Connection[]): Connect
     )
     .filter(
       (connection, index, kept) =>
-        kept.findIndex((other) => connectionRouteOf(other) === connectionRouteOf(connection)) === index,
+        kept.findIndex((other) => connectionRouteOf(other) === connectionRouteOf(connection)) ===
+        index,
     );
 };
 
