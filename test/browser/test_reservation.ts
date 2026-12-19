@@ -60,16 +60,18 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     await click("設計を記録して試す");
     await click("即時確保");
     const current = page.locator(".sale-record").first();
-    await current.getByText("基本要件：残り1個の購入権", { exact: true }).waitFor();
+    await current.getByText(/^基本要件：残り1個の購入権：/).waitFor();
     const firstId = await current.getByText(/^実行ID:/).innerText();
     assert.match(await current.innerText(), /購入権の割り当てをまだ観測していません/);
-    assert.equal(await current.locator('[aria-live="polite"][aria-atomic="true"]').count(), 1);
+    const assessment = current.getByRole("region", { name: "要件ごとの達成状況" });
+    assert.equal(await assessment.getAttribute("aria-live"), "polite");
+    assert.equal(await assessment.getAttribute("aria-atomic"), "true");
 
     // 同じイベントループ内の連続クリックでも操作を二度送らない。
     await page
       .getByRole("button", { name: "A・B の申込を受付", exact: true })
       .evaluate((button) => {
-        assert.ok(button instanceof HTMLButtonElement);
+        if (!(button instanceof HTMLButtonElement)) throw new Error("申込ボタンではありません");
         button.click();
         button.click();
       });
