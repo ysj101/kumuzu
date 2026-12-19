@@ -1,7 +1,12 @@
-import { BUILTIN_CHALLENGES, privateDatabaseChallenge } from "../domain/catalog.ts";
+import {
+  BUILTIN_CHALLENGES,
+  reservationChallenge,
+  privateDatabaseChallenge,
+} from "../domain/catalog.ts";
 import { challengeFromPastedText, type Challenge } from "../domain/challenge.ts";
 
 export type Screen =
+  | { screen: "reservation" }
   | { screen: "picker" }
   | { screen: "ordersGuide" }
   | { screen: "design"; challenge: Challenge; followUp: boolean }
@@ -14,6 +19,7 @@ const bossDesign = boss + "design/";
 const custom = "challenges/custom/";
 const builtinPath = (slug: string, followUp = false) =>
   `challenges/${slug}/${followUp ? "follow-up/" : ""}`;
+const reservation = builtinPath(reservationChallenge.slug);
 const privateDatabase = builtinPath(privateDatabaseChallenge.slug);
 
 // 静的ビルドでも同じ一覧から、直接開けるディレクトリを用意する。
@@ -25,6 +31,7 @@ export const challengePaths = [
   boss,
   bossDesign,
   custom,
+  reservation,
   privateDatabase,
 ];
 
@@ -36,6 +43,8 @@ export function pathOf(view: Screen): string {
       return "";
     case "worldBoss":
       return view.advanced ? bossDesign : boss;
+    case "reservation":
+      return reservation;
     case "privateDatabase":
       return privateDatabase;
     case "design":
@@ -50,6 +59,7 @@ export function screenAt(pathname: string, base: string, state: unknown): Screen
   if (path === guide) return { screen: "ordersGuide" };
   if (path === boss || path === bossDesign)
     return { screen: "worldBoss", advanced: path === bossDesign };
+  if (path === reservation) return { screen: "reservation" };
   if (path === privateDatabase) return { screen: "privateDatabase" };
   const extended = BUILTIN_CHALLENGES.find((c) => c.followUp && builtinPath(c.slug, true) === path);
   if (extended) return { screen: "design", challenge: extended, followUp: true };

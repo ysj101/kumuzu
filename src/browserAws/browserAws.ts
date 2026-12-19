@@ -1,3 +1,4 @@
+import type { OpenDatabase } from "../runner/reservation/routes.ts";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { SNSClient } from "@aws-sdk/client-sns";
 import { SQSClient } from "@aws-sdk/client-sqs";
@@ -18,6 +19,7 @@ export type BrowserAws = {
   checkHealth: () => Promise<EmulatorHealth>;
   gateway: MessagingGateway;
   store: WorldBossStore;
+  openReservationDb?: OpenDatabase;
   privateNetwork: PrivateNetwork;
 };
 
@@ -130,6 +132,7 @@ export const createBrowserAws = (
     currentClient().send(service, request, signal);
   return {
     checkHealth,
+    openReservationDb: async () => new DynamoDBClient(browserAwsClientConfig("dynamodb", send)),
     gateway: followingWorker(gatewayOf),
     store: createSdkWorldBossStore({
       checkHealth,

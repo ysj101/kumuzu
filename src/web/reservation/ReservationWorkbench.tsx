@@ -1,0 +1,264 @@
+import { useState } from "react";
+import { reservationChallenge as challenge } from "../../domain/reservation/challenge.ts";
+import {
+  actions,
+  apiPath,
+  buyers,
+  initial,
+  methods,
+  options,
+  saleSchema,
+  stock,
+  type Action,
+  type Method,
+  type Sale,
+} from "../../domain/reservation/sale.ts";
+import { Brand } from "../Workshop.tsx";
+import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
+import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
+import { activeRuntime } from "../runtime/activeRuntime.ts";
+import { requestThrough } from "../runtime/runnerRequest.ts";
+import "./reservation.css";
+
+type Run = { id: string; design: string; sale: Sale };
+
+function RecordBook({ run }: { run: Run }) {
+  const { history, method } = run.sale;
+  const current = history.at(-1) ?? initial;
+  const { confirmed, held, available } = stock(current);
+  return (
+    <section className="sale-record" aria-label={methods[method] + "の記録"}>
+      <h2>{methods[method]}</h2>
+      <p className="sale-note">{run.design}</p>
+      <p className="sale-flow">
+        {method === "instant" ? "申込 → 到着順に確保" : "応募を保存 → 締切 → 抽選"} → DynamoDB
+        で在庫を更新
+      </p>
+      <div aria-live="polite">
+        <p className="sale-count">
+          確定 {confirmed}　確保中 {held}　残り {available}
+        </p>
+        <div className="sale-buyers">
+          {buyers.map((b) => (
+            <span key={b}>
+              {b}-01　<strong>{current[b]}</strong>
+            </span>
+          ))}
+        </div>
+      </div>
+      <table>
+        <caption>操作ごとの在庫</caption>
+        <thead>
+          <tr>
+            <th>操作と応答</th>
+            <th>確定</th>
+            <th>確保中</th>
+            <th>残り</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...history].reverse().map((step, i) => {
+            const counts = stock(step);
+            return (
+              <tr key={history.length - i}>
+                <td>
+                  {history.length - i}. {actions[step.action]}
+                  <small>{step.note}</small>
+                  <small>
+                    A　{step.A} ／ B　{step.B}
+                  </small>
+                </td>
+                <td>{counts.confirmed}</td>
+                <td>{counts.held}</td>
+                <td>{counts.available}</td>
+              </tr>
+            );
+          })}
+          <tr>
+            <td>開始時</td>
+            <td>99</td>
+            <td>0</td>
+            <td>1</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
+  const environment = useExecutionEnvironment();
+  const [draft, setDraft] = useState("");
+  const [design, setDesign] = useState("");
+  const [extended, setExtended] = useState(false);
+  const [run, setRun] = useState<Run | null>(null);
+  const [past, setPast] = useState<Run[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<Action | null>(null);
+  function start(method: Method) {
+    setRun({ id: crypto.randomUUID(), design, sale: { method, history: [] } });
+  }
+  async function execute(action: Action) {
+    if (!run || busy) return;
+    setBusy(true);
+    try {
+      const sale = await requestThrough(
+        activeRuntime().transport,
+        new URL(apiPath, window.location.origin).href,
+        saleSchema,
+        { id: run.id, version: run.sale.history.length, method: run.sale.method, action },
+      );
+      setRun({ ...run, sale });
+      setFailed(null);
+    } catch {
+      setFailed(action);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function compare() {
+    if (run?.sale.history.length) setPast([run, ...past]);
+    setRun(null);
+    setDesign("");
+    setFailed(null);
+  }
+  const choices = run
+    ? options(run.sale.history.at(-1) ?? initial)
+        .filter((a) => !failed || a === failed)
+        .filter((a) => extended || a === "apply" || a === "allocate" || a === "success")
+    : [];
+  return (
+    <main className="reservation">
+      <header>
+        <Brand onHome={onLeave} />
+        <button onClick={onLeave}>お題を選び直す</button>
+      </header>
+      <h1>{challenge.title}</h1>
+      <p>{challenge.goal} 販売上限は100個です。</p>
+      <div className="sale-grid">
+        <section className="sale-work">
+          {!design ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setDesign(draft.trim());
+              }}
+            >
+              <h2>
+                <label htmlFor="sale-design">どんな仕組みで販売しますか？</label>
+              </h2>
+              <p>何を公平と考え、どこで購入者を決めますか。構成とその理由を書いてください。</p>
+              <textarea
+                id="sale-design"
+                rows={5}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="販売方法、処理の流れ、優先したこと"
+              />
+              <button className="primary" disabled={!draft.trim()}>
+                設計を記録して試す
+              </button>
+            </form>
+          ) : (
+            <>
+              {!run && (
+                <>
+                  <h2>設計に近い動きを選ぶ</h2>
+                  <p className="sale-note">{design}</p>
+                  <p>
+                    同じ残り1個に A → B
+                    の順で申し込みます。記入した構成は比較用のメモです。実験では次のどちらかを使います。
+                  </p>
+                  <div className="sale-buttons">
+                    {(["instant", "draw"] as const).map((m) => (
+                      <button key={m} onClick={() => start(m)}>
+                        {methods[m]}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {run && (
+                <>
+                  <h2>最後の1個を試す</h2>
+                  <p>
+                    {run.sale.method === "instant"
+                      ? "到着順に処理します。確保の直前で止めて受付状態を観察できます。"
+                      : "2人の応募を締め切ってから、同じ確率で1人を選びます。"}
+                  </p>
+                  <p className="hint">
+                    在庫は実行環境の DynamoDB に記録します。決済と時間経過は教材内の模擬操作です。
+                  </p>
+                  <EnvironmentNotice environment={environment} />
+                  {failed && (
+                    <p role="alert">
+                      記録を確認できませんでした。接続を確認して同じ操作を再試行してください。
+                    </p>
+                  )}
+                  {choices.length === 0 && (
+                    <p>実験が終わりました。記録を残して別案と比べられます。</p>
+                  )}
+                  <div className="sale-buttons">
+                    {choices.map((a) => (
+                      <button
+                        key={a}
+                        className={a === "resend" ? "" : "primary"}
+                        disabled={busy || environment.state !== "ready"}
+                        onClick={() => void execute(a)}
+                      >
+                        {actions[a]}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {extended ? (
+                <aside>
+                  <h3>追加要件</h3>
+                  <p>{challenge.followUp}</p>
+                  <p>
+                    実験では確保から15秒で在庫を戻します。決済失敗と、期限後の成功通知を比べてください。
+                  </p>
+                </aside>
+              ) : (
+                <button onClick={() => setExtended(true)}>追加要件を開く</button>
+              )}
+              <p>
+                <button disabled={busy} onClick={compare}>
+                  {run?.sale.history.length ? "記録を残して別案を試す" : "設計に戻る"}
+                </button>
+              </p>
+            </>
+          )}
+        </section>
+        {run ? (
+          <RecordBook run={run} />
+        ) : (
+          <section className="sale-intro">
+            <h2>残り1個に、希望者は2人</h2>
+            <div className="sale-stock" aria-hidden="true">
+              {Array.from({ length: 100 }, (_, i) => (
+                <span key={i} />
+              ))}
+            </div>
+            <p>99個は購入確定済み。A と B にそれぞれ、いつ何を伝えますか？</p>
+          </section>
+        )}
+      </div>
+      {past.length > 0 && (
+        <section>
+          <h2>以前の設計と比べる</h2>
+          <p>
+            結果を待つ時間、公平性、運用コストのどれを優先しましたか？
+            どんな条件なら別案を選びますか？
+          </p>
+          <div className="sale-grid">
+            {past.map((r) => (
+              <RecordBook key={r.id} run={r} />
+            ))}
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}

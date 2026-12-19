@@ -1,3 +1,5 @@
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { readEmulatorClientConfig } from "./emulatorConnection.ts";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
@@ -21,6 +23,7 @@ const app = composeRunnerApp({
   checkHealth,
   gateway: createEmulatorGateway({ files, checkHealth }),
   store: createEmulatorWorldBossStore({ files, checkHealth }),
+  openReservationDb: async () => new DynamoDBClient(await readEmulatorClientConfig(files)),
   privateNetwork: createEmulatorPrivateNetwork({ files, checkHealth }),
   pause,
   issueRunId: randomUUID,

@@ -1,3 +1,4 @@
+import type { OpenDatabase } from "./reservation/routes.ts";
 import type { Hono } from "hono";
 import type { RunId } from "../domain/worldBoss/attack.ts";
 import type { EmulatorHealth } from "../emulator/health.ts";
@@ -18,6 +19,7 @@ export type RunnerHost = {
   checkHealth: () => Promise<EmulatorHealth>;
   gateway: MessagingGateway;
   store: WorldBossStore;
+  openReservationDb?: OpenDatabase;
   privateNetwork: PrivateNetwork;
   pause: (durationMs: number) => Promise<void>;
   issueRunId: () => RunId;
@@ -52,5 +54,6 @@ export const composeRunnerApp = (host: RunnerHost): Hono =>
     gateway: host.gateway,
     now: host.now,
     worldBoss: composeWorldBossDependencies(host),
+    openReservationDb: host.openReservationDb,
     privateNetwork: host.privateNetwork,
   });
