@@ -3,10 +3,10 @@ import type { BossState } from "../../domain/worldBoss/bossState.ts";
 import { confirmedStateUpdateOf } from "../../domain/worldBoss/confirmedStateUpdate.ts";
 import { isNotificationHoldArmed } from "../../domain/worldBoss/executedSteps.ts";
 import type { UnnumberedObservation } from "../../domain/worldBoss/observationEvent.ts";
-import { playerIdSchema, type PlayerId } from "../../domain/worldBoss/player.ts";
+import type { PlayerId } from "../../domain/worldBoss/player.ts";
 import type { TerminalDisplay } from "../../domain/worldBoss/terminalDisplay.ts";
 import type { ConfirmedAttack } from "./confirmAttack.ts";
-import { usesNotification } from "./runExecution.ts";
+import { executionFor } from "./runExecution.ts";
 import type { WorldBossDependencies } from "./runManager.ts";
 import { reflectOnTerminal } from "./terminalShowing.ts";
 
@@ -50,14 +50,26 @@ export const deliverToTerminal = (
 export const notifyConfirmedState = (
   dependencies: NotificationDependencies,
   runId: RunId,
+  publisher: "reception" | "worker",
   confirmed: ConfirmedAttack,
 ): void => {
   const update = confirmedStateUpdateOf(confirmed);
-  if (update === null || !usesNotification(dependencies, runId)) {
+  const execution = executionFor(dependencies, runId);
+  if (update === null || execution?.display.method !== "notification") {
+    return;
+  }
+  // AppSync Events の HP チャンネルを実行ごとに分け、図で接続された Lambda からのみ発行する。
+  const source =
+    publisher === "reception"
+      ? execution.receptionNodeId
+      : execution.mode === "async"
+        ? execution.workerNodeId
+        : undefined;
+  if (source !== execution.display.publisherNodeId) {
     return;
   }
   const executedSteps = dependencies.experimentRig.executedStepsOf(runId);
-  playerIdSchema.options.forEach((playerId) => {
+  execution.display.subscribers.forEach((playerId) => {
     if (isNotificationHoldArmed(executedSteps, playerId)) {
       dependencies.observations.record(
         runId,

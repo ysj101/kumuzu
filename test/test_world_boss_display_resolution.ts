@@ -95,7 +95,12 @@ test("参照の通知構成は、受付が通知配送へ渡し、通知配送�
       mode: "sync",
       receptionNodeId: RECEPTION,
       tableNodeId: TABLE,
-      display: { method: "notification", notifierNodeId: NOTIFIER, publisherNodeId: RECEPTION },
+      display: {
+        method: "notification",
+        notifierNodeId: NOTIFIER,
+        publisherNodeId: RECEPTION,
+        subscribers: ["aoi", "ren"],
+      },
     },
   });
 });
@@ -109,6 +114,7 @@ test("非同期の構成では、HP を確定する集計ワーカーが通知�
     method: "notification",
     notifierNodeId: NOTIFIER,
     publisherNodeId: WORKER,
+    subscribers: ["aoi", "ren"],
   });
 });
 
@@ -118,10 +124,20 @@ test("参照の通知構成から通知の線を 1 本ずつ外すと、その�
       RECEPTION,
       NOTIFIER,
       RECEPTION,
-      /「受付」から「通知配送」への「確定状態の更新を渡す」がありません。この構成で HP を確定するのは「受付」/,
+      /「Lambda（受付）」から「AppSync Events」への「確定状態の更新を渡す」がありません。この構成で HP を確定するのは「Lambda（受付）」/,
     ],
-    [NOTIFIER, AOI, NOTIFIER, /「通知配送」から「アオイの端末」への「確定状態を通知」がありません/],
-    [NOTIFIER, REN, NOTIFIER, /「通知配送」から「レンの端末」への「確定状態を通知」がありません/],
+    [
+      NOTIFIER,
+      AOI,
+      NOTIFIER,
+      /「AppSync Events」から「アオイの端末」への「確定状態を通知」がありません/,
+    ],
+    [
+      NOTIFIER,
+      REN,
+      NOTIFIER,
+      /「AppSync Events」から「レンの端末」への「確定状態を通知」がありません/,
+    ],
   ];
 
   for (const [sourceNodeId, targetNodeId, endpointNodeId, message] of cases) {
@@ -163,7 +179,7 @@ test("確定を知らない部品から通知配送へ渡す線は、その部�
   ]);
   assert.match(
     problemsOf(receptionInAsync)[1]?.message ?? "",
-    /この構成で HP を確定するのは「集計ワーカー」で、「受付」は確定を知りません/,
+    /この構成で HP を確定するのは「Lambda（集計）」で、「Lambda（受付）」は確定を知りません/,
   );
 });
 

@@ -76,7 +76,7 @@ const confirmedOrFailure = async (
 export const confirmAndRecord = async (
   dependencies: ConfirmationDependencies,
   attack: Attack,
-  observer: ObservationSource,
+  observer: "reception" | "worker",
 ): Promise<AttackConfirmedResponse | RunFailure> => {
   const { observations } = dependencies;
   const confirmed = await confirmedOrFailure(dependencies, attack);
@@ -86,7 +86,7 @@ export const confirmAndRecord = async (
   }
   // 確定の観測と通知の配送のあいだで待たない。確定の観測を待っていた手順が、配送より先に進まないようにする
   observations.record(attack.runId, confirmedObservation(attack, confirmed));
-  notifyConfirmedState(dependencies, attack.runId, confirmed);
+  notifyConfirmedState(dependencies, attack.runId, observer, confirmed);
   return { status: "confirmed", ...confirmed };
 };
 

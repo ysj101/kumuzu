@@ -11,12 +11,17 @@ import {
   type SnapshotNode,
 } from "./configurationLines.ts";
 import type { ConfigurationProblem } from "./configurationResolution.ts";
-import { playerIdSchema } from "./player.ts";
+import { playerIdSchema, type PlayerId } from "./player.ts";
 
 // 端末の表示の作り方。declared が false の読直しは、表示の線を 1 本も描いていない図の既定
 export type TerminalDisplaySetup =
   | { method: "reread"; declared: boolean }
-  | { method: "notification"; notifierNodeId: string; publisherNodeId: string };
+  | {
+      method: "notification";
+      notifierNodeId: string;
+      publisherNodeId: string;
+      subscribers: PlayerId[];
+    };
 export type DisplayMethod = TerminalDisplaySetup["method"];
 
 export const DISPLAY_METHOD_LABEL: Record<DisplayMethod, string> = {
@@ -42,7 +47,12 @@ export type DisplayResolution = {
   problems: ConfigurationProblem[];
 };
 
-type TerminalLines = { terminal: SnapshotNode; reads: SnapshotConnection[]; notified: boolean };
+type TerminalLines = {
+  playerId: PlayerId;
+  terminal: SnapshotNode;
+  reads: SnapshotConnection[];
+  notified: boolean;
+};
 type DisplayLines = {
   notifier: SnapshotNode;
   terminals: TerminalLines[];
@@ -62,6 +72,7 @@ const displayLinesOf = (snapshot: Snapshot): DisplayLines => {
   const terminals = playerIdSchema.options.map((playerId) => {
     const terminal = localNodeOf(snapshot, TERMINAL_KIND_OF_PLAYER[playerId]);
     return {
+      playerId,
       terminal,
       reads: linesFrom(snapshot, terminal.id, "readConfirmedState"),
       notified: notifiedNodeIds.includes(terminal.id),
@@ -179,6 +190,9 @@ const notificationOf = (
       method: "notification",
       notifierNodeId: notifier.id,
       publisherNodeId: route.updaterNodeId,
+      subscribers: lines.terminals
+        .filter(({ notified }) => notified)
+        .map(({ playerId }) => playerId),
     },
     problems,
   };
