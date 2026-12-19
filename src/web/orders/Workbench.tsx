@@ -13,9 +13,10 @@ import "./runs/results.css";
 import { useRunHistory } from "./runs/useRunHistory.ts";
 import { guideStep } from "./guideProgress.ts";
 import { OrderGuide } from "./OrderGuide.tsx";
+import { defaultOrderRoles, retainOrderRoles, type OrderRoles } from "../../domain/orders/roles.ts";
 
 const REQUIREMENT_NOTE =
-  "達成したかどうかは、要件を決めた人が判断します。KUZUMU が示すのは、構成・流した入力・観察した結果です。";
+  "記録に基づき基本・追加要件を別々に判定します。実負荷や自由記述の設計メモは評価対象外です。";
 
 type WorkbenchProps = Omit<RequirementPanelProps, "challenge" | "note"> & {
   challenge: Challenge;
@@ -29,12 +30,42 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
   const application = useAppliedDesign(design, environment.state === "ready");
 
   const history = useRunHistory();
+  const [selectedRoles, setSelectedRoles] = useState<Partial<OrderRoles>>({});
+  const roles = { ...defaultOrderRoles(design), ...selectedRoles };
+  const queues = design.nodes.filter((node) => node.kind === "sqsQueue");
   const [source, setSource] = useState<string | null>(null);
   const step = guided ? guideStep(design, history.records, application, source) : undefined;
   return (
     <div className="workbench orders-workbench">
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
+      <fieldset>
+        <legend>判定対象の役割（名前ではなく要素 ID で区別）</legend>
+        {(["delivery", "audit"] as const).map((role) => (
+          <label key={role}>
+            {role === "delivery" ? "配送" : "監査"}
+            <select
+              value={roles[role] ?? ""}
+              onChange={(event) =>
+                setSelectedRoles((previous) => ({
+                  ...previous,
+                  [role]: event.target.value || null,
+                }))
+              }
+            >
+              <option value="">未指定</option>
+              {roles[role] && !queues.some((queue) => queue.id === roles[role]) && (
+                <option value={roles[role]}>削除済み ({roles[role]})</option>
+              )}
+              {queues.map((queue) => (
+                <option key={queue.id} value={queue.id}>
+                  {queue.label} ({queue.id})
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </fieldset>
       <div className="workbench-columns" data-guide={step}>
         {step ? (
           <OrderGuide step={step} onChangeStep={requirements.onChangeStep} />
@@ -47,7 +78,10 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
           setConnectingFrom={setSource}
           design={design}
           application={application}
-          onChange={setDesign}
+          onChange={(next) => {
+            setSelectedRoles((previous) => retainOrderRoles(design, previous));
+            setDesign(next);
+          }}
         />
         <RunPanel
           step={step}
