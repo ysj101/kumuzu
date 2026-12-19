@@ -8,6 +8,7 @@ import { RUNNER_HOST, RUNNER_ORIGIN, RUNNER_PORT } from "./address.ts";
 import { LOCAL_EMULATOR_BACKEND } from "./awsBackend.ts";
 import { composeRunnerApp } from "./composeRunner.ts";
 import { createEmulatorGateway } from "./emulatorGateway.ts";
+import { createEmulatorPrivateNetwork } from "./privateDatabase/emulatorPrivateNetwork.ts";
 import { createEmulatorWorldBossStore } from "./worldBoss/emulatorWorldBossStore.ts";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -20,6 +21,7 @@ const app = composeRunnerApp({
   checkHealth,
   gateway: createEmulatorGateway({ files, checkHealth }),
   store: createEmulatorWorldBossStore({ files, checkHealth }),
+  privateNetwork: createEmulatorPrivateNetwork({ files, checkHealth }),
   pause,
   issueRunId: randomUUID,
   now: () => new Date(),

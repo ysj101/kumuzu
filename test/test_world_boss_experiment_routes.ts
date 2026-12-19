@@ -17,6 +17,7 @@ import {
 } from "../src/domain/worldBoss/experimentControl.ts";
 import { attackOrdersOf } from "../src/domain/worldBoss/observationOrder.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
+import { createMemoryPrivateNetwork } from "./memory_private_network.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
 import {
   endRunOf,
@@ -44,6 +45,7 @@ const RELEASE_AOI_BODY = JSON.stringify({ attackIds: [AOI_ATTACK_ID] });
 
 const experimentApp = (): Hono =>
   createRunnerApp({
+    privateNetwork: createMemoryPrivateNetwork(),
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),

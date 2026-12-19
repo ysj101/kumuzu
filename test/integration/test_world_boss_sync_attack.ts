@@ -8,6 +8,7 @@ import type { SubmitAttackRequest } from "../../src/domain/worldBoss/attackSubmi
 import { checkEmulatorHealth } from "../../src/emulator/health.ts";
 import { emulatorFiles } from "../../src/emulator/location.ts";
 import { createRunnerApp } from "../../src/runner/app.ts";
+import { createMemoryPrivateNetwork } from "../memory_private_network.ts";
 import { createEmulatorWorldBossStore } from "../../src/runner/worldBoss/emulatorWorldBossStore.ts";
 import { createExperimentRig } from "../../src/runner/worldBoss/experimentRig.ts";
 import { createObservationRecorder } from "../../src/runner/worldBoss/observationRecorder.ts";
@@ -42,6 +43,7 @@ const checkHealth = () => checkEmulatorHealth(files.caCertificatePath);
 
 const emulatorApp = (): Hono =>
   createRunnerApp({
+    privateNetwork: createMemoryPrivateNetwork(),
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: checkHealth,
     gateway: createMemoryGateway(),

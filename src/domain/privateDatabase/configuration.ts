@@ -58,8 +58,13 @@ const configurationElementSchema = z.discriminatedUnion("kind", [
 ]);
 export type ConfigurationElement = z.infer<typeof configurationElementSchema>;
 
+export const isVpc = (element: ConfigurationElement): element is Vpc => element.kind === "vpc";
+
 export const isSubnet = (element: ConfigurationElement): element is Subnet =>
   element.kind === "subnet";
+
+export const isEc2Instance = (element: ConfigurationElement): element is Ec2Instance =>
+  element.kind === "ec2Instance";
 
 const duplicatesOf = (values: string[]): string[] => [
   ...new Set(values.filter((value, index) => values.indexOf(value) !== index)),

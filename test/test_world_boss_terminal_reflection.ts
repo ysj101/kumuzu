@@ -22,6 +22,7 @@ import type { TerminalDisplay } from "../src/domain/worldBoss/terminalDisplay.ts
 import { terminalReadingOf } from "../src/domain/worldBoss/terminalDisplayLog.ts";
 import { initialTerminalDisplayOf } from "../src/domain/worldBoss/terminalDisplayProgress.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
+import { createMemoryPrivateNetwork } from "./memory_private_network.ts";
 import { armHold } from "../src/runner/worldBoss/holdGate.ts";
 import { endRun, type WorldBossDependencies } from "../src/runner/worldBoss/runManager.ts";
 import {
@@ -262,6 +263,7 @@ test("知らない実行と終了した実行では、表示を更新せず、�
 
 const appOf = (worldBoss: WorldBossDependencies): Hono =>
   createRunnerApp({
+    privateNetwork: createMemoryPrivateNetwork(),
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),

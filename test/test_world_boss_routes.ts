@@ -11,6 +11,7 @@ import {
   type StartRunResponse,
 } from "../src/domain/worldBoss/run.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
+import { createMemoryPrivateNetwork } from "./memory_private_network.ts";
 import type { WorldBossDependencies } from "../src/runner/worldBoss/runManager.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
 import {
@@ -27,6 +28,7 @@ import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 
 const appWith = (overrides: Partial<WorldBossDependencies> = {}): Hono =>
   createRunnerApp({
+    privateNetwork: createMemoryPrivateNetwork(),
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),

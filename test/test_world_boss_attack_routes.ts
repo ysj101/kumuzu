@@ -9,6 +9,7 @@ import {
 } from "../src/domain/worldBoss/attackSubmission.ts";
 import { attackOrdersOf } from "../src/domain/worldBoss/observationOrder.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
+import { createMemoryPrivateNetwork } from "./memory_private_network.ts";
 import type { WorldBossDependencies } from "../src/runner/worldBoss/runManager.ts";
 import type { WorldBossStore } from "../src/runner/worldBoss/worldBossStore.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
@@ -38,6 +39,7 @@ import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 
 const appWith = (overrides: Partial<WorldBossDependencies> = {}): Hono =>
   createRunnerApp({
+    privateNetwork: createMemoryPrivateNetwork(),
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),

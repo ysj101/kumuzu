@@ -24,6 +24,7 @@ import {
   type RerunResponse,
 } from "../src/domain/worldBoss/runRecords.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
+import { createMemoryPrivateNetwork } from "./memory_private_network.ts";
 import { listRunRecords } from "../src/runner/worldBoss/experimentRig.ts";
 import { armHold } from "../src/runner/worldBoss/holdGate.ts";
 import { holdNotifications } from "../src/runner/worldBoss/notificationHold.ts";
@@ -278,6 +279,7 @@ test("実行の一覧は、終了した実行も含めて、開始した順に�
 
 const rerunApp = (): Hono =>
   createRunnerApp({
+    privateNetwork: createMemoryPrivateNetwork(),
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),

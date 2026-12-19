@@ -26,18 +26,12 @@ import type {
 } from "./messagingGateway.ts";
 import { queuePolicyAllowingTopics } from "./queuePolicy.ts";
 import { reportingUnreachable, type BackendConnection } from "./reportingUnreachable.ts";
+import { required } from "./requiredField.ts";
 
 const RECEIVE_BATCH_SIZE = 10;
 const RECEIVE_WAIT_SECONDS = 1;
 
 export type MessagingClients = { sqs: SQSClient; sns: SNSClient };
-
-const required = <Value>(value: Value | undefined, name: string): Value => {
-  if (value === undefined) {
-    throw new Error(`エミュレーターの応答に ${name} がありません`);
-  }
-  return value;
-};
 
 const toSubscriptionRef = (subscription: {
   SubscriptionArn?: string;

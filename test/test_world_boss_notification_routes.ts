@@ -34,6 +34,7 @@ import {
 } from "../src/domain/worldBoss/terminalControl.ts";
 import { terminalReadingOf } from "../src/domain/worldBoss/terminalDisplayLog.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
+import { createMemoryPrivateNetwork } from "./memory_private_network.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
 import { endRunOf, postJson } from "./world_boss_attack_harness.ts";
 import { observedFactsOf, REN_ATTACK } from "./world_boss_experiment_harness.ts";
@@ -59,6 +60,7 @@ const HTTP_CONFLICT = 409;
 
 const notificationApp = (): Hono =>
   createRunnerApp({
+    privateNetwork: createMemoryPrivateNetwork(),
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),

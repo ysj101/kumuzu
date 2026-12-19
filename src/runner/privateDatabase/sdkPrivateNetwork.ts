@@ -1,0 +1,275 @@
+import {
+  AssociateRouteTableCommand,
+  AttachInternetGatewayCommand,
+  CreateInternetGatewayCommand,
+  CreateRouteCommand,
+  CreateRouteTableCommand,
+  CreateSubnetCommand,
+  CreateVpcCommand,
+  DeleteSubnetCommand,
+  DescribeInstancesCommand,
+  DescribeInternetGatewaysCommand,
+  DescribeRouteTablesCommand,
+  DescribeSubnetsCommand,
+  DescribeVpcsCommand,
+  DisassociateRouteTableCommand,
+  EC2Client,
+  RunInstancesCommand,
+  TerminateInstancesCommand,
+  waitUntilInstanceTerminated,
+  type EC2ClientConfig,
+  type Instance,
+  type InternetGateway,
+  type ResourceType,
+  type RouteTable,
+  type Subnet,
+  type Tag,
+  type TagSpecification,
+  type Vpc,
+} from "@aws-sdk/client-ec2";
+import { reportingUnreachable, type BackendConnection } from "../reportingUnreachable.ts";
+import { required } from "../requiredField.ts";
+import {
+  ELEMENT_TAG_KEY,
+  type ObservedInstance,
+  type ObservedInternetGateway,
+  type ObservedNetwork,
+  type ObservedRouteTable,
+  type ObservedSubnet,
+  type ObservedVpc,
+  type PrivateNetwork,
+} from "./privateNetwork.ts";
+
+// お題が見るのは置き場所と経路だけで、イメージは使わない。二つの実行環境に共通のイメージは無いが、
+// どちらも存在しない ID で起動できる（docs/private-database-verification.md）
+const IMAGE_ID = "ami-0abcdef1234567890";
+const INSTANCE_TYPE = "t3.micro";
+const SINGLE_INSTANCE = 1;
+const INTERNET_CIDR_BLOCK = "0.0.0.0/0";
+// AWS Emulator は終了の直後を shutting-down と返し、終わるまでサブネットを消させない
+const TERMINATION_WAIT_SECONDS = 60;
+const TERMINATION_POLL_SECONDS = 1;
+
+const BY_ELEMENT_TAG = { Filters: [{ Name: "tag-key", Values: [ELEMENT_TAG_KEY] }] };
+
+const taggedAs = (resourceType: ResourceType, elementId: string): TagSpecification[] => [
+  { ResourceType: resourceType, Tags: [{ Key: ELEMENT_TAG_KEY, Value: elementId }] },
+];
+
+const elementIdOf = (tags: Tag[] | undefined): string | undefined =>
+  tags?.find(({ Key }) => Key === ELEMENT_TAG_KEY)?.Value;
+
+// 要素 ID のタグを持つものだけを、読んだ形に置き換える
+const withElementId = <Resource extends { Tags?: Tag[] }, Observed>(
+  resources: Resource[] | undefined,
+  toObserved: (resource: Resource, elementId: string) => Observed,
+): Observed[] =>
+  (resources ?? []).flatMap((resource) => {
+    const elementId = elementIdOf(resource.Tags);
+    return elementId === undefined ? [] : [toObserved(resource, elementId)];
+  });
+
+const observedVpc = (vpc: Vpc, elementId: string): ObservedVpc => ({
+  resourceId: required(vpc.VpcId, "VpcId"),
+  elementId,
+});
+
+const observedSubnet = (subnet: Subnet, elementId: string): ObservedSubnet => ({
+  resourceId: required(subnet.SubnetId, "SubnetId"),
+  elementId,
+  vpcResourceId: required(subnet.VpcId, "VpcId"),
+  cidrBlock: required(subnet.CidrBlock, "CidrBlock"),
+});
+
+const observedInternetGateway = (
+  internetGateway: InternetGateway,
+  elementId: string,
+): ObservedInternetGateway => ({
+  resourceId: required(internetGateway.InternetGatewayId, "InternetGatewayId"),
+  elementId,
+  attachedVpcResourceIds: (internetGateway.Attachments ?? []).flatMap(({ VpcId }) =>
+    VpcId === undefined ? [] : [VpcId],
+  ),
+});
+
+const observedRouteTable = (routeTable: RouteTable, elementId: string): ObservedRouteTable => ({
+  resourceId: required(routeTable.RouteTableId, "RouteTableId"),
+  elementId,
+  vpcResourceId: required(routeTable.VpcId, "VpcId"),
+  internetGatewayResourceIds: (routeTable.Routes ?? []).flatMap(
+    ({ DestinationCidrBlock, GatewayId }) =>
+      DestinationCidrBlock === INTERNET_CIDR_BLOCK && GatewayId !== undefined ? [GatewayId] : [],
+  ),
+  associations: (routeTable.Associations ?? []).flatMap(({ RouteTableAssociationId, SubnetId }) =>
+    RouteTableAssociationId === undefined || SubnetId === undefined
+      ? []
+      : [{ associationId: RouteTableAssociationId, subnetResourceId: SubnetId }],
+  ),
+});
+
+// 終了したものは除く。AWS Emulator は終了したインスタンスの所属を空にし、Moto は残すので、そのまま扱うと環境で結果が変わる
+const observedInstances = (instances: Instance[]): ObservedInstance[] =>
+  withElementId(
+    instances.filter(({ State }) => State?.Name !== "terminated"),
+    (instance, elementId) => ({
+      resourceId: required(instance.InstanceId, "InstanceId"),
+      elementId,
+      subnetResourceId: instance.SubnetId ?? null,
+      state: instance.State?.Name === "shutting-down" ? "shuttingDown" : "live",
+    }),
+  );
+
+const observe = async (client: EC2Client): Promise<ObservedNetwork> => {
+  const [vpcs, subnets, internetGateways, routeTables, instances] = await Promise.all([
+    client.send(new DescribeVpcsCommand(BY_ELEMENT_TAG)),
+    client.send(new DescribeSubnetsCommand(BY_ELEMENT_TAG)),
+    client.send(new DescribeInternetGatewaysCommand(BY_ELEMENT_TAG)),
+    client.send(new DescribeRouteTablesCommand(BY_ELEMENT_TAG)),
+    client.send(new DescribeInstancesCommand(BY_ELEMENT_TAG)),
+  ]);
+  return {
+    vpcs: withElementId(vpcs.Vpcs, observedVpc),
+    subnets: withElementId(subnets.Subnets, observedSubnet),
+    internetGateways: withElementId(internetGateways.InternetGateways, observedInternetGateway),
+    routeTables: withElementId(routeTables.RouteTables, observedRouteTable),
+    instances: observedInstances(
+      (instances.Reservations ?? []).flatMap(({ Instances }) => Instances ?? []),
+    ),
+  };
+};
+
+const operations = (client: EC2Client): PrivateNetwork => ({
+  observe: () => observe(client),
+  createVpc: async (elementId, cidrBlock) => {
+    const { Vpc } = await client.send(
+      new CreateVpcCommand({ CidrBlock: cidrBlock, TagSpecifications: taggedAs("vpc", elementId) }),
+    );
+    return required(Vpc?.VpcId, "VpcId");
+  },
+  createSubnet: async (elementId, vpcResourceId, cidrBlock) => {
+    const { Subnet } = await client.send(
+      new CreateSubnetCommand({
+        VpcId: vpcResourceId,
+        CidrBlock: cidrBlock,
+        TagSpecifications: taggedAs("subnet", elementId),
+      }),
+    );
+    return required(Subnet?.SubnetId, "SubnetId");
+  },
+  createInternetGateway: async (vpcElementId) => {
+    const { InternetGateway } = await client.send(
+      new CreateInternetGatewayCommand({
+        TagSpecifications: taggedAs("internet-gateway", vpcElementId),
+      }),
+    );
+    return required(InternetGateway?.InternetGatewayId, "InternetGatewayId");
+  },
+  attachInternetGateway: async (internetGatewayResourceId, vpcResourceId) => {
+    await client.send(
+      new AttachInternetGatewayCommand({
+        InternetGatewayId: internetGatewayResourceId,
+        VpcId: vpcResourceId,
+      }),
+    );
+  },
+  createRouteTable: async (vpcElementId, vpcResourceId) => {
+    const { RouteTable } = await client.send(
+      new CreateRouteTableCommand({
+        VpcId: vpcResourceId,
+        TagSpecifications: taggedAs("route-table", vpcElementId),
+      }),
+    );
+    return required(RouteTable?.RouteTableId, "RouteTableId");
+  },
+  addInternetRoute: async (routeTableResourceId, internetGatewayResourceId) => {
+    await client.send(
+      new CreateRouteCommand({
+        RouteTableId: routeTableResourceId,
+        DestinationCidrBlock: INTERNET_CIDR_BLOCK,
+        GatewayId: internetGatewayResourceId,
+      }),
+    );
+  },
+  associateRouteTable: async (routeTableResourceId, subnetResourceId) => {
+    await client.send(
+      new AssociateRouteTableCommand({
+        RouteTableId: routeTableResourceId,
+        SubnetId: subnetResourceId,
+      }),
+    );
+  },
+  disassociateRouteTable: async (associationId) => {
+    await client.send(new DisassociateRouteTableCommand({ AssociationId: associationId }));
+  },
+  terminateInstance: async (instanceResourceId) => {
+    await client.send(new TerminateInstancesCommand({ InstanceIds: [instanceResourceId] }));
+    await waitUntilInstanceTerminated(
+      {
+        client,
+        maxWaitTime: TERMINATION_WAIT_SECONDS,
+        minDelay: TERMINATION_POLL_SECONDS,
+        maxDelay: TERMINATION_POLL_SECONDS,
+      },
+      { InstanceIds: [instanceResourceId] },
+    );
+  },
+  deleteSubnet: async (subnetResourceId) => {
+    await client.send(new DeleteSubnetCommand({ SubnetId: subnetResourceId }));
+  },
+  runInstance: async (elementId, subnetResourceId) => {
+    const { Instances = [] } = await client.send(
+      new RunInstancesCommand({
+        ImageId: IMAGE_ID,
+        InstanceType: INSTANCE_TYPE,
+        MinCount: SINGLE_INSTANCE,
+        MaxCount: SINGLE_INSTANCE,
+        SubnetId: subnetResourceId,
+        TagSpecifications: taggedAs("instance", elementId),
+      }),
+    );
+    return required(Instances[0]?.InstanceId, "InstanceId");
+  },
+});
+
+export type SdkPrivateNetworkDependencies = BackendConnection & {
+  // 操作ごとにクライアントを開き、終わったら閉じる
+  clientConfig: () => Promise<EC2ClientConfig>;
+};
+
+export const createSdkPrivateNetwork = ({
+  clientConfig,
+  ...connection
+}: SdkPrivateNetworkDependencies): PrivateNetwork => {
+  const run = <Result>(operation: (network: PrivateNetwork) => Promise<Result>): Promise<Result> =>
+    reportingUnreachable(connection, async () => {
+      const client = new EC2Client(await clientConfig());
+      try {
+        return await operation(operations(client));
+      } finally {
+        client.destroy();
+      }
+    });
+  return {
+    observe: () => run((network) => network.observe()),
+    createVpc: (elementId, cidrBlock) => run((network) => network.createVpc(elementId, cidrBlock)),
+    createSubnet: (elementId, vpcResourceId, cidrBlock) =>
+      run((network) => network.createSubnet(elementId, vpcResourceId, cidrBlock)),
+    createInternetGateway: (vpcElementId) =>
+      run((network) => network.createInternetGateway(vpcElementId)),
+    attachInternetGateway: (internetGatewayResourceId, vpcResourceId) =>
+      run((network) => network.attachInternetGateway(internetGatewayResourceId, vpcResourceId)),
+    createRouteTable: (vpcElementId, vpcResourceId) =>
+      run((network) => network.createRouteTable(vpcElementId, vpcResourceId)),
+    addInternetRoute: (routeTableResourceId, internetGatewayResourceId) =>
+      run((network) => network.addInternetRoute(routeTableResourceId, internetGatewayResourceId)),
+    associateRouteTable: (routeTableResourceId, subnetResourceId) =>
+      run((network) => network.associateRouteTable(routeTableResourceId, subnetResourceId)),
+    disassociateRouteTable: (associationId) =>
+      run((network) => network.disassociateRouteTable(associationId)),
+    terminateInstance: (instanceResourceId) =>
+      run((network) => network.terminateInstance(instanceResourceId)),
+    deleteSubnet: (subnetResourceId) => run((network) => network.deleteSubnet(subnetResourceId)),
+    runInstance: (elementId, subnetResourceId) =>
+      run((network) => network.runInstance(elementId, subnetResourceId)),
+  };
+};

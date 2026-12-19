@@ -3,6 +3,7 @@ import type { EmulatorHealth } from "../emulator/health.ts";
 import { BROWSER_MOTO_BACKEND } from "./awsBackend.ts";
 import { composeRunnerApp, type RunnerHost } from "./composeRunner.ts";
 import type { MessagingGateway } from "./messagingGateway.ts";
+import type { PrivateNetwork } from "./privateDatabase/privateNetwork.ts";
 import type { WorldBossStore } from "./worldBoss/worldBossStore.ts";
 
 export const pauseFor = (durationMs: number): Promise<void> =>
@@ -12,17 +13,20 @@ export type BrowserRunnerAws = {
   checkHealth: () => Promise<EmulatorHealth>;
   gateway: MessagingGateway;
   store: WorldBossStore;
+  privateNetwork: PrivateNetwork;
 };
 
 export const browserRunnerHost = ({
   checkHealth,
   gateway,
   store,
+  privateNetwork,
 }: BrowserRunnerAws): RunnerHost => ({
   backend: BROWSER_MOTO_BACKEND,
   checkHealth,
   gateway,
   store,
+  privateNetwork,
   pause: pauseFor,
   issueRunId: () => crypto.randomUUID(),
   now: () => new Date(),

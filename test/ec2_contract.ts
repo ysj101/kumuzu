@@ -214,7 +214,7 @@ const deleteSubnetsIn = async (client: EC2Client, vpcId: string): Promise<void> 
 };
 
 // AWS Emulator には前回の実行の要素が残り、中身のある VPC は消せないので、中身を依存の逆順に消してから消す
-const deleteVpc = async (client: EC2Client, vpcId: string): Promise<void> => {
+export const deleteVpc = async (client: EC2Client, vpcId: string): Promise<void> => {
   await terminateInstancesIn(client, vpcId);
   await deleteRouteTablesIn(client, vpcId);
   await deleteInternetGatewaysOf(client, vpcId);

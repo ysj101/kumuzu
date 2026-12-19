@@ -206,3 +206,102 @@
   color: var(--failed);
   background: rgb(180 35 24 / 5%);
 }
+
+/* エミュレーターへの反映。枠の見出しには状態を一語で、カードには ID と入れ替えを、上の欄にはどこまで反映できたかを示す */
+
+:where(.private-database-workbench) .area-header {
+  grid-template-areas: "handle name cidr status actions";
+  grid-template-columns: auto minmax(0, 14em) auto auto 1fr;
+}
+
+:where(.private-database-workbench) .area-frame[data-kind="subnet"] .area-header {
+  grid-template-areas:
+    "handle name actions"
+    "cidr toggle status";
+}
+
+:where(.private-database-workbench) .area-header > .apply-status {
+  grid-area: status;
+  justify-self: end;
+}
+
+:where(.private-database-workbench) .area-frame[data-state="failed"] {
+  border-color: var(--failed);
+}
+
+:where(.private-database-workbench) .apply-status {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+:where(.private-database-workbench) .apply-status[data-state="pending"] {
+  color: var(--muted);
+}
+
+:where(.private-database-workbench) .apply-status[data-state="available"] {
+  color: var(--observed);
+}
+
+:where(.private-database-workbench) .apply-status[data-state="failed"] {
+  color: var(--failed);
+}
+
+:where(.private-database-workbench) .instance-card .area-actions {
+  align-items: center;
+  justify-content: space-between;
+}
+
+:where(.private-database-workbench) .apply-progress {
+  margin: var(--space-3) var(--space-4) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+:where(.private-database-workbench)
+  .apply-progress:is([data-state="stopped"], [data-state="unread"], [data-state="unrequested"]) {
+  border-color: var(--failed);
+}
+
+:where(.private-database-workbench) .apply-progress-message {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+:where(.private-database-workbench) .apply-progress p {
+  margin: 0;
+}
+
+:where(.private-database-workbench) .apply-progress summary {
+  margin-top: var(--space-1);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+:where(.private-database-workbench) .apply-steps {
+  margin: var(--space-1) 0 0;
+  padding-left: 1.6em;
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+
+:where(.private-database-workbench) .apply-steps [data-outcome="failed"] {
+  color: var(--failed);
+  font-weight: 700;
+}
+
+:where(.private-database-workbench) .apply-steps [data-outcome="skipped"] {
+  color: var(--muted);
+}
+
+:where(.private-database-workbench) .apply-step-mark {
+  display: inline-block;
+  min-width: 4em;
+  font-weight: 700;
+}
