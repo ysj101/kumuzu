@@ -15,7 +15,7 @@ import { unsupportedReasonOf } from "./runtime/challengeSupport.ts";
 import { Brand, StepArt, Workshop } from "./Workshop.tsx";
 
 const steps = [
-  ["お題を選ぶ", "収録お題から試したいものを選びます。"],
+  ["お題を選ぶ", "試したいお題を選びます。"],
   ["サービスをつなぐ", "AWSサービスを配置し、データの通り道を作ります。"],
   ["データを流す", "実行結果を見ながら、予想と違ったところを探します。"],
 ];
@@ -127,7 +127,7 @@ export const ChallengePicker = ({
           {help ? (
             <>
               <p>
-                収録お題を選びます。サービスは構成図にドラッグして配置できます。クリックすると自動で配置します。カードの枠か「つなぐ」から相手のカードへドラッグします。「つなぐ」→「ここへつなぐ」の順に押しても接続できます。
+                お題を選びます。サービスは構成図にドラッグして配置できます。クリックすると自動で配置します。カードの枠か「つなぐ」から相手のカードへドラッグします。「つなぐ」→「ここへつなぐ」の順に押しても接続できます。
               </p>
               <p>
                 注文配送のお題では、入力を流したあとに「受信して調べる」を押し、届いた注文IDを確認します。
@@ -151,7 +151,7 @@ export const ChallengePicker = ({
 
         <section aria-labelledby="builtin-heading">
           <h2 id="builtin-heading" tabIndex={-1} ref={choices}>
-            収録お題
+            お題
           </h2>
           <ul className="challenge-list">
             {BUILTIN_CHALLENGES.map((challenge) => (

@@ -268,7 +268,7 @@ test("追加要件のとおり、管理画面のサーバーをデータベー�
 test("お題の一覧から開け、注文配送と世界ボス戦の画面も今までどおり開ける", async () => {
   await inBrowser("private-database-picker", async ({ page, origin }) => {
     await page.goto(origin + "/?mode=browser");
-    await page.getByRole("heading", { name: "収録お題" }).waitFor();
+    await page.getByRole("heading", { name: "お題", exact: true }).waitFor();
     await openChallengeFromPicker(page);
     assert.equal(new URL(page.url()).pathname, "/challenges/private-database/");
     await readBackPanelOf(page).waitFor();

@@ -14,14 +14,14 @@ test("ロゴで設計画面と世界ボス戦からトップに戻れる", async
       await page.getByRole("button", { name }).click();
       await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
       await home.press("Enter");
-      await page.getByRole("heading", { name: "収録お題" }).waitFor();
+      await page.getByRole("heading", { name: "お題", exact: true }).waitFor();
       assert.equal(await page.locator(".app-content").evaluate((el) => el.scrollTop), 0);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
     }
   });
 });
 
-test("狭い画面でデモを試して収録お題から、設計画面に進める", async () => {
+test("狭い画面でデモを試してお題から設計画面に進める", async () => {
   await inBrowser("workshop", async (scene) => {
     const { page } = scene;
     await page.setViewportSize({ width: 375, height: 812 });
@@ -39,7 +39,7 @@ test("狭い画面でデモを試して収録お題から、設計画面に進�
     await page.getByRole("button", { name: "お題を選ぶ" }).click();
     assert.equal(
       await page
-        .getByRole("heading", { name: "収録お題" })
+        .getByRole("heading", { name: "お題", exact: true })
         .evaluate((el) => el === document.activeElement),
       true,
     );
