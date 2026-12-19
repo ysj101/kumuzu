@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import { test } from "node:test";
 import {
   CreateSubnetCommand,
   DeleteSubnetCommand,
@@ -9,51 +7,25 @@ import {
   DescribeRouteTablesCommand,
   DescribeSubnetsCommand,
   DescribeVpcsCommand,
-  EC2Client,
+  type EC2Client,
   type EC2ClientConfig,
-  type Filter,
 } from "@aws-sdk/client-ec2";
 import type { PrivateDatabaseApplyResult } from "../src/domain/privateDatabase/applyResult.ts";
-import type {
-  ConfigurationElement,
-  PrivateDatabaseConfiguration,
-} from "../src/domain/privateDatabase/configuration.ts";
-import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
+import type { PrivateDatabaseConfiguration } from "../src/domain/privateDatabase/configuration.ts";
 import { applyConfiguration } from "../src/runner/privateDatabase/applyConfiguration.ts";
-import { ELEMENT_TAG_KEY } from "../src/runner/privateDatabase/privateNetwork.ts";
-import { createSdkPrivateNetwork } from "../src/runner/privateDatabase/sdkPrivateNetwork.ts";
-import { deleteVpc } from "./ec2_contract.ts";
-import { instanceOf, subnetOf, vpcOf } from "./private_database_fixtures.ts";
-
-const UNIQUE_SUFFIX_LENGTH = 8;
-const PUBLIC_CIDR_BLOCK = "10.0.0.0/24";
-const PRIVATE_CIDR_BLOCK = "10.0.1.0/24";
-const INTERNET_CIDR_BLOCK = "0.0.0.0/0";
-
-// 試験ごとに別の要素 ID を使う。AWS Emulator には前の試験や画面のリソースが残っている
-const scenario = () => {
-  const suffix = randomUUID().slice(0, UNIQUE_SUFFIX_LENGTH);
-  const vpc = vpcOf(`vpc${suffix}`);
-  const publicSubnet = subnetOf(`pub${suffix}`, vpc.id, PUBLIC_CIDR_BLOCK, true);
-  const privateSubnet = subnetOf(`priv${suffix}`, vpc.id, PRIVATE_CIDR_BLOCK);
-  const web = instanceOf(`web${suffix}`, publicSubnet.id);
-  const database = instanceOf(`db${suffix}`, privateSubnet.id);
-  return { suffix, vpc, publicSubnet, privateSubnet, web, database };
-};
-type Scenario = ReturnType<typeof scenario>;
-
-const configurationOf = (...elements: ConfigurationElement[]): PrivateDatabaseConfiguration => ({
-  elements,
-});
-
-const fullConfiguration = (s: Scenario) =>
-  configurationOf(s.vpc, s.publicSubnet, s.privateSubnet, s.web, s.database);
-
-const byElements = (elementIds: string[]): { Filters: Filter[] } => ({
-  Filters: [{ Name: `tag:${ELEMENT_TAG_KEY}`, Values: elementIds }],
-});
-
-const filter = (name: string, value: string): Filter => ({ Name: name, Values: [value] });
+import {
+  byElements,
+  configurationOf,
+  contractTest,
+  filter,
+  fullConfiguration,
+  INTERNET_CIDR_BLOCK,
+  PRIVATE_CIDR_BLOCK,
+  PUBLIC_CIDR_BLOCK,
+  resourceIdIn,
+  type Scenario,
+} from "./private_database_contract_scenario.ts";
+import { instanceOf, subnetOf } from "./private_database_fixtures.ts";
 
 // 要素 ID ごとの、タグを付けたリソースの数。インスタンスは終了していないものだけを数える
 const countsOf = async (client: EC2Client, s: Scenario) => {
@@ -100,21 +72,10 @@ const internetRoutesOf = async (client: EC2Client, subnetResourceId: string) => 
   );
 };
 
-const resourceIdIn = (result: PrivateDatabaseApplyResult, elementId: string): string => {
-  const state = result.elements[elementId];
-  assert.ok(state?.status === "available", `${elementId}: ${JSON.stringify(state)}`);
-  return state.resourceId;
-};
-
 const assertAllAvailable = (result: PrivateDatabaseApplyResult): void => {
   Object.entries(result.elements).forEach(([elementId, state]) => {
     assert.equal(state.status, "available", `${elementId}: ${JSON.stringify(state)}`);
   });
-};
-
-const vpcResourceIdOf = async (client: EC2Client, vpcElementId: string) => {
-  const { Vpcs = [] } = await client.send(new DescribeVpcsCommand(byElements([vpcElementId])));
-  return Vpcs.flatMap(({ VpcId }) => (VpcId === undefined ? [] : [VpcId]));
 };
 
 // 反映の実行部を、二つの実行環境の EC2 に同じ試験で通す
@@ -129,25 +90,10 @@ export const describePrivateDatabaseApplyContract = (
       client: EC2Client,
       s: Scenario,
     ) => Promise<void>,
-  ) => {
-    test(`${implementation}: ${name}`, async () => {
-      const network = createSdkPrivateNetwork({
-        backend: LOCAL_EMULATOR_BACKEND,
-        checkHealth: async () => ({ reachable: true }),
-        clientConfig,
-      });
-      const client = new EC2Client(await clientConfig());
-      const s = scenario();
-      try {
-        await body((configuration) => applyConfiguration(network, configuration), client, s);
-      } finally {
-        await Promise.all(
-          (await vpcResourceIdOf(client, s.vpc.id)).map((vpcId) => deleteVpc(client, vpcId)),
-        );
-        client.destroy();
-      }
-    });
-  };
+  ) =>
+    contractTest(implementation, clientConfig, name, (network, client, s) =>
+      body((configuration) => applyConfiguration(network, configuration), client, s),
+    );
 
   contract(
     "同じ構成を二度反映しても、リソースが増えず、同じリソースを示す",

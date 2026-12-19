@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import type { Locator, Page } from "playwright";
+import type { Point } from "../../src/web/design/geometry.ts";
+
+export type Box = { x: number; y: number; width: number; height: number };
+
+const CHALLENGE_TITLE = "注文データベースをインターネットから隠す";
+const READ_BACK_TIMEOUT_MS = 180_000;
+
+export const boxOf = async (element: Locator): Promise<Box> => {
+  const box = await element.boundingBox();
+  assert.ok(box, "要素が画面にありません");
+  return box;
+};
+
+export const pointIn = (box: Box, ratioX: number, ratioY: number): Point => ({
+  x: box.x + box.width * ratioX,
+  y: box.y + box.height * ratioY,
+});
+
+export const isInside = (inner: Box, outer: Box): boolean =>
+  inner.x >= outer.x &&
+  inner.y >= outer.y &&
+  inner.x + inner.width <= outer.x + outer.width &&
+  inner.y + inner.height <= outer.y + outer.height;
+
+export const dragTo = async (page: Page, from: Locator, to: Point): Promise<void> => {
+  const start = pointIn(await boxOf(from), 0.5, 0.5);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+};
+
+export type AreaCanvas = {
+  area: Locator;
+  palette: (name: string) => Locator;
+  canvas: Locator;
+};
+
+// 領域のお題の画面が開いたあとの、構成図の部品
+export const areaCanvasOf = async (page: Page): Promise<AreaCanvas> => {
+  await page.getByRole("heading", { name: CHALLENGE_TITLE }).waitFor();
+  const area = page.getByRole("region", { name: "構成" });
+  return {
+    area,
+    palette: (name: string) => area.getByRole("button", { name, exact: true }),
+    canvas: area.locator(".canvas"),
+  };
+};
+
+export const openChallengeFromPicker = async (page: Page): Promise<AreaCanvas> => {
+  await page.getByRole("button", { name: new RegExp(CHALLENGE_TITLE) }).click();
+  return areaCanvasOf(page);
+};
+
+const serverCard = (area: Locator, name: string) =>
+  area.getByRole("article", { name: `EC2 インスタンス ${name}` });
+
+// VPC に二つのサブネットを置き、左だけをインターネットへつなぎ、左に server-1、右に server-2 を置く
+export const placeWebAndDatabase = async (page: Page, { area, palette, canvas }: AreaCanvas) => {
+  await dragTo(page, palette("VPC"), pointIn(await boxOf(canvas), 0.4, 0.3));
+  const vpc = area.getByRole("region", { name: "VPC vpc-1" });
+  await dragTo(page, palette("サブネット"), pointIn(await boxOf(vpc), 0.25, 0.6));
+  await dragTo(page, palette("サブネット"), pointIn(await boxOf(vpc), 0.75, 0.6));
+  const publicSubnet = area.getByRole("region", { name: "サブネット subnet-1" });
+  const privateSubnet = area.getByRole("region", { name: "サブネット subnet-2" });
+  await dragTo(page, palette("EC2 インスタンス"), pointIn(await boxOf(publicSubnet), 0.5, 0.6));
+  await dragTo(page, palette("EC2 インスタンス"), pointIn(await boxOf(privateSubnet), 0.5, 0.6));
+  await publicSubnet.getByRole("checkbox", { name: "インターネットへつなぐ" }).check();
+  return {
+    vpc,
+    publicSubnet,
+    privateSubnet,
+    web: serverCard(area, "server-1"),
+    database: serverCard(area, "server-2"),
+  };
+};
+
+export const readBackPanelOf = (page: Page): Locator =>
+  page.getByRole("region", { name: "所属と経路", exact: true });
+
+export const entryOf = (panel: Locator, order: number): Locator =>
+  panel.getByRole("listitem", { name: new RegExp(`^${order} 回目の結果`) });
+
+// 「調べる」を押し、増えた結果を返す
+export const readBack = async (panel: Locator): Promise<Locator> => {
+  const before = await panel.getByRole("listitem", { name: /回目の結果/ }).count();
+  await panel.getByRole("button", { name: "調べる" }).click({ timeout: READ_BACK_TIMEOUT_MS });
+  const entry = entryOf(panel, before + 1);
+  await entry.waitFor({ timeout: READ_BACK_TIMEOUT_MS });
+  return entry;
+};
+
+export type ShownServerFact = { subnet: string; route: string; evidence: string };
+
+// 結果の中の一台について、画面に出た所属サブネット・経路の有無・根拠
+export const serverFactIn = async (entry: Locator, server: string): Promise<ShownServerFact> => {
+  const fact = entry.getByRole("listitem", { name: server, exact: true });
+  const [subnet, route, evidence] = await Promise.all(
+    [".read-back-subnet", ".read-back-route", ".read-back-evidence"].map((selector) =>
+      fact.locator(selector).innerText(),
+    ),
+  );
+  return { subnet: subnet ?? "", route: route ?? "", evidence: evidence ?? "" };
+};

@@ -6,6 +6,17 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { preview, type PreviewServer } from "vite";
 import manifestJson from "../../src/browserAws/distribution/manifest.json" with { type: "json" };
 import { distributionManifestSchema } from "../../src/browserAws/distribution/manifestSchema.ts";
+import {
+  boxOf,
+  dragTo,
+  entryOf,
+  openChallengeFromPicker,
+  placeWebAndDatabase,
+  pointIn,
+  readBack,
+  readBackPanelOf,
+  serverFactIn,
+} from "../browser/private_database_page.ts";
 
 // pnpm build:static --base <BASE> で作った dist を、同じサブパスで静的に配って確かめる
 const BASE = process.env.KUMUZU_STATIC_BASE ?? "/kumuzu/";
@@ -82,6 +93,9 @@ test("サブパスの下で、ページ・Worker・WASM・標準ライブラリ�
   }
 });
 
+const isOutsideOf = (url: URL): boolean =>
+  url.origin !== state.origin || url.pathname.includes("/api/") || url.port === LOCAL_RUNNER_PORT;
+
 type Visit = { outside: string[]; distributionTransfers: string[] };
 
 // 一つのブラウザ文脈で、入口から両お題を開く。ページの外への要求と、配布物を取りに行った要求を数える
@@ -90,12 +104,7 @@ const visitBothChallenges = async (context: BrowserContext, label: string): Prom
   const distributionTransfers: string[] = [];
   const page: Page = await context.newPage();
   page.context().on("request", (request) => {
-    const url = new URL(request.url());
-    if (
-      url.origin !== state.origin ||
-      url.pathname.includes("/api/") ||
-      url.port === LOCAL_RUNNER_PORT
-    ) {
+    if (isOutsideOf(new URL(request.url()))) {
       outside.push(request.url());
     }
   });
@@ -172,6 +181,7 @@ test("静的サイトでお題別のHTMLを配信し、直接開いて再読み�
       "challenges/world-boss/",
       "challenges/world-boss/design/",
       "challenges/custom/",
+      "challenges/private-database/",
     ]) {
       // preview の SPA フォールバックだけで成功しないよう実ファイルも確認する
       assert.equal(
@@ -248,6 +258,65 @@ test("専用ページで配布物と原文を確認でき、AWS実行環境を�
     await page.getByRole("dialog").getByRole("link", { name: "ライセンス" }).click();
     await page.locator(".distribution-table").getByText("moto", { exact: true }).waitFor();
     assert.equal(page.url(), state.origin + BASE + "licenses.html");
+  } finally {
+    await page.close();
+  }
+});
+
+test("静的サイトで領域のお題を一覧から開き、所属と経路を調べ、構成を変えても前の結果は前の構成に付いたまま残る", async () => {
+  assert.ok(state.browser);
+  await mkdir(evidenceDirectory, { recursive: true });
+  const page = await state.browser.newPage({ viewport: { width: 1600, height: 1100 } });
+  const outside: string[] = [];
+  page.on("request", (request) => {
+    if (isOutsideOf(new URL(request.url()))) outside.push(request.url());
+  });
+  const shot = (label: string) =>
+    page.screenshot({ path: path.join(evidenceDirectory, `${label}.png`), fullPage: true });
+  try {
+    await page.goto(`${state.origin}${BASE}`);
+    const canvas = await openChallengeFromPicker(page);
+    assert.equal(page.url(), `${state.origin}${BASE}challenges/private-database/`);
+    const panel = readBackPanelOf(page);
+    const { publicSubnet, privateSubnet, database } = await placeWebAndDatabase(page, canvas);
+
+    const first = await readBack(panel);
+    assert.equal((await serverFactIn(first, "server-1")).route, "あり");
+    const privateDatabase = await serverFactIn(first, "server-2");
+    assert.equal(privateDatabase.route, "なし");
+    await shot("private-database-1-placed");
+
+    await dragTo(
+      page,
+      database.locator(".node-handle"),
+      pointIn(await boxOf(publicSubnet), 0.8, 0.75),
+    );
+    const second = await readBack(panel);
+    assert.equal((await serverFactIn(second, "server-2")).route, "あり");
+    await entryOf(panel, 1).getByText("前の構成").waitFor();
+    assert.deepEqual(await serverFactIn(entryOf(panel, 1), "server-2"), privateDatabase);
+    await shot("private-database-2-moved");
+
+    await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
+    await dragTo(
+      page,
+      database.locator(".node-handle"),
+      pointIn(await boxOf(privateSubnet), 0.5, 0.6),
+    );
+    await dragTo(
+      page,
+      canvas.palette("EC2 インスタンス"),
+      pointIn(await boxOf(privateSubnet), 0.85, 0.75),
+    );
+    const third = await readBack(panel);
+    const admin = await serverFactIn(third, "server-3");
+    assert.equal(admin.route, "なし");
+    assert.deepEqual(admin, await serverFactIn(third, "server-2"));
+    await shot("private-database-3-follow-up");
+    assert.deepEqual(outside, []);
+  } catch (error) {
+    await shot("private-database-failure");
+    throw error;
   } finally {
     await page.close();
   }

@@ -1,4 +1,9 @@
-import { BUILTIN_CHALLENGES, WORLD_BOSS_CHALLENGE, WORLD_BOSS_SUMMARY } from "../domain/catalog.ts";
+import {
+  BUILTIN_CHALLENGES,
+  privateDatabaseChallenge,
+  WORLD_BOSS_CHALLENGE,
+  WORLD_BOSS_SUMMARY,
+} from "../domain/catalog.ts";
 import { useRef, useState } from "react";
 import type { Challenge } from "../domain/challenge.ts";
 import { useExecutionEnvironment } from "./useExecutionEnvironment.ts";
@@ -17,11 +22,35 @@ type ChallengePickerProps = {
   onOpen: (challenge: Challenge) => void;
   onStartGuide: () => void;
   onOpenWorldBoss: () => void;
+  onOpenPrivateDatabase: () => void;
 };
+
+type ChallengeRowProps = {
+  title: string;
+  summary: string;
+  unsupported: string | null;
+  onOpen: () => void;
+};
+
+const ChallengeRow = ({ title, summary, unsupported, onOpen }: ChallengeRowProps) => (
+  <li>
+    <button
+      type="button"
+      className="challenge-row"
+      disabled={unsupported !== null}
+      onClick={onOpen}
+    >
+      <span className="challenge-row-title">{title}</span>
+      <span className="challenge-row-goal">{summary}</span>
+      {unsupported !== null && <span className="challenge-row-unsupported">{unsupported}</span>}
+    </button>
+  </li>
+);
 
 export const ChallengePicker = ({
   onOpen,
   onOpenWorldBoss,
+  onOpenPrivateDatabase,
   onStartGuide,
 }: ChallengePickerProps) => {
   const choices = useRef<HTMLHeadingElement>(null);
@@ -35,6 +64,7 @@ export const ChallengePicker = ({
   const { mode } = activeRuntime();
   const designUnsupported = unsupportedReasonOf(mode, "design");
   const worldBossUnsupported = unsupportedReasonOf(mode, "worldBoss");
+  const privateDatabaseUnsupported = unsupportedReasonOf(mode, "privateDatabase");
 
   return (
     <main className="picker" data-runtime-state={environment.state}>
@@ -121,35 +151,26 @@ export const ChallengePicker = ({
           </h2>
           <ul className="challenge-list">
             {BUILTIN_CHALLENGES.map((challenge) => (
-              <li key={challenge.title}>
-                <button
-                  type="button"
-                  className="challenge-row"
-                  disabled={designUnsupported !== null}
-                  onClick={() => onOpen(challenge)}
-                >
-                  <span className="challenge-row-title">{challenge.title}</span>
-                  <span className="challenge-row-goal">{challenge.goal}</span>
-                  {designUnsupported !== null && (
-                    <span className="challenge-row-unsupported">{designUnsupported}</span>
-                  )}
-                </button>
-              </li>
+              <ChallengeRow
+                key={challenge.title}
+                title={challenge.title}
+                summary={challenge.goal}
+                unsupported={designUnsupported}
+                onOpen={() => onOpen(challenge)}
+              />
             ))}
-            <li>
-              <button
-                type="button"
-                className="challenge-row"
-                disabled={worldBossUnsupported !== null}
-                onClick={onOpenWorldBoss}
-              >
-                <span className="challenge-row-title">{WORLD_BOSS_CHALLENGE.title}</span>
-                <span className="challenge-row-goal">{WORLD_BOSS_SUMMARY}</span>
-                {worldBossUnsupported !== null && (
-                  <span className="challenge-row-unsupported">{worldBossUnsupported}</span>
-                )}
-              </button>
-            </li>
+            <ChallengeRow
+              title={WORLD_BOSS_CHALLENGE.title}
+              summary={WORLD_BOSS_SUMMARY}
+              unsupported={worldBossUnsupported}
+              onOpen={onOpenWorldBoss}
+            />
+            <ChallengeRow
+              title={privateDatabaseChallenge.title}
+              summary={privateDatabaseChallenge.goal}
+              unsupported={privateDatabaseUnsupported}
+              onOpen={onOpenPrivateDatabase}
+            />
           </ul>
         </section>
       </div>

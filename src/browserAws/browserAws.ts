@@ -81,6 +81,7 @@ const loadedOnFirstUse = (load: () => Promise<PrivateNetwork>): PrivateNetwork =
       pick(await loaded())(...args);
   return {
     observe: forward((network) => network.observe),
+    readRouteTables: forward((network) => network.readRouteTables),
     createVpc: forward((network) => network.createVpc),
     createSubnet: forward((network) => network.createSubnet),
     createInternetGateway: forward((network) => network.createInternetGateway),

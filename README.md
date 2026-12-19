@@ -8,7 +8,9 @@ AWSアカウントの登録やインストールは不要です。「お題を�
 
 初めての方は[注文配送ガイド](https://ysj101.github.io/kumuzu/challenges/orders/guide/)で、SNS から SQS に注文を届けてみましょう。受信後はその構成で監査担当への配送に挑戦できます。
 
-[注文配送](https://ysj101.github.io/kumuzu/challenges/orders/)・[世界ボス戦](https://ysj101.github.io/kumuzu/challenges/world-boss/)・[世界ボス戦の設計画面](https://ysj101.github.io/kumuzu/challenges/world-boss/design/)は直接開けます。URLが示すのはお題と画面です。配置した構成や実行結果は含みません。
+「注文データベースをインターネットから隠す」では、VPC とサブネットの枠の中に EC2 インスタンスを置き、どのサブネットをインターネットへつなぐかを決めます。「調べる」を押すと、構成をエミュレーターへ反映してから、各サーバーの所属サブネットと、`0.0.0.0/0` からインターネットゲートウェイへの経路があるかを、経路表とインターネットゲートウェイの ID を添えて示します。これはエミュレーターが持つ経路表を読み戻した結果で、通信は流しません。
+
+[注文配送](https://ysj101.github.io/kumuzu/challenges/orders/)・[世界ボス戦](https://ysj101.github.io/kumuzu/challenges/world-boss/)・[世界ボス戦の設計画面](https://ysj101.github.io/kumuzu/challenges/world-boss/design/)・[注文データベースをインターネットから隠す](https://ysj101.github.io/kumuzu/challenges/private-database/)は直接開けます。URLが示すのはお題と画面です。配置した構成や実行結果は含みません。
 
 <details>
 <summary>開発者向けの起動手順と資料</summary>
@@ -25,7 +27,7 @@ pnpm dev
 
 ### 課題の依存関係
 
-課題固有のコードは `src/web/<課題ID>/`、`src/domain/<課題ID>/`、`src/runner/<課題ID>/` に置きます。注文配送は `orders`、世界ボス戦は `worldBoss` です。同じ課題の別層と共通部品を参照できます。複数の課題で使う処理は各層の直下に切り出します。画面の共通ディレクトリは `web/design`、`web/runtime`、`web/terminal` です。
+課題固有のコードは `src/web/<課題ID>/`、`src/domain/<課題ID>/`、`src/runner/<課題ID>/` に置きます。注文配送は `orders`、世界ボス戦は `worldBoss`、注文データベースをインターネットから隠すお題は `privateDatabase` です。同じ課題の別層と共通部品を参照できます。複数の課題で使う処理は各層の直下に切り出します。画面の共通ディレクトリは `web/design`、`web/runtime`、`web/terminal` です。
 
 `pnpm lint` とCIで [課題の境界](scripts/challengeBoundaries.js) を検査します。新しい課題のディレクトリも自動で対象になります。別課題の実装を直接参照したり、共通部品から課題を再公開したりするとエラーになります。課題の登録は `domain/catalog.ts`、画面の切り替えは `web/App.tsx`、APIの登録は `runner/app.ts` に集約します。
 

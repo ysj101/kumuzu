@@ -42,6 +42,16 @@ export type ObservedNetwork = {
   instances: ObservedInstance[];
 };
 
+// 読み戻しで、サブネットが使う経路表を決めるために読む。kumuzu が作らない（タグの無い）メイン経路表も含む
+export type RouteTableReading = {
+  resourceId: string;
+  vpcResourceId: string;
+  main: boolean;
+  associatedSubnetResourceIds: string[];
+  // 0.0.0.0/0 の経路の送り先
+  internetGatewayResourceIds: string[];
+};
+
 export const EMPTY_NETWORK: ObservedNetwork = {
   vpcs: [],
   subnets: [],
@@ -53,6 +63,7 @@ export const EMPTY_NETWORK: ObservedNetwork = {
 // 作成はどれも、作るときに要素 ID のタグを付け、AWS が振った ID を返す
 export type PrivateNetwork = {
   observe: () => Promise<ObservedNetwork>;
+  readRouteTables: (vpcResourceIds: string[]) => Promise<RouteTableReading[]>;
   createVpc: (elementId: string, cidrBlock: string) => Promise<string>;
   createSubnet: (elementId: string, vpcResourceId: string, cidrBlock: string) => Promise<string>;
   createInternetGateway: (vpcElementId: string) => Promise<string>;

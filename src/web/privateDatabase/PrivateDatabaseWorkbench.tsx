@@ -6,18 +6,22 @@ import { RequirementPanel } from "../RequirementPanel.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 import { WorkbenchHeader } from "../WorkbenchHeader.tsx";
 import { AreaCanvas } from "./AreaCanvas.tsx";
+import { ReadBackPanel } from "./ReadBackPanel.tsx";
 import { useAppliedConfiguration } from "./useAppliedConfiguration.ts";
+import { useReadBackHistory } from "./useReadBackHistory.ts";
 import "./privateDatabase.css";
 
 const EMPTY_CONFIGURATION: PrivateDatabaseConfiguration = { elements: [] };
 const REQUIREMENT_NOTE =
-  "達成したかどうかは、要件を決めた人が判断します。KUZUMU が示すのは、置いた構成です。";
+  "達成したかどうかは、要件を決めた人が判断します。KUZUMU が示すのは、置いた構成と、エミュレーターから読み戻した各サーバーの所属と経路です。";
 
 export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) => {
   const [configuration, setConfiguration] = useState(EMPTY_CONFIGURATION);
   const [followUp, setFollowUp] = useState(false);
   const environment = useExecutionEnvironment();
-  const application = useAppliedConfiguration(configuration, environment.state === "ready");
+  const environmentReady = environment.state === "ready";
+  const application = useAppliedConfiguration(configuration, environmentReady);
+  const readBackHistory = useReadBackHistory();
   return (
     <div className="workbench private-database-workbench">
       <WorkbenchHeader onLeave={onLeave} />
@@ -33,6 +37,11 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
           configuration={configuration}
           application={application}
           onChange={setConfiguration}
+        />
+        <ReadBackPanel
+          configuration={configuration}
+          history={readBackHistory}
+          environmentReady={environmentReady}
         />
       </div>
     </div>

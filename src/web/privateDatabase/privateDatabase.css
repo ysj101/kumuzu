@@ -8,16 +8,6 @@
   --compute: #c25400;
 }
 
-.private-database-workbench .workbench-columns {
-  grid-template-columns: clamp(238px, 19vw, 300px) minmax(0, 1fr);
-}
-
-@media (max-width: 960px) {
-  .private-database-workbench .workbench-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 :where(.private-database-workbench) .area-glyph {
   flex: none;
   width: 34px;
@@ -327,4 +317,170 @@
   cursor: nwse-resize;
   touch-action: none;
   user-select: none;
+}
+
+/* 所属と経路を読み戻した結果。経路の有無は、構成図のサブネットと同じ緑と青で示す */
+
+:where(.private-database-workbench) .read-back-area {
+  padding-bottom: 64px;
+  overflow-wrap: anywhere;
+}
+
+:where(.private-database-workbench) .read-back-area .hint {
+  font-size: 13px;
+}
+
+:where(.private-database-workbench) .read-back-area button.primary {
+  width: 100%;
+  font-weight: 700;
+  box-shadow: 0 3px var(--ink);
+  border: 2px solid var(--ink);
+}
+
+:where(.private-database-workbench) .read-back-area button.primary:enabled:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px var(--ink);
+}
+
+:where(.private-database-workbench) .read-back-current {
+  margin: 0;
+  font-size: 13px;
+}
+
+:where(.private-database-workbench) .read-back-current strong {
+  margin-left: var(--space-1);
+}
+
+:where(.private-database-workbench) .read-back-list {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  list-style: none;
+}
+
+:where(.private-database-workbench) .read-back-entry {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+:where(.private-database-workbench) .read-back-entry[data-current] {
+  border: 1px solid var(--ink);
+  border-left: 4px solid var(--integration);
+  background: var(--surface);
+}
+
+:where(.private-database-workbench) .read-back-entry-head {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+:where(.private-database-workbench) .read-back-version {
+  padding: 1px var(--space-2);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 700;
+}
+
+:where(.private-database-workbench) .read-back-entry:not([data-current]) .read-back-version {
+  background: var(--muted);
+}
+
+:where(.private-database-workbench) .read-back-order {
+  margin-left: auto;
+}
+
+:where(.private-database-workbench) .read-back-servers {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+:where(.private-database-workbench) .read-back-server {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+:where(.private-database-workbench) .read-back-server[data-route="present"] {
+  border-left-color: var(--subnet-public);
+}
+
+:where(.private-database-workbench) .read-back-server[data-route="absent"] {
+  border-left-color: var(--subnet-private);
+}
+
+:where(.private-database-workbench) .read-back-server[data-route="unread"] {
+  border-left-color: var(--failed);
+}
+
+:where(.private-database-workbench) .read-back-server-head {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: 13px;
+}
+
+:where(.private-database-workbench) .read-back-server-head code,
+:where(.private-database-workbench) .read-back-facts code {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+:where(.private-database-workbench) .read-back-facts {
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+  font-size: 12px;
+}
+
+:where(.private-database-workbench) .read-back-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+
+:where(.private-database-workbench) .read-back-facts dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+:where(.private-database-workbench) .read-back-facts dd {
+  margin: 0;
+}
+
+:where(.private-database-workbench) .read-back-route {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+:where(.private-database-workbench) [data-route="present"] .read-back-route {
+  color: var(--subnet-public);
+}
+
+:where(.private-database-workbench) [data-route="absent"] .read-back-route {
+  color: var(--subnet-private);
+}
+
+:where(.private-database-workbench) .read-back-evidence {
+  line-height: 1.6;
 }
