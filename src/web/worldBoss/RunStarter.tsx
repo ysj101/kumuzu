@@ -37,7 +37,7 @@ const ProblemList = ({ problems }: { problems: ConfigurationProblem[] }) => {
   return (
     <details className="boss-problems">
       <summary>
-        {label} {problems.length}件
+        {label} {problems.length}件・ヒントを見る
       </summary>
       <ul className="problem-list">
         {problems.map((problem) => (

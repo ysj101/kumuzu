@@ -38,6 +38,7 @@ const openWorldBoss = async (scene: BrowserScene) => {
   await openInBrowserMode(scene);
   const view = worldBossPage(scene.page);
   await view.button(/世界ボス戦/).click();
+  await view.button("対戦例を見る").click();
   await view.button("構成を自分で試す").click();
   return view;
 };
@@ -214,6 +215,7 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     await openInBrowserMode(scene);
     const { button } = worldBossPage(page);
     await button(/世界ボス戦/).click();
+    await button("対戦例を見る").click();
     const board = page.locator(".lesson-board");
     assert.doesNotMatch(await board.innerText(), /SQS/);
     await button("攻撃を1件送る").click();
@@ -246,7 +248,7 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
 test("設計画面は現在の図に合う案内を出し、実験の選択だけでは図とメモを変えない", async () => {
   await inBrowser("boss-design", async ({ page, origin }) => {
     await page.goto(origin + "/challenges/world-boss/design/?mode=browser");
-    const hint = page.getByText("アオイの端末を受付につなごう");
+    const hint = page.getByText("同時に攻撃したら、誰を勝者にする？");
     await hint.waitFor();
     const aoi = page.getByRole("article", { name: "アオイの端末" });
     const connect = aoi.getByRole("button", { name: "つなぐ" });
@@ -263,7 +265,11 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
     assert.equal(await page.locator("details[open]").count(), 0);
     assert.equal(await page.locator(".boss-starter .hint").count(), 1);
     assert.equal(await page.locator("#runs-heading").count(), 0);
-    const problems = page.getByText("接続不足 3件");
+    assert.doesNotMatch(
+      await page.locator(".world-boss-columns").innerText(),
+      /受付につなごう|攻撃を送る|テーブルを置こう/,
+    );
+    const problems = page.getByText("接続不足 3件・ヒントを見る");
     await problems.click();
     await page.getByRole("button", { name: /アオイの端末.*攻撃を送る/ }).click();
     assert.ok(await aoi.evaluate((el) => el === document.activeElement));
@@ -274,7 +280,7 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
       .getByRole("article", { name: "受付", exact: true })
       .getByRole("button", { name: "ここへつなぐ" });
     await target.press("Enter");
-    await page.getByText("レンの端末を受付につなごう").waitFor();
+    await page.getByText(/接続不足 2件/).waitFor();
     const memo = page.getByText("設計メモ（任意）");
     await memo.click();
     const field = page.locator("[data-declaration-item]").first();
@@ -297,7 +303,7 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
       .getByRole("button", { name: "つなぐ" })
       .click();
     await target.click();
-    await page.getByText("DynamoDB テーブルを置こう").waitFor();
+    await page.getByText(/接続不足 1件/).waitFor();
     await page.getByRole("button", { name: "DynamoDB テーブル" }).click();
     await page
       .getByRole("article", { name: "受付", exact: true })

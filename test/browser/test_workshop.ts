@@ -133,6 +133,8 @@ test("ブラウザの履歴でお題をたどり、以前の自由入力を履�
     assert.equal(page.url(), origin + "/challenges/orders/?mode=browser");
     await page.goBack();
     await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    assert.equal(page.url(), origin + "/challenges/world-boss/design/?mode=browser");
+    await page.getByRole("button", { name: "対戦例を見る" }).click();
     assert.equal(page.url(), origin + "/challenges/world-boss/?mode=browser");
     await page.getByRole("button", { name: "構成を自分で試す" }).click();
     assert.equal(page.url(), origin + "/challenges/world-boss/design/?mode=browser");
