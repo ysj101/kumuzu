@@ -7,7 +7,7 @@ import type { WorldBossRun } from "./run.ts";
 import { executionOfRun } from "./stepApplicability.ts";
 import { terminalReadingOf } from "./terminalDisplayLog.ts";
 
-export type WorldBossAssessmentKind = "free" | "queued" | "race" | "E1" | "E2";
+export type WorldBossAssessmentKind = "free" | "queued" | "race" | "E1" | "E2" | "E3";
 export type AssessmentRecord = {
   observations: ObservationEvent[];
   executedSteps: ExperimentStep[];
@@ -19,6 +19,7 @@ export const WORLD_BOSS_CRITERIA: Record<WorldBossAssessmentKind, string> = {
   race: "HP 1で2人の攻撃を同時解放し、決定打1件とそれを参照する不成立1件を確認する（どちらの勝利も可）",
   E1: "初期HP 3からアオイの攻撃1件だけが命中し、最新のDBと両端末がHP 2になる",
   E2: "HP 1でアオイの押下・受付前保留、レンの押下・決定打、アオイの解放・不成立をこの順に観察する",
+  E3: "HP 3で集計停止中の受付済み・DB未確定を読み、再開後に同じ攻撃1件だけでHP 2になる",
 };
 
 const winnerMatches = (snapshot: ConfirmedSnapshot): boolean => {
@@ -50,7 +51,7 @@ export const assessWorldBoss = (
     result("unmet", reason, "観測履歴と構成を確認し、条件をそろえて新しく実行してください。");
   const execution = executionOfRun(run.configuration);
   if (!execution) return missing("実行開始時の構成を解決できません。");
-  if (kind === "queued" && execution.mode !== "async")
+  if ((kind === "queued" || kind === "E3") && execution.mode !== "async")
     return result(
       "out-of-scope",
       "同期構成では集計の停止・再開を適用できません。",
@@ -138,7 +139,7 @@ export const assessWorldBoss = (
       finish(winnerMatches(snapshot), "HP共有と唯一の決定打・勝者を照合しました。")
     );
   }
-  const initialHp = kind === "E1" ? 3 : 1;
+  const initialHp = kind === "E1" || kind === "E3" ? 3 : 1;
   if (run.initialHp !== initialHp) return mismatch(`初期HPは ${initialHp} が必要です。`);
   if (kind === "E1") {
     if (!presses.length || !results.length)
@@ -167,7 +168,7 @@ export const assessWorldBoss = (
       )
     );
   }
-  if (kind === "queued") {
+  if (kind === "queued" || kind === "E3") {
     const stop = point("workerStopped");
     const resume = point("workerResumed");
     if (!stop || !resume) return missing("集計停止と再開の観測が必要です。");
@@ -228,7 +229,7 @@ export const assessWorldBoss = (
         hit.confirmedHp === initialHp - 1 &&
         boss.confirmedHp === initialHp - 1 &&
         boss.stateVersion === 1 &&
-        winnerMatches(snapshot),
+        (kind === "queued" ? winnerMatches(snapshot) : !hit.decisive && boss.lastHit === null),
       `停止中のHP ${initialHp}と受付済み、再開後の同じ攻撃1件によるHP ${initialHp - 1}を照合しました。`,
     );
   }
