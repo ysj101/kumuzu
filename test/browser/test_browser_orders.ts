@@ -122,6 +122,25 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
   });
 });
 
+test("PCでは画面を高くしてもガイド欄は伸びず、構成図が広がる", async () => {
+  await inBrowser("orders-guide-height", async ({ page, origin }) => {
+    await page.goto(origin + "/challenges/orders/guide/?mode=browser");
+    const guide = page.locator(".order-guide");
+    await guide.waitFor();
+    const measure = async (height: number) => {
+      await page.setViewportSize({ width: 1440, height });
+      return {
+        guide: await guide.evaluate((el) => el.clientHeight),
+        design: await page.locator(".design-area").evaluate((el) => el.clientHeight),
+      };
+    };
+    const small = await measure(800);
+    const large = await measure(1100);
+    assert.equal(large.guide, small.guide);
+    assert.ok(large.design > small.design);
+  });
+});
+
 test("初回ガイドでSNSからSQSへ届け、受信後は同じ構成でガイドなしの追加要件に進む", async () => {
   await inBrowser("orders-guide", async (scene) => {
     const { page, origin } = scene;
