@@ -6,6 +6,7 @@ import type {
 import { ArrowStroke } from "../design/ConnectionArrow.tsx";
 import { centerOf, edgePointOf, midpointOf, type Point } from "../design/geometry.ts";
 import type { Bounds } from "../design/innermostFrame.ts";
+import { RemoveButton } from "../design/RemoveButton.tsx";
 import { arrowBoxOf } from "./areaLayout.ts";
 import { sourceNodeIdOf } from "./configurationEditing.ts";
 import { PALETTE_KIND_LABEL } from "./placement.ts";
@@ -60,17 +61,16 @@ export const ConnectionLabel = ({
   const middle = midpointOf(ends.from, ends.to);
   const from = sourceLabelOf(configuration, connection.from);
   const to = configuration.elements.find(({ id }) => id === connection.to)?.label ?? "";
+  const label = `${from} から ${to} への矢印`;
   return (
     <div
       className="connection-label arrow-label"
       role="group"
-      aria-label={`${from} から ${to} への矢印`}
+      aria-label={label}
       style={{ left: middle.x, top: middle.y }}
     >
       <span className="arrow-port">TCP {connection.port}</span>
-      <button type="button" className="quiet" onClick={onRemove}>
-        矢印を外す
-      </button>
+      <RemoveButton label={`${label}（TCP ${connection.port}）`} onRemove={onRemove} />
     </div>
   );
 };

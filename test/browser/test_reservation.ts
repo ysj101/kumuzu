@@ -26,7 +26,7 @@ test("予約販売で初案を記録し、遅延した決済と別案の抽選�
     await page.getByRole("textbox").fill("先着を優先し、DBで予約");
     await click("設計を記録して試す");
     await click("即時確保");
-    await click("即時確保の接続を外す");
+    await click("即時確保の接続を構成図から削除");
     assert.equal(await page.getByRole("button", { name: /申込を受付/ }).count(), 0);
     await click("即時確保");
     await click("申込を受付");

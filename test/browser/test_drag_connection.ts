@@ -143,7 +143,7 @@ test("上下左右の枠から接続でき、カードの位置は変わらな�
       await edge.dragTo(queue);
       await canvas.getByText("2 要素 / 1 接続").waitFor();
       assert.equal(await topic.getAttribute("style"), position);
-      await canvas.getByRole("button", { name: "接続を外す" }).click();
+      await canvas.getByRole("button", { name: /への接続を構成図から削除/ }).click();
     }
     await topic.locator(".connect-edge").first().dragTo(topic);
     assert.equal(

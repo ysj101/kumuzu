@@ -1,6 +1,7 @@
 import { VPC_CIDR_BLOCK, type Subnet } from "../../domain/privateDatabase/configuration.ts";
 import type { Point } from "../design/geometry.ts";
 import { NameField } from "../design/NameField.tsx";
+import { RemoveButton } from "../design/RemoveButton.tsx";
 import { FRAME_LAYOUT, translated } from "./areaLayout.ts";
 import { ElementStatusBadge } from "./ApplyStatusViews.tsx";
 import type { ElementStatus } from "./applyStatus.ts";
@@ -72,9 +73,7 @@ export const AreaFrame = (props: AreaFrameProps) => {
               ここに置く
             </button>
           )}
-          <button type="button" className="quiet" onClick={props.onRemove}>
-            図から外す
-          </button>
+          <RemoveButton label={frame.label} onRemove={props.onRemove} />
         </div>
       </div>
       <ResizeHandle name={name} dragHandlers={props.resizeHandlers} onResize={props.onResize} />

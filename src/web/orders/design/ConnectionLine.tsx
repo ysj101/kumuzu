@@ -1,3 +1,4 @@
+import { RemoveButton } from "../../design/RemoveButton.tsx";
 import { judgeConnection } from "../../../domain/orders/connectionRules.ts";
 import { findNode, type Design, type DesignConnection } from "../../../domain/orders/design.ts";
 import { ArrowStroke } from "../../design/ConnectionArrow.tsx";
@@ -5,14 +6,18 @@ import type { ElementStatus } from "./elementStatus.ts";
 import { anchorOf, midpointOf, type Point } from "../../design/geometry.ts";
 import { StatusLine } from "./StatusLine.tsx";
 
-type Ends = { from: Point; to: Point };
+type Ends = { from: Point; to: Point; label: string };
 
 const endsOf = (design: Design, connection: DesignConnection): Ends | undefined => {
   const source = findNode(design, connection.sourceNodeId);
   const target = findNode(design, connection.targetNodeId);
   return source === undefined || target === undefined
     ? undefined
-    : { from: anchorOf(source), to: anchorOf(target) };
+    : {
+        from: anchorOf(source),
+        to: anchorOf(target),
+        label: `${source.label} から ${target.label} への接続`,
+      };
 };
 
 type ConnectionProps = { design: Design; connection: DesignConnection; status: ElementStatus };
@@ -47,9 +52,7 @@ export const ConnectionLabel = (props: ConnectionLabelProps) => {
       </p>
       <div className="connection-footer">
         <StatusLine status={status} availableLabel="購読中" onRetry={props.onRetry} />
-        <button type="button" className="quiet" onClick={props.onRemove}>
-          接続を外す
-        </button>
+        <RemoveButton label={ends.label} onRemove={props.onRemove} />
       </div>
     </div>
   );

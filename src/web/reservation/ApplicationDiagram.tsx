@@ -1,3 +1,4 @@
+import { TrashIcon } from "../design/RemoveButton.tsx";
 import { ResetDiagramButton } from "../design/ResetDiagramButton.tsx";
 import { buyers, methods, type Method } from "../../domain/reservation/sale.ts";
 
@@ -40,12 +41,13 @@ export function ApplicationDiagram({
               type="button"
               key={m}
               disabled={busy}
-              aria-label={m === method ? methods[m] + "の接続を外す" : methods[m]}
+              aria-label={m === method ? methods[m] + "の接続を構成図から削除" : methods[m]}
+              title={m === method ? methods[m] + "の接続を構成図から削除" : undefined}
               aria-pressed={m === method}
               onClick={() => onChange(m === method ? null : m)}
             >
               {methods[m]}
-              <small>{m === method ? "接続を外す" : "つなぐ"}</small>
+              <small>{m === method ? <TrashIcon /> : "つなぐ"}</small>
             </button>
           ))}
         </div>
