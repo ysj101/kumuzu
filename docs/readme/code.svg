@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="36" height="36" viewBox="0 0 36 36" stroke-linecap="round" stroke-linejoin="round" role="img">
+  <title>code</title>
+  <style>
+text { font-family: "Hiragino Sans","Yu Gothic","Noto Sans CJK JP",system-ui,sans-serif; }
+
+</style>
+  <defs/>
+  <rect x="2" y="5" width="32" height="26" rx="5" fill="#a68aff" stroke="#211e3b" stroke-width="3"/>
+  <path d="M9 12L15 18L9 24M19 24H26" fill="none" stroke="white" stroke-width="3"/>
+</svg>
