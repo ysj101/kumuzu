@@ -62,6 +62,15 @@ test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の
       await view.settle();
     }
     await assertShown(view, fixedOutcomeOf(E1_NORMAL, "referenceSync"));
+    const { page } = scene;
+    const status = page.locator(".requirement .assessment li[data-assessment-status=achieved]");
+    await status.waitFor();
+    assert.equal(await page.locator(".assessment").count(), 1);
+    assert.equal(await status.locator("p").first().isVisible(), false);
+    await status.locator("summary").click();
+    assert.match(await status.innerText(), /初期HP 3/);
+    await page.getByRole("button", { name: "SQS キュー", exact: true }).click();
+    assert.equal(await page.locator(".assessment").count(), 0);
   });
 });
 
@@ -231,7 +240,7 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     assert.match(await board.innerText(), /attack-aoi-1.*MessageId/);
     await button("集計を再開").click();
     await button("発展課題を開く").waitFor();
-    const raceStatus = page.getByText(/HP 1で2人の攻撃を同時解放/);
+    const raceStatus = page.getByText("同時攻撃の勝者");
     assert.equal(await raceStatus.count(), 0);
     assert.equal(await button("2人の攻撃を同時に送る").count(), 0);
     await button("発展課題を開く").click();

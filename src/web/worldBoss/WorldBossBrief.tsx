@@ -15,9 +15,11 @@ const roles = [
 
 export const WorldBossBrief = ({
   children,
+  assessment,
   onExample,
 }: {
   children: ReactNode;
+  assessment: ReactNode;
   onExample: () => void;
 }) => (
   <aside className="requirement" aria-label="お題の要件">
@@ -30,6 +32,7 @@ export const WorldBossBrief = ({
       <li>全員でHPを共有</li>
       <li>最後の一撃は1人だけ</li>
     </ul>
+    {assessment}
     <details>
       <summary>追加条件</summary>
       <ul>

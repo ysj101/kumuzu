@@ -6,6 +6,16 @@ import {
 import type { WorldBossRun } from "../../domain/worldBoss/run.ts";
 import { AssessmentPanel } from "../AssessmentPanel.tsx";
 
+const shortTitle: Record<WorldBossAssessmentKind, string> = {
+  free: "勝者とHPの一致",
+  queued: "集計再開後に確定",
+  race: "同時攻撃の勝者",
+  E1: "全員のHPが2",
+  E2: "レンが先に討伐",
+  E3: "再開後にHPが2",
+  E4: "通知後に全員HP 0",
+};
+
 export const WorldBossAssessments = ({
   run,
   record,
@@ -18,5 +28,13 @@ export const WorldBossAssessments = ({
   kind?: WorldBossAssessmentKind;
 }) => {
   const experiment = (["E1", "E2", "E3", "E4"] as const).find((id) => id === experimentId);
-  return <AssessmentPanel assessments={[assessWorldBoss(run, record, experiment ?? kind)]} />;
+  const key = experiment ?? kind;
+  const result = assessWorldBoss(run, record, key);
+  return (
+    <AssessmentPanel
+      assessments={[
+        { ...result, title: shortTitle[key], reason: result.title + "。" + result.reason },
+      ]}
+    />
+  );
 };
