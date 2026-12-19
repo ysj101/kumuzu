@@ -6,7 +6,7 @@ import {
 import type { WorldBossRun } from "../../domain/worldBoss/run.ts";
 import { AssessmentPanel } from "../AssessmentPanel.tsx";
 
-const DEFAULT_KINDS: WorldBossAssessmentKind[] = ["free"];
+const DEFAULT_KINDS: WorldBossAssessmentKind[] = ["free", "queued", "race"];
 
 export const WorldBossAssessments = ({
   run,
