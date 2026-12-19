@@ -1,4 +1,4 @@
-import type { Ingress } from "./ingress.ts";
+import type { Ingress } from "../../domain/privateDatabase/ingress.ts";
 
 // 「…ResourceId」は AWS が振る ID（vpc-…・subnet-… など）、「elementId」は構成の要素 ID（タグの値）
 export const ELEMENT_TAG_KEY = "kumuzu-element-id";

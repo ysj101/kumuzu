@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { INTERNET_SOURCE, type Ingress } from "../src/domain/privateDatabase/ingress.ts";
 import {
   extraIngress,
   hasIngress,
   ingressOfPermissions,
   INTERNET_CIDR_BLOCK,
-  INTERNET_SOURCE,
   TCP_PROTOCOL,
-  type Ingress,
 } from "../src/runner/privateDatabase/ingress.ts";
 
 const WEB_PORT = 80;

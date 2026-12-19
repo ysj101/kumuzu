@@ -66,18 +66,20 @@ export type ConfigurationElement = z.infer<typeof configurationElementSchema>;
 const internetSchema = z.object({ position: z.object({ x: z.number(), y: z.number() }) });
 export type Internet = z.infer<typeof internetSchema>;
 
-const connectionSourceSchema = z.discriminatedUnion("kind", [
+export const connectionSourceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("internet") }),
   z.object({ kind: z.literal("ec2Instance"), id: elementIdSchema }),
 ]);
 export type ConnectionSource = z.infer<typeof connectionSourceSchema>;
+
+export const portSchema = z.number().int().min(LOWEST_PORT).max(HIGHEST_PORT);
 
 // 送り先のセキュリティグループが、送り元からこのポートへの TCP を受け入れる
 const connectionSchema = z.object({
   id: elementIdSchema,
   from: connectionSourceSchema,
   to: elementIdSchema,
-  port: z.number().int().min(LOWEST_PORT).max(HIGHEST_PORT),
+  port: portSchema,
 });
 export type Connection = z.infer<typeof connectionSchema>;
 

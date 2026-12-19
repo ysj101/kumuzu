@@ -3,10 +3,15 @@ import {
   type Ec2Instance,
   type PrivateDatabaseConfiguration,
 } from "../../domain/privateDatabase/configuration.ts";
-import type { LocatedServer, ServerReadBack } from "../../domain/privateDatabase/readBack.ts";
+import type {
+  LocatedServer,
+  SecurityGroupReading,
+  ServerReadBack,
+} from "../../domain/privateDatabase/readBack.ts";
 import type {
   ObservedInstance,
   ObservedNetwork,
+  ObservedSecurityGroup,
   ObservedSubnet,
   RouteTableReading,
 } from "./privateNetwork.ts";
@@ -73,6 +78,19 @@ const routeTableOf = (
     : found({ table: mainTable, association: "main" });
 };
 
+// インスタンスが入っている、その EC2 のグループ。読めなければ null にして、許可を推測で埋めない
+const securityGroupOf = (
+  server: Ec2Instance,
+  instance: ObservedInstance,
+  securityGroups: ObservedSecurityGroup[],
+): SecurityGroupReading | null => {
+  const group = securityGroups.find(
+    ({ elementId, resourceId }) =>
+      elementId === server.id && instance.securityGroupResourceIds.includes(resourceId),
+  );
+  return group === undefined ? null : { resourceId: group.resourceId, ingress: group.ingress };
+};
+
 const readBackServer = (
   server: Ec2Instance,
   observed: ObservedNetwork,
@@ -88,9 +106,15 @@ const readBackServer = (
   return {
     status: "located",
     instanceResourceId: instance.value.resourceId,
-    subnet: { elementId: subnet.value.elementId, resourceId: subnet.value.resourceId },
+    publicIp: instance.value.publicIp,
+    subnet: {
+      elementId: subnet.value.elementId,
+      resourceId: subnet.value.resourceId,
+      vpcResourceId: subnet.value.vpcResourceId,
+    },
     routeTable: { resourceId: inUse.value.table.resourceId, association: inUse.value.association },
     internetRoute: internetRoute ?? { state: "absent" },
+    securityGroup: securityGroupOf(server, instance.value, observed.securityGroups),
   };
 };
 
@@ -99,8 +123,8 @@ export const routeTableVpcsOf = (observed: ObservedNetwork): string[] => [
   ...new Set(observed.subnets.map(({ vpcResourceId }) => vpcResourceId)),
 ];
 
-// 構成の EC2 ごとに、エミュレーターが持つ所属サブネットと、そのサブネットが使う経路表の 0.0.0.0/0 の経路を示す。
-// 所属は図ではなく、読んだインスタンスとサブネットのタグから引く
+// 構成の EC2 ごとに、エミュレーターが持つ所属サブネット、そのサブネットが使う経路表の 0.0.0.0/0 の経路、
+// パブリック IP、セキュリティグループと受信の許可を示す。所属は図ではなく、読んだインスタンスとサブネットのタグから引く
 export const readBackServers = (
   configuration: PrivateDatabaseConfiguration,
   observed: ObservedNetwork,

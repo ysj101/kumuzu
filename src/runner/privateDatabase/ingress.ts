@@ -1,12 +1,7 @@
 import type { IpPermission } from "@aws-sdk/client-ec2";
+import type { Ingress } from "../../domain/privateDatabase/ingress.ts";
+import { INTERNET_SOURCE } from "../../domain/privateDatabase/ingress.ts";
 
-// 受信の許可の送り元。送り元の EC2 のセキュリティグループか、インターネット（0.0.0.0/0）
-export type IngressSource = { kind: "internet" } | { kind: "securityGroup"; resourceId: string };
-
-// kumuzu が置く形の受信の許可。TCP の一つのポート
-export type Ingress = { source: IngressSource; port: number };
-
-export const INTERNET_SOURCE: IngressSource = { kind: "internet" };
 export const TCP_PROTOCOL = "tcp";
 export const INTERNET_CIDR_BLOCK = "0.0.0.0/0";
 

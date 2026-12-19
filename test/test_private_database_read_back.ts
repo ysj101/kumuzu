@@ -11,10 +11,12 @@ import {
 } from "../src/domain/privateDatabase/readBack.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
 import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
+import { INTERNET_SOURCE, type Ingress } from "../src/domain/privateDatabase/ingress.ts";
 import type {
   InternetRouteReading,
   ObservedInstance,
   ObservedNetwork,
+  ObservedSecurityGroup,
   ObservedSubnet,
   RouteTableReading,
 } from "../src/runner/privateDatabase/privateNetwork.ts";
@@ -48,18 +50,28 @@ const subnetIn = (
   vpcResourceId = VPC_ID,
 ): ObservedSubnet => ({ resourceId, elementId, vpcResourceId, cidrBlock: "10.0.0.0/24" });
 
+const groupIdOf = (elementId: string): string => `sg-${elementId}`;
+
 const instance = (
   resourceId: string,
   elementId: string,
   subnetResourceId: string | null,
   state: ObservedInstance["state"] = "live",
+  publicIp = false,
 ): ObservedInstance => ({
   resourceId,
   elementId,
   subnetResourceId,
-  securityGroupResourceIds: [],
-  publicIp: false,
+  securityGroupResourceIds: [groupIdOf(elementId)],
+  publicIp,
   state,
+});
+
+const groupOf = (elementId: string, ingress: Ingress[] = []): ObservedSecurityGroup => ({
+  resourceId: groupIdOf(elementId),
+  elementId,
+  vpcResourceId: VPC_ID,
+  ingress,
 });
 
 const activeRoute = (internetGatewayResourceId: string): InternetRouteReading => ({
@@ -99,12 +111,13 @@ const ROUTE_TABLES = [mainTable(VPC_ID), INTERNET_TABLE];
 const networkOf = (
   instances: ObservedInstance[],
   subnets: ObservedSubnet[] = [PUBLIC, PRIVATE],
+  securityGroups: ObservedSecurityGroup[] = instances.map(({ elementId }) => groupOf(elementId)),
 ): ObservedNetwork => ({
   vpcs: [{ resourceId: VPC_ID, elementId: MAIN_VPC.id }],
   subnets,
   internetGateways: [],
   routeTables: [],
-  securityGroups: [],
+  securityGroups,
   instances,
 });
 
@@ -123,17 +136,78 @@ test("経路表を関連付けたサブネットのサーバーは経路あり�
     [WEB_SERVER.id]: {
       status: "located",
       instanceResourceId: "i-web",
-      subnet: { elementId: PUBLIC_SUBNET.id, resourceId: PUBLIC.resourceId },
+      publicIp: false,
+      subnet: {
+        elementId: PUBLIC_SUBNET.id,
+        resourceId: PUBLIC.resourceId,
+        vpcResourceId: VPC_ID,
+      },
       routeTable: { resourceId: INTERNET_TABLE.resourceId, association: "subnet" },
       internetRoute: { state: "active", internetGatewayResourceId: "igw-a" },
+      securityGroup: { resourceId: groupIdOf(WEB_SERVER.id), ingress: [] },
     },
     [DATABASE_SERVER.id]: {
       status: "located",
       instanceResourceId: "i-db",
-      subnet: { elementId: PRIVATE_SUBNET.id, resourceId: PRIVATE.resourceId },
+      publicIp: false,
+      subnet: {
+        elementId: PRIVATE_SUBNET.id,
+        resourceId: PRIVATE.resourceId,
+        vpcResourceId: VPC_ID,
+      },
       routeTable: { resourceId: mainTable(VPC_ID).resourceId, association: "main" },
       internetRoute: { state: "absent" },
+      securityGroup: { resourceId: groupIdOf(DATABASE_SERVER.id), ingress: [] },
     },
+  });
+});
+
+test("パブリック IP と、そのサーバーのグループの受信の許可を読み戻す", () => {
+  const webIngress: Ingress[] = [{ source: INTERNET_SOURCE, port: 80 }];
+  const observed = networkOf(
+    [instance("i-web", WEB_SERVER.id, PUBLIC.resourceId, "live", true)],
+    [PUBLIC, PRIVATE],
+    [groupOf(WEB_SERVER.id, webIngress)],
+  );
+
+  const readBack = readBackServers(PRIVATE_DATABASE_CONFIGURATION, observed, ROUTE_TABLES)[
+    WEB_SERVER.id
+  ];
+
+  assert.ok(readBack?.status === "located");
+  assert.equal(readBack.publicIp, true);
+  assert.deepEqual(readBack.securityGroup, {
+    resourceId: groupIdOf(WEB_SERVER.id),
+    ingress: webIngress,
+  });
+});
+
+test("インスタンスが入っていないグループと、ほかのサーバーのグループは読まず、許可を推測で埋めない", () => {
+  const cases: { name: string; observed: ObservedNetwork }[] = [
+    {
+      name: "インスタンスが自分のグループに入っていない",
+      observed: networkOf(
+        [{ ...instance("i-web", WEB_SERVER.id, PUBLIC.resourceId), securityGroupResourceIds: [] }],
+        [PUBLIC, PRIVATE],
+        [groupOf(WEB_SERVER.id, [{ source: INTERNET_SOURCE, port: 80 }])],
+      ),
+    },
+    {
+      name: "読めたのはほかのサーバーのグループだけ",
+      observed: networkOf(
+        [instance("i-web", WEB_SERVER.id, PUBLIC.resourceId)],
+        [PUBLIC, PRIVATE],
+        [groupOf(DATABASE_SERVER.id)],
+      ),
+    },
+  ];
+  cases.forEach(({ name, observed }) => {
+    const readBack = readBackServers(PRIVATE_DATABASE_CONFIGURATION, observed, ROUTE_TABLES)[
+      WEB_SERVER.id
+    ];
+
+    assert.ok(readBack?.status === "located", name);
+    assert.equal(readBack.securityGroup, null, name);
   });
 });
 
@@ -175,7 +249,11 @@ test("所属は図ではなく、読んだインスタンスのサブネット�
   ];
 
   assert.ok(readBack?.status === "located");
-  assert.deepEqual(readBack.subnet, { elementId: PUBLIC_SUBNET.id, resourceId: PUBLIC.resourceId });
+  assert.deepEqual(readBack.subnet, {
+    elementId: PUBLIC_SUBNET.id,
+    resourceId: PUBLIC.resourceId,
+    vpcResourceId: VPC_ID,
+  });
   assert.deepEqual(readBack.internetRoute, { state: "active", internetGatewayResourceId: "igw-a" });
 });
 

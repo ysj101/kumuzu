@@ -8,7 +8,7 @@ import {
 } from "../../domain/privateDatabase/configuration.ts";
 import { describeError } from "../describeError.ts";
 import { applyReportOf, unreadReportOf, type StepRun } from "./applyReport.ts";
-import { INTERNET_SOURCE } from "./ingress.ts";
+import { INTERNET_SOURCE } from "../../domain/privateDatabase/ingress.ts";
 import { planApply, type ApplyPlan, type ApplyStep, type ResourceKind } from "./planApply.ts";
 import type { ObservedNetwork, PrivateNetwork } from "./privateNetwork.ts";
 

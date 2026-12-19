@@ -6,21 +6,17 @@ import {
   type PrivateDatabaseApplyResult,
 } from "../src/domain/privateDatabase/applyResult.ts";
 import {
-  connectionSourceKeyOf,
   privateDatabaseConfigurationSchema,
   WITHOUT_CONNECTIONS,
   isEc2Instance,
   isSubnet,
   isVpc,
-  type ConfigurationElement,
-  type Connection,
   type PrivateDatabaseConfiguration,
 } from "../src/domain/privateDatabase/configuration.ts";
-import { nextSubnetCidrBlock } from "../src/domain/privateDatabase/subnetCidrBlock.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
 import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 import { applyConfiguration } from "../src/runner/privateDatabase/applyConfiguration.ts";
-import { INTERNET_SOURCE, type Ingress } from "../src/runner/privateDatabase/ingress.ts";
+import { INTERNET_SOURCE, type Ingress } from "../src/domain/privateDatabase/ingress.ts";
 import { planApply } from "../src/runner/privateDatabase/planApply.ts";
 import {
   createMemoryPrivateNetwork,
@@ -30,18 +26,25 @@ import {
 } from "./memory_private_network.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
 import {
-  connectionOf,
+  connectionTo,
+  idIssuer,
+  liveConnections,
+  pick,
+  randomConfiguration,
+  randomFrom,
+  withSubnet,
+  withVpc,
+  type Elements,
+  type IssueId,
+  type Random,
+} from "./private_database_random_configuration.ts";
+import {
   DATABASE_SERVER,
-  fromInstance,
-  FROM_INTERNET,
   instanceOf,
-  INTERNET,
   MAIN_VPC,
   PRIVATE_DATABASE_CONFIGURATION,
   PRIVATE_SUBNET,
   PUBLIC_SUBNET,
-  subnetOf,
-  vpcOf,
   WEB_SERVER,
 } from "./private_database_fixtures.ts";
 import { worldBossDependencies } from "./world_boss_run_harness.ts";
@@ -49,65 +52,7 @@ import { worldBossDependencies } from "./world_boss_run_harness.ts";
 const SEED = Number(process.env.KUMUZU_SEED ?? Date.now());
 const CONFIGURATION_COUNT = 24;
 const EDITS_PER_CONFIGURATION = 6;
-const MAX_VPCS = 2;
-const MAX_SUBNETS_PER_VPC = 3;
-const MAX_INSTANCES_PER_SUBNET = 2;
-const UINT32_RANGE = 2 ** 32;
 const STOP_MODES: Interruption["when"][] = ["before", "after"];
-const INTERNET_CHANCE = 0.5;
-const PUBLIC_IP_CHANCE = 0.5;
-const MAX_CONNECTIONS = 3;
-const CONNECTION_PORTS = [80, 443, 5432];
-
-type Random = () => number;
-
-// 再現できるように、種から決まる乱数を使う（mulberry32）
-const randomFrom = (seed: number): Random => {
-  const state = { value: seed >>> 0 };
-  return () => {
-    state.value = (state.value + 0x6d2b79f5) >>> 0;
-    const mixed = Math.imul(state.value ^ (state.value >>> 15), 1 | state.value);
-    const scrambled = mixed ^ (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed));
-    return ((scrambled ^ (scrambled >>> 14)) >>> 0) / UINT32_RANGE;
-  };
-};
-
-const upTo = (random: Random, max: number): number => Math.floor(random() * (max + 1));
-const pick = <Item>(random: Random, items: Item[]): Item | undefined =>
-  items[Math.floor(random() * items.length)];
-
-const idIssuer = () => {
-  const counter = { next: 0 };
-  return (prefix: string) => `${prefix}${String(counter.next++).padStart(4, "0")}`;
-};
-type IssueId = ReturnType<typeof idIssuer>;
-
-type Elements = ConfigurationElement[];
-
-const withSubnet = (elements: Elements, vpcId: string, id: string, random: Random): Elements => {
-  const assignment = nextSubnetCidrBlock({ elements }, vpcId);
-  return assignment.assigned
-    ? [...elements, subnetOf(id, vpcId, assignment.cidrBlock, random() < INTERNET_CHANCE)]
-    : elements;
-};
-
-const withVpc = (elements: Elements, random: Random, issueId: IssueId): Elements => {
-  const vpc = vpcOf(issueId("vpc"));
-  const subnetIds = Array.from({ length: upTo(random, MAX_SUBNETS_PER_VPC) }, () => issueId("sub"));
-  const withSubnets = subnetIds.reduce(
-    (current, id) => withSubnet(current, vpc.id, id, random),
-    [...elements, vpc],
-  );
-  return subnetIds.reduce(
-    (current, subnetId) => [
-      ...current,
-      ...Array.from({ length: upTo(random, MAX_INSTANCES_PER_SUBNET) }, () =>
-        instanceOf(issueId("ec2"), subnetId, random() < PUBLIC_IP_CHANCE),
-      ),
-    ],
-    withSubnets,
-  );
-};
 
 const removing = (elements: Elements, id: string): Elements => {
   const removed = new Set([id]);
@@ -119,38 +64,6 @@ const removing = (elements: Elements, id: string): Elements => {
     if (element.kind === "ec2Instance" && removed.has(element.subnetId)) removed.add(element.id);
   });
   return elements.filter((element) => !removed.has(element.id));
-};
-
-const routeKeyOf = ({ from, to, port }: Connection): string =>
-  `${connectionSourceKeyOf(from)} → ${to}:${port}`;
-
-// 送り元か送り先を外した接続と、同じ経路の重複は、構成の検査が断るので取り除く
-const liveConnections = (elements: Elements, connections: Connection[]): Connection[] => {
-  const instanceIds = new Set(elements.filter(isEc2Instance).map(({ id }) => id));
-  return connections
-    .filter(
-      ({ from, to }) =>
-        instanceIds.has(to) && (from.kind === "internet" || instanceIds.has(from.id)),
-    )
-    .filter(
-      (connection, index, kept) =>
-        kept.findIndex((other) => routeKeyOf(other) === routeKeyOf(connection)) === index,
-    );
-};
-
-// 送り元はインターネットか、送り先と違う EC2
-const connectionTo = (elements: Elements, random: Random, issueId: IssueId): Connection[] => {
-  const instances = elements.filter(isEc2Instance);
-  const to = pick(random, instances);
-  const from = pick(
-    random,
-    instances.filter(({ id }) => id !== to?.id),
-  );
-  const port = pick(random, CONNECTION_PORTS);
-  if (to === undefined || port === undefined) return [];
-  const source =
-    from === undefined || random() < INTERNET_CHANCE ? FROM_INTERNET : fromInstance(from.id);
-  return [connectionOf(issueId("conn"), source, to.id, port)];
 };
 
 type Edit = (
@@ -237,20 +150,6 @@ const EDITS: Edit[] = [
     };
   },
 ];
-
-// インターネットの印はいつも置く。接続を持たない構成でも、置けることは構成の検査が認めている
-const randomConfiguration = (random: Random, issueId: IssueId): PrivateDatabaseConfiguration => {
-  const elements = Array.from({ length: 1 + upTo(random, MAX_VPCS - 1) }).reduce<Elements>(
-    (current) => withVpc(current, random, issueId),
-    [],
-  );
-  const connections = Array.from({ length: upTo(random, MAX_CONNECTIONS) }).reduce<Connection[]>(
-    (current) =>
-      liveConnections(elements, [...current, ...connectionTo(elements, random, issueId)]),
-    [],
-  );
-  return { elements, internet: INTERNET, connections };
-};
 
 const ingressKeyOf = ({ source, port }: Ingress): string =>
   `${source.kind === "internet" ? source.kind : source.resourceId}:${port}`;
