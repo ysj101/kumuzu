@@ -4,6 +4,7 @@ import {
   AuthorizeSecurityGroupIngressCommand,
   CreateInternetGatewayCommand,
   CreateRouteCommand,
+  DeleteRouteCommand,
   ReplaceRouteCommand,
   CreateRouteTableCommand,
   CreateSecurityGroupCommand,
@@ -274,13 +275,23 @@ const operations = (client: EC2Client): PrivateNetwork => ({
     );
   },
   replaceInternetRoute: async (routeTableResourceId, internetGatewayResourceId) => {
-    await client.send(
-      new ReplaceRouteCommand({
-        RouteTableId: routeTableResourceId,
-        DestinationCidrBlock: INTERNET_CIDR_BLOCK,
-        GatewayId: internetGatewayResourceId,
-      }),
-    );
+    const destination = {
+      RouteTableId: routeTableResourceId,
+      DestinationCidrBlock: INTERNET_CIDR_BLOCK,
+    };
+    const route = { ...destination, GatewayId: internetGatewayResourceId };
+    try {
+      await client.send(new ReplaceRouteCommand(route));
+    } catch (error) {
+      // 固定した WASM 版は ReplaceRoute 未実装。ほかの失敗では経路を消さない。
+      if (!(
+        error instanceof Error &&
+        error.message.includes("operation ReplaceRoute is scaffolded but not implemented")
+      ))
+        throw error;
+      await client.send(new DeleteRouteCommand(destination));
+      await client.send(new CreateRouteCommand(route));
+    }
   },
   associateRouteTable: async (routeTableResourceId, subnetResourceId) => {
     await client.send(

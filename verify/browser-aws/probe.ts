@@ -1,3 +1,4 @@
+import { waitUntilTableActive } from "../../src/runner/worldBoss/tableReadiness.ts";
 import * as q from "@aws-sdk/client-sqs";
 import * as n from "@aws-sdk/client-sns";
 import * as d from "@aws-sdk/client-dynamodb";
@@ -101,7 +102,7 @@ export async function probe(
     sqs.send(new q.DeleteMessageCommand({ QueueUrl, ReceiptHandle }));
   const direct = await check(
     "ReceiveMessage",
-    () => receive(1),
+    () => receive(0),
     (x) => x.Messages?.[0]?.Body === Message && x.Messages[0].MessageId === sent?.MessageId,
   );
   await check("DeleteMessage", () => remove(direct?.Messages?.[0]?.ReceiptHandle));
@@ -117,7 +118,7 @@ export async function probe(
   );
   const delivered = await check(
     "SNS → SQS",
-    () => receive(5),
+    () => receive(0),
     (x) => {
       const msg = x.Messages?.[0];
       const observed = observeMessage({ messageId: msg?.MessageId ?? "", body: msg?.Body ?? "" });
@@ -144,11 +145,10 @@ export async function probe(
     },
     (x) => !x.Subscriptions?.length,
   );
-  const start = performance.now();
   await check(
-    "ReceiveMessage (empty, 1 s)",
-    () => receive(1),
-    (x) => !x.Messages?.length && performance.now() - start >= 950,
+    "ReceiveMessage (empty)",
+    () => receive(0),
+    (x) => !x.Messages?.length,
   );
   await check("DeleteQueue", () => sqs.send(new q.DeleteQueueCommand({ QueueUrl })));
   const TableName = "WorldBoss",
@@ -170,10 +170,13 @@ export async function probe(
       }),
     ),
   );
-  await check(
-    "DescribeTable",
-    () => db.send(new d.DescribeTableCommand({ TableName })),
-    (x) => x.Table?.TableStatus === "ACTIVE",
+  await check("DescribeTable", () =>
+    waitUntilTableActive({
+      tableName: TableName,
+      readStatus: async () =>
+        (await db.send(new d.DescribeTableCommand({ TableName }))).Table?.TableStatus,
+      pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    }),
   );
   const put = () =>
     db.send(

@@ -124,3 +124,19 @@ test("中断できる待ちは、時間が来れば終わり、中断されれ�
   already.abort();
   await assert.rejects(pauseUnlessAborted(1, already.signal), { name: "AbortError" });
 });
+
+test("注文の受信と削除でも Worker を待機させず、届いた分だけ削除する", async () => {
+  const { clock } = fakeClock();
+  const { inner, calls } = scriptedReceive([[], [MESSAGE]]);
+  const deleted: string[] = [];
+  inner.deleteMessage = async (_url, receipt) => {
+    deleted.push(receipt);
+  };
+  const gateway = createPollingReceiveGateway(inner, clock);
+  assert.deepEqual(await gateway.receiveAndDelete("q"), [{ messageId: "m1", body: "attack" }]);
+  assert.deepEqual(
+    calls.map((call) => call.waitSeconds),
+    [0, 0],
+  );
+  assert.deepEqual(deleted, ["r1"]);
+});

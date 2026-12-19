@@ -29,3 +29,20 @@ pnpm test:static
 ## 配布時の表示
 
 サービス本体は CC0-1.0、vendor は Apache-2.0。変更内容、原文、NOTICE、依存クレートの表示は wasm/notices.mjs で public/browser-aws/wasm-licenses.txt に集め、WASM と一緒に配布する。JavaScript の WASI 実装は @bjorn3/browser_wasi_shim。外部の移植例のコードやバイナリは同梱しない。
+
+## 比較記録
+
+macOS arm64、同じ開発サーバー設定と Playwright Chromium で、確認ページの初回と同一コンテキストでの再訪を各3回測定した。起動時間はページ読み込み開始から Worker の ready までの中央値。最初の API 処理は含まない。転送量は開発用 JavaScript を含む初回の中央値で、Pages の圧縮転送量とは異なる。
+
+| 実行環境 | 初回 | 再訪 | 初回転送 |
+| --- | ---: | ---: | ---: |
+| Moto 5.2.7 / Pyodide 0.29.3 | 3242 ms | 3072 ms | 48.02 MB |
+| AWS Emulator WASM | 278 ms | 185 ms | 38.66 MB |
+
+WASM 単体は 32,162,107 バイト、gzip -9 で 7,802,835 バイト。再訪時はキャッシュを SHA-256 で照合する。破損時は該当ファイルを再取得する。
+
+Docker 結合試験 70 件とブラウザ用の共通試験で以下を比較した。
+
+- SNS は購読を残して許可を外すと配送を止める。再許可で再開する。購読一覧の順序には依存しない。WASM ではポリシー設定後の同名 CreateQueue が QueueNameExists になるため、属性指定がない場合に既存 URL を引く。
+- DynamoDB は ACTIVE を待ってから条件付き書き込みを行う。失敗した取引は部分更新を残さず、決定打の再送は勝者を増やさない。
+- EC2 は両方とも外したゲートウェイへの経路を blackhole と返す。WASM の固定版は ReplaceRoute が未実装のため、そのエラーに限り DeleteRoute と CreateRoute で復旧する。この2操作は原子的ではない。作成に失敗した場合は反映失敗を表示し、再反映で再作成する。

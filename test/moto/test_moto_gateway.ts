@@ -24,7 +24,8 @@ test(
   async () => {
     const gateway = rawMotoGateway();
     const { topicArn } = await gateway.ensureTopic(uniqueName("orders"));
-    const shipping = await gateway.ensureQueue(uniqueName("shipping"));
+    const shippingName = uniqueName("shipping");
+    const shipping = await gateway.ensureQueue(shippingName);
     await gateway.allowTopicsToSend(shipping, [topicArn]);
     await gateway.subscribe(topicArn, shipping.queueArn);
 
@@ -38,7 +39,8 @@ test(
 test("二つのキューのうち片方の許可を外すと、その側の購読は残って通知だけが止まり、許可し直すと次の注文が 1 件届く", async () => {
   const gateway = browserMotoGateway();
   const { topicArn } = await gateway.ensureTopic(uniqueName("orders"));
-  const shipping = await gateway.ensureQueue(uniqueName("shipping"));
+  const shippingName = uniqueName("shipping");
+  const shipping = await gateway.ensureQueue(shippingName);
   const audit = await gateway.ensureQueue(uniqueName("audit"));
   await gateway.allowTopicsToSend(shipping, [topicArn]);
   await gateway.allowTopicsToSend(audit, [topicArn]);
@@ -48,16 +50,17 @@ test("二つのキューのうち片方の許可を外すと、その側の購�
   ];
 
   await gateway.allowTopicsToSend(audit, []);
+  assert.deepEqual(await gateway.ensureQueue(shippingName), shipping);
   await gateway.publish(topicArn, "while-revoked");
 
-  assert.deepEqual(await gateway.listSubscriptions(topicArn), subscribed);
+  assert.deepEqual(new Set(await gateway.listSubscriptions(topicArn)), new Set(subscribed));
   assert.deepEqual(await deliveredTo(gateway, shipping), ["while-revoked"]);
   assert.deepEqual(await deliveredTo(gateway, audit), []);
 
   await gateway.allowTopicsToSend(audit, [topicArn]);
   await gateway.publish(topicArn, "after-reallow");
 
-  assert.deepEqual(await gateway.listSubscriptions(topicArn), subscribed);
+  assert.deepEqual(new Set(await gateway.listSubscriptions(topicArn)), new Set(subscribed));
   assert.deepEqual(await deliveredTo(gateway, shipping), ["after-reallow"]);
   assert.deepEqual(await deliveredTo(gateway, audit), ["after-reallow"]);
 });
@@ -65,7 +68,8 @@ test("二つのキューのうち片方の許可を外すと、その側の購�
 test("許可より先に購読しても、許可した時点から届く。購読を解除すると、許可を戻しても届かない", async () => {
   const gateway = browserMotoGateway();
   const { topicArn } = await gateway.ensureTopic(uniqueName("orders"));
-  const shipping = await gateway.ensureQueue(uniqueName("shipping"));
+  const shippingName = uniqueName("shipping");
+  const shipping = await gateway.ensureQueue(shippingName);
   const { subscriptionArn } = await gateway.subscribe(topicArn, shipping.queueArn);
 
   await gateway.publish(topicArn, "before-allow");
