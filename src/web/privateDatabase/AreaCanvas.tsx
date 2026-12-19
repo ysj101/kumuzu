@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import {
+  isEc2Instance,
   isSubnet,
+  isVpc,
   type PrivateDatabaseConfiguration,
 } from "../../domain/privateDatabase/configuration.ts";
 import { CanvasTitle } from "../design/CanvasHeading.tsx";
@@ -8,6 +10,8 @@ import type { Point } from "../design/geometry.ts";
 import type { Bounds } from "../design/innermostFrame.ts";
 import { newElementId } from "../design/newElementId.ts";
 import { canvasSizeOf, centeredAt, sizeOf } from "./areaLayout.ts";
+import { ApplyProgressNotice } from "./ApplyStatusViews.tsx";
+import { applyProgressOf, elementStatusOf } from "./applyStatus.ts";
 import { AreaFrame } from "./AreaFrame.tsx";
 import { AreaPalette } from "./AreaPalette.tsx";
 import {
@@ -26,17 +30,20 @@ import { InstanceCard } from "./InstanceCard.tsx";
 import {
   ELEMENT_KIND_LABEL,
   ELEMENT_KINDS,
-  isInstance,
-  isVpc,
   PARENT_KIND,
   type AreaFrame as Frame,
   type ChildKind,
   type ElementKind,
 } from "./placement.ts";
 import { useAreaDrag, type AreaDrag } from "./useAreaDrag.ts";
+import type { ConfigurationApplication } from "./useAppliedConfiguration.ts";
 
 type Configuration = PrivateDatabaseConfiguration;
-type AreaCanvasProps = { configuration: Configuration; onChange: (next: Configuration) => void };
+type AreaCanvasProps = {
+  configuration: Configuration;
+  application: ConfigurationApplication;
+  onChange: (next: Configuration) => void;
+};
 
 const NO_OFFSET: Point = { x: 0, y: 0 };
 const PREVIEW_ID = "preview0";
@@ -96,7 +103,7 @@ const AreaEmptyCanvas = () => (
   </div>
 );
 
-export const AreaCanvas = ({ configuration, onChange }: AreaCanvasProps) => {
+export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasProps) => {
   const canvas = useRef<HTMLDivElement>(null);
   const [placingKind, setPlacingKind] = useState<ChildKind | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -137,7 +144,9 @@ export const AreaCanvas = ({ configuration, onChange }: AreaCanvasProps) => {
       : null;
   // 中身を上に描くので、VPC、サブネット、EC2 の順に並べる
   const frames: Frame[] = [...shown.elements.filter(isVpc), ...shown.elements.filter(isSubnet)];
-  const instances = shown.elements.filter(isInstance);
+  const instances = shown.elements.filter(isEc2Instance);
+  const statusOf = (element: Configuration["elements"][number]) =>
+    elementStatusOf(application.applied, configuration, element);
 
   return (
     <section className="design-area" aria-label="構成">
@@ -158,14 +167,20 @@ export const AreaCanvas = ({ configuration, onChange }: AreaCanvasProps) => {
         }}
         onCancelPlacing={() => setPlacingKind(null)}
       />
-      {refusal !== null && (
-        <p className="refusal" role="alert">
-          <span>置けません：{refusal}</span>
-          <button type="button" className="quiet" onClick={() => setRefusal(null)}>
-            閉じる
-          </button>
-        </p>
-      )}
+      <div className="area-notices">
+        {refusal !== null && (
+          <p className="refusal" role="alert">
+            <span>置けません：{refusal}</span>
+            <button type="button" className="quiet" onClick={() => setRefusal(null)}>
+              閉じる
+            </button>
+          </p>
+        )}
+        <ApplyProgressNotice
+          progress={applyProgressOf(application.applied, configuration)}
+          onRetry={application.retry}
+        />
+      </div>
       <div className="canvas-scroll">
         <div
           className="canvas"
@@ -177,6 +192,7 @@ export const AreaCanvas = ({ configuration, onChange }: AreaCanvasProps) => {
             <AreaFrame
               key={frame.id}
               frame={frame}
+              status={statusOf(frame)}
               offset={offsetOf(frame.id)}
               dragHandlers={handlersFor({ action: "move", id: frame.id })}
               resizeHandlers={handlersFor({ action: "resize", id: frame.id })}
@@ -196,6 +212,7 @@ export const AreaCanvas = ({ configuration, onChange }: AreaCanvasProps) => {
             <InstanceCard
               key={instance.id}
               instance={instance}
+              status={statusOf(instance)}
               offset={offsetOf(instance.id)}
               dragHandlers={handlersFor({ action: "move", id: instance.id })}
               dragging={moving.has(instance.id)}

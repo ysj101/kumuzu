@@ -1,6 +1,5 @@
 import type {
   ConfigurationElement,
-  Ec2Instance,
   Subnet,
   Vpc,
 } from "../../domain/privateDatabase/configuration.ts";
@@ -31,11 +30,6 @@ export const PARENT_KIND: Record<ChildKind, AreaFrame["kind"]> = {
 
 export const isAreaFrame = (element: ConfigurationElement): element is AreaFrame =>
   element.kind !== "ec2Instance";
-
-export const isVpc = (element: ConfigurationElement): element is Vpc => element.kind === "vpc";
-
-export const isInstance = (element: ConfigurationElement): element is Ec2Instance =>
-  element.kind === "ec2Instance";
 
 export const vpcPlacementAt = (frames: readonly AreaFrame[], point: Point): Placement<null> =>
   innermostFrameAt(frames, point) === undefined

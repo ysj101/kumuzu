@@ -2,12 +2,15 @@ import { VPC_CIDR_BLOCK, type Subnet } from "../../domain/privateDatabase/config
 import type { Point } from "../design/geometry.ts";
 import { NameField } from "../design/NameField.tsx";
 import { FRAME_LAYOUT, translated } from "./areaLayout.ts";
+import { ElementStatusBadge } from "./ApplyStatusViews.tsx";
+import type { ElementStatus } from "./applyStatus.ts";
 import { ELEMENT_KIND_LABEL, type AreaFrame as Frame } from "./placement.ts";
 import { ResizeHandle } from "./ResizeHandle.tsx";
 import type { DragHandlers } from "./useAreaDrag.ts";
 
 type AreaFrameProps = {
   frame: Frame;
+  status: ElementStatus;
   offset: Point;
   dragHandlers: DragHandlers;
   resizeHandlers: DragHandlers;
@@ -47,6 +50,7 @@ export const AreaFrame = (props: AreaFrameProps) => {
     <section
       className="area-frame"
       data-kind={frame.kind}
+      data-state={props.status.state}
       data-routes-to-internet={subnet?.routesToInternet}
       data-drop-target={props.dropTarget || undefined}
       data-dragging={props.dragging || undefined}
@@ -60,6 +64,7 @@ export const AreaFrame = (props: AreaFrameProps) => {
         </div>
         <NameField key={frame.label} label={frame.label} onRename={props.onRename} />
         <code className="area-cidr">{subnet?.cidrBlock ?? VPC_CIDR_BLOCK}</code>
+        <ElementStatusBadge status={props.status} />
         {subnet && <InternetToggle subnet={subnet} onChange={props.onRoutesToInternetChange} />}
         <div className="area-actions">
           {onPlaceHere && (

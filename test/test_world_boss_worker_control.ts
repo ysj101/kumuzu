@@ -22,6 +22,7 @@ import {
 import { REFERENCE_CONFIGURATIONS } from "../src/domain/worldBoss/referenceConfigurations.ts";
 import { WORLD_BOSS_RUNS_PATH, startRunResponseSchema } from "../src/domain/worldBoss/run.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
+import { createMemoryPrivateNetwork } from "./memory_private_network.ts";
 import { createExperimentRig } from "../src/runner/worldBoss/experimentRig.ts";
 import { awaitObservation, runProcedure } from "../src/runner/worldBoss/procedureRunner.ts";
 import type { WorldBossDependencies } from "../src/runner/worldBoss/runManager.ts";
@@ -60,6 +61,7 @@ const E3_INITIAL_HP = E3_WORKER_STOPPED.procedure.initialHp;
 
 const workerApp = (dependencies: WorldBossDependencies = worldBossDependencies()): Hono =>
   createRunnerApp({
+    privateNetwork: createMemoryPrivateNetwork(),
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => ({ reachable: true }),
     gateway: createMemoryGateway(),

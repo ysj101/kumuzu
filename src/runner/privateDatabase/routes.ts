@@ -1,0 +1,29 @@
+import { Hono } from "hono";
+import { privateDatabaseConfigurationSchema } from "../../domain/privateDatabase/configuration.ts";
+import { parseRequestBody } from "../requestBody.ts";
+import { applyConfiguration } from "./applyConfiguration.ts";
+import type { PrivateNetwork } from "./privateNetwork.ts";
+
+const HTTP_BAD_REQUEST = 400;
+
+// 二つの反映が同時に「まだ無い」と読むと、両方が作ってしまう。前の反映が終わってから次を読む
+const oneAtATime = () => {
+  const queue: { tail: Promise<unknown> } = { tail: Promise.resolve() };
+  return <Result>(operation: () => Promise<Result>): Promise<Result> => {
+    const result = queue.tail.then(() => operation());
+    queue.tail = result.catch(() => undefined);
+    return result;
+  };
+};
+
+export const createPrivateDatabaseRoutes = (network: PrivateNetwork): Hono => {
+  const app = new Hono();
+  const serialized = oneAtATime();
+  app.post("/apply", async (context) => {
+    const parsed = await parseRequestBody(context, privateDatabaseConfigurationSchema);
+    return parsed.ok
+      ? context.json(await serialized(() => applyConfiguration(network, parsed.body)))
+      : context.json({ error: parsed.error }, HTTP_BAD_REQUEST);
+  });
+  return app;
+};

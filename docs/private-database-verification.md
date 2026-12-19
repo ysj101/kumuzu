@@ -42,7 +42,7 @@ EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` �
 | `CreateVpc`（`10.0.0.0/16`） | 成功。`State` は `available` | 成功。`State` は `pending`。そのまま続けてサブネットを作れる | あり |
 | `CreateSubnet`（VPC の範囲内） | 成功 | 成功 | あり |
 | `CreateSubnet`（VPC の範囲外、`192.168.0.0/24`） | `InvalidSubnet.Range` で断られる | 同じ | あり |
-| `CreateSubnet`（既存のサブネットと重なる範囲） | `InvalidSubnet.Conflict` で断られる | 同じ | 試験なし |
+| `CreateSubnet`（既存のサブネットと重なる範囲） | `InvalidSubnet.Conflict` で断られる | 同じ | あり（#134 の反映の試験） |
 | `DescribeSubnets`（`vpc-id` で絞る） | その VPC のサブネットだけを返す | 同じ | あり |
 | `CreateInternetGateway` → `AttachInternetGateway` | 成功。`DescribeInternetGateways` の `Attachments` にその VPC が入る | 同じ | あり |
 | `CreateRouteTable` | 成功。VPC の範囲を `local` へ送る経路を最初から持つ | 同じ | あり |
@@ -53,13 +53,15 @@ EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` �
 | `DisassociateRouteTable` | 成功。以後、そのサブネットで絞っても空 | 同じ | あり |
 | `DescribeImages`（所有者 `amazon`） | Moto が持つ一覧を返す（先頭は Windows Server） | エミュレーターが持つ一覧を返す（先頭は Amazon Linux）。ID は Moto と違う | あり（試験は先頭の ID で起動する） |
 | `RunInstances`（サブネットを指定） | 成功。応答の `State` は `pending`、プライベートアドレスはサブネットの範囲内 | 同じ | あり |
-| `RunInstances`（存在しないマシンイメージの ID） | 成功 | 成功 | 試験なし |
+| `RunInstances`（存在しないマシンイメージの ID） | 成功 | 成功 | あり（#134 の反映は固定の ID で起動する） |
 | 起動直後の `DescribeInstances` | `SubnetId` と `VpcId` は指定どおり。`State` は `running` | `SubnetId` と `VpcId` は指定どおり。`State` は `pending` | あり（所属だけ） |
 | `TerminateInstances` | 成功。直後の `DescribeInstances` で `terminated` | 成功。直後は `shutting-down`。問い合わせを繰り返すと `terminated` になる | あり（`terminated` になるまで待つ） |
 | 終了したインスタンスの `DescribeInstances` | `SubnetId` と `VpcId` を残す。`subnet-id` で絞ると返る | `SubnetId` と `VpcId` が空になる。`subnet-id` で絞っても返らない | 試験なし |
 | `CreateTags`（VPC・サブネット・インターネットゲートウェイ・経路表・インスタンス） | 成功 | 同じ | あり |
 | タグで絞った `DescribeVpcs`・`DescribeSubnets`・`DescribeInternetGateways`・`DescribeRouteTables`・`DescribeInstances` | それぞれ、タグを付けた要素だけを返す。タグの無いサブネットは返らない | 同じ | あり |
-| `CreateVpc` の `TagSpecifications` | 成功。応答にタグが入る | 同じ | 試験なし |
+| `CreateVpc`・`CreateSubnet`・`CreateInternetGateway`・`CreateRouteTable`・`RunInstances` の `TagSpecifications` | 成功。応答にタグが入る | 同じ | あり（#134 の反映の試験） |
+| `tag-key` で絞った `DescribeVpcs`・`DescribeSubnets`・`DescribeInternetGateways`・`DescribeRouteTables`・`DescribeInstances` | そのキーのタグを持つ要素だけを返す。終了したインスタンスも返る | 同じ | あり（#134 の反映の試験） |
+| 経路表を関連付けたままのサブネットの `DeleteSubnet` | 成功。経路表には消えたサブネットへの関連付けが残る | 成功。関連付けも消える | 試験なし |
 | 終了していないインスタンスがあるサブネットの `DeleteSubnet` | 成功（サブネットが消える） | `DependencyViolation` で断られる | 試験なし |
 | サブネットが残っている VPC の `DeleteVpc` | `DependencyViolation` で断られる | 同じ | 試験なし |
 | 既定の VPC | `172.31.0.0/16` の既定の VPC がある | 同じ | 試験なし |
@@ -71,12 +73,13 @@ EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` �
 - **状態が変わる速さが違う。** エミュレーターは VPC を `pending`、起動直後のインスタンスを `pending`、終了直後を `shutting-down` で返す。Moto はすぐに `available`・`running`・`terminated` を返す。反映（#134）は、VPC が `pending` のままでも続けてよい（両方でサブネットを作れた）。片付けはインスタンスが `terminated` になるまで待つ
 - **終了したインスタンスの所属が違う。** Moto は終了後も所属を返し、エミュレーターは消す。読み戻し（#135）で終了したインスタンスを状態で除かないと、Moto でだけ終了したサーバーがサブネットに残って見える。状態で絞る `instance-state-name` は確かめていない
 - **消す順序の厳しさが違う。** エミュレーターは、終了していないインスタンスのあるサブネットを消させない。Moto は消す。Moto で通る後始末がエミュレーターで落ちることがあるので、後始末の順序はエミュレーターで確かめる
-- **マシンイメージの一覧が違う。** 両方に共通の ID は無い。どちらも存在しない ID で起動できた。`DescribeImages` で選ぶか、固定の ID を使うかは #134 で決める
+- **マシンイメージの一覧が違う。** 両方に共通の ID は無い。どちらも存在しない ID で起動できた。反映（#134）は固定の ID で起動する（`plans/feat-private-database-apply.md`）
 - **インターネットへの経路の読み方は同じ。** サブネットで絞った `DescribeRouteTables` に `0.0.0.0/0` → インターネットゲートウェイの経路があれば、そのサブネットはインターネットへ出られる。空なら明示の関連付けが無い。AWS の仕様では、そのサブネットはメイン経路表を使う。ここで確かめたのは、メイン経路表が `local` の経路だけを持つことまで。kumuzu がメイン経路表に経路を足さない限り、空は「経路なし」と読める
+
+本物のブラウザの Worker での EC2 の呼び出しは、#134 のブラウザ試験（`test/browser/test_private_database.ts`）が構成を反映して確かめている。
 
 ## 確認していないこと
 
-- 本物のブラウザの Worker での EC2 の呼び出し。試験は、同じ配布物と `bridge.py` を Node の Pyodide に読み込んで行った。Worker 側の変更はサービス一覧に `ec2` を加えたことだけ
 - ターミナルの 1 行表示での EC2 の見え方（コードからは、操作名は本文の `Action` から出て、対象は空になると読める。推測）
 - 誤った署名での EC2 の呼び出しの拒否
 - 状態で絞る `DescribeInstances`（`instance-state-name`）

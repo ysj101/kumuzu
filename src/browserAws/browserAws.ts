@@ -4,6 +4,7 @@ import { SQSClient } from "@aws-sdk/client-sqs";
 import type { EmulatorHealth } from "../emulator/health.ts";
 import { BROWSER_MOTO_BACKEND } from "../runner/awsBackend.ts";
 import type { MessagingGateway } from "../runner/messagingGateway.ts";
+import type { PrivateNetwork } from "../runner/privateDatabase/privateNetwork.ts";
 import { createSdkGateway } from "../runner/sdkGateway.ts";
 import { createSdkWorldBossStore } from "../runner/worldBoss/sdkWorldBossStore.ts";
 import type { WorldBossStore } from "../runner/worldBoss/worldBossStore.ts";
@@ -17,6 +18,7 @@ export type BrowserAws = {
   checkHealth: () => Promise<EmulatorHealth>;
   gateway: MessagingGateway;
   store: WorldBossStore;
+  privateNetwork: PrivateNetwork;
 };
 
 export const healthOfWorkerState = (state: AwsWorkerState): EmulatorHealth => {
@@ -63,6 +65,49 @@ const followingWorker = (gatewayOf: () => MessagingGateway): MessagingGateway =>
   deleteQueue: (queueUrl) => gatewayOf().deleteQueue(queueUrl),
 });
 
+// EC2 の SDK は大きく、使うお題が限られるので、最初に反映するときに読み込む。ほかのお題の読み込みを重くしない
+const loadedOnFirstUse = (load: () => Promise<PrivateNetwork>): PrivateNetwork => {
+  const loading: { network: Promise<PrivateNetwork> | null } = { network: null };
+  const loaded = () =>
+    (loading.network ??= load().catch((error: unknown) => {
+      loading.network = null;
+      throw error;
+    }));
+  const forward =
+    <Args extends unknown[], Result>(
+      pick: (network: PrivateNetwork) => (...args: Args) => Promise<Result>,
+    ) =>
+    async (...args: Args): Promise<Result> =>
+      pick(await loaded())(...args);
+  return {
+    observe: forward((network) => network.observe),
+    createVpc: forward((network) => network.createVpc),
+    createSubnet: forward((network) => network.createSubnet),
+    createInternetGateway: forward((network) => network.createInternetGateway),
+    attachInternetGateway: forward((network) => network.attachInternetGateway),
+    createRouteTable: forward((network) => network.createRouteTable),
+    addInternetRoute: forward((network) => network.addInternetRoute),
+    associateRouteTable: forward((network) => network.associateRouteTable),
+    disassociateRouteTable: forward((network) => network.disassociateRouteTable),
+    terminateInstance: forward((network) => network.terminateInstance),
+    deleteSubnet: forward((network) => network.deleteSubnet),
+    runInstance: forward((network) => network.runInstance),
+  };
+};
+
+const loadPrivateNetwork = async (
+  checkHealth: BrowserAws["checkHealth"],
+  send: SendToAws,
+): Promise<PrivateNetwork> => {
+  const { createSdkPrivateNetwork } =
+    await import("../runner/privateDatabase/sdkPrivateNetwork.ts");
+  return createSdkPrivateNetwork({
+    checkHealth,
+    backend: BROWSER_MOTO_BACKEND,
+    clientConfig: async () => browserAwsClientConfig("ec2", send),
+  });
+};
+
 // 再試行で Worker を作り直しても、実行部を組み立て直さずに済むよう、そのときの Worker へ渡す
 export const createBrowserAws = (
   currentClient: () => AwsWorkerClient,
@@ -91,5 +136,6 @@ export const createBrowserAws = (
       openClient: async () => new DynamoDBClient(browserAwsClientConfig("dynamodb", send)),
       pause,
     }),
+    privateNetwork: loadedOnFirstUse(() => loadPrivateNetwork(checkHealth, send)),
   };
 };

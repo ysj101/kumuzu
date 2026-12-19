@@ -6,6 +6,7 @@ import { runnerHealthSchema } from "../src/domain/runnerHealth.ts";
 import type { EmulatorHealth } from "../src/emulator/health.ts";
 import { applyResultSchema } from "../src/domain/orders/applyResult.ts";
 import { createRunnerApp } from "../src/runner/app.ts";
+import { createMemoryPrivateNetwork } from "./memory_private_network.ts";
 import { runHistorySchema, runRecordSchema } from "../src/domain/orders/runRecord.ts";
 import { FAN_OUT_DESIGN, ORDERS_TOPIC, SHIPPING_QUEUE } from "./design_fixtures.ts";
 import { createMemoryGateway } from "./memory_gateway.ts";
@@ -14,6 +15,7 @@ import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 
 const appWithEmulator = (health: EmulatorHealth) =>
   createRunnerApp({
+    privateNetwork: createMemoryPrivateNetwork(),
     backend: LOCAL_EMULATOR_BACKEND,
     checkEmulatorHealth: async () => health,
     gateway: createMemoryGateway(),

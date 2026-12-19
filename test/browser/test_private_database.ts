@@ -126,6 +126,46 @@ test("VPC を動かすと中身も動き、サブネットの外への配置は�
   });
 });
 
+const APPLY_TIMEOUT_MS = 180_000;
+
+const waitUntilAvailable = (element: Locator) =>
+  element.locator('.apply-status[data-state="available"]').waitFor({ timeout: APPLY_TIMEOUT_MS });
+
+test("置いた構成をブラウザ内の Moto へ反映すると要素が利用可能になり、EC2 を移すと作り直したことを示す", async () => {
+  await inBrowser("private-database-apply", async ({ page, origin }) => {
+    const { area, palette, canvas } = await openAreaCanvas(page, origin);
+    await dragTo(page, palette("VPC"), pointIn(await boxOf(canvas), 0.4, 0.3));
+    const vpc = area.getByRole("region", { name: "VPC vpc-1" });
+    await dragTo(page, palette("サブネット"), pointIn(await boxOf(vpc), 0.25, 0.6));
+    await dragTo(page, palette("サブネット"), pointIn(await boxOf(vpc), 0.75, 0.6));
+    const publicSubnet = area.getByRole("region", { name: "サブネット subnet-1" });
+    const privateSubnet = area.getByRole("region", { name: "サブネット subnet-2" });
+    await dragTo(page, palette("EC2 インスタンス"), pointIn(await boxOf(publicSubnet), 0.5, 0.6));
+    await dragTo(page, palette("EC2 インスタンス"), pointIn(await boxOf(privateSubnet), 0.5, 0.6));
+    await publicSubnet.getByRole("checkbox", { name: "インターネットへつなぐ" }).check();
+    const web = area.getByRole("article", { name: "EC2 インスタンス server-1" });
+    const database = area.getByRole("article", { name: "EC2 インスタンス server-2" });
+
+    for (const element of [vpc, publicSubnet, privateSubnet, web, database]) {
+      await waitUntilAvailable(element);
+      assert.equal(await element.locator(".apply-status").innerText(), "利用可能");
+    }
+    const progress = area.getByRole("status", { name: "エミュレーターへの反映" });
+    await progress.getByText(/エミュレーター(へ反映しました|は図のとおりです)/).waitFor();
+    const firstInstance = await web.locator(".apply-status").getAttribute("title");
+    assert.match(firstInstance ?? "", /^i-/);
+
+    await dragTo(page, web.locator(".node-handle"), pointIn(await boxOf(privateSubnet), 0.2, 0.7));
+
+    await web.getByText("入れ替え済み").waitFor({ timeout: APPLY_TIMEOUT_MS });
+    const replacement = await web.locator(".apply-status").getAttribute("title");
+    assert.ok(replacement?.includes(`${firstInstance} を終了して`), replacement ?? "");
+    await progress.getByText("反映の手順").click();
+    await progress.getByText(/server-1」はサブネットを移せないので、前のインスタンス/).waitFor();
+    assert.equal(await database.locator(".apply-status").innerText(), "利用可能");
+  });
+});
+
 const VPC_GROWTH: Point = { x: 200, y: 120 };
 const FAR_TOP_LEFT: Point = { x: 0, y: 0 };
 const KEYBOARD_STEP_PX = 16;

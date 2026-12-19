@@ -4,6 +4,7 @@ import type { EmulatorHealth } from "../emulator/health.ts";
 import { createRunnerApp } from "./app.ts";
 import type { AwsBackend } from "./awsBackend.ts";
 import type { MessagingGateway } from "./messagingGateway.ts";
+import type { PrivateNetwork } from "./privateDatabase/privateNetwork.ts";
 import { createAsyncPath, repeatingCycles } from "./worldBoss/asyncPath.ts";
 import { createExperimentRig } from "./worldBoss/experimentRig.ts";
 import { createObservationRecorder } from "./worldBoss/observationRecorder.ts";
@@ -17,6 +18,7 @@ export type RunnerHost = {
   checkHealth: () => Promise<EmulatorHealth>;
   gateway: MessagingGateway;
   store: WorldBossStore;
+  privateNetwork: PrivateNetwork;
   pause: (durationMs: number) => Promise<void>;
   issueRunId: () => RunId;
   now: () => Date;
@@ -50,4 +52,5 @@ export const composeRunnerApp = (host: RunnerHost): Hono =>
     gateway: host.gateway,
     now: host.now,
     worldBoss: composeWorldBossDependencies(host),
+    privateNetwork: host.privateNetwork,
   });
