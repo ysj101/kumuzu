@@ -1,0 +1,187 @@
+import {
+  isEc2Instance,
+  type PrivateDatabaseConfiguration,
+} from "../../domain/privateDatabase/configuration.ts";
+import type { LocatedServer } from "../../domain/privateDatabase/readBack.ts";
+import { RunIcon } from "../RunIcon.tsx";
+import {
+  applyFailureOf,
+  configurationVersionOf,
+  labelIn,
+  serverFactsOf,
+  type ReadBackRecord,
+  type ServerFact,
+} from "./readBackHistory.ts";
+import type { ReadBackHistory } from "./useReadBackHistory.ts";
+
+const Evidence = ({ readBack }: { readBack: LocatedServer }) => {
+  const { routeTable, internetRoute } = readBack;
+  const table = <code>{routeTable.resourceId}</code>;
+  const where =
+    routeTable.association === "subnet" ? (
+      <>サブネットに関連付けた経路表 {table} に、</>
+    ) : (
+      <>サブネットに関連付けた経路表は無いので、VPC のメイン経路表 {table} を使う。その経路表に、</>
+    );
+  return (
+    <>
+      {where}
+      {internetRoute.present ? (
+        <>
+          0.0.0.0/0 → <code>{internetRoute.internetGatewayResourceId}</code> がある
+        </>
+      ) : (
+        "0.0.0.0/0 の経路は無い"
+      )}
+    </>
+  );
+};
+
+const ServerFactView = ({
+  fact,
+  configuration,
+}: {
+  fact: ServerFact;
+  configuration: PrivateDatabaseConfiguration;
+}) => {
+  const { readBack } = fact;
+  if (readBack.status === "unread") {
+    return (
+      <li className="read-back-server" data-route="unread" aria-label={fact.label}>
+        <p className="read-back-server-head">
+          <strong>{fact.label}</strong>
+        </p>
+        <p className="fact fact-failed">読み戻せませんでした：{readBack.reason}</p>
+      </li>
+    );
+  }
+  const route = readBack.internetRoute.present ? "present" : "absent";
+  return (
+    <li className="read-back-server" data-route={route} aria-label={fact.label}>
+      <p className="read-back-server-head">
+        <strong>{fact.label}</strong>
+        <code>{readBack.instanceResourceId}</code>
+      </p>
+      <dl className="read-back-facts">
+        <div>
+          <dt>所属サブネット</dt>
+          <dd className="read-back-subnet">
+            {labelIn(configuration, readBack.subnet.elementId)}{" "}
+            <code>{readBack.subnet.resourceId}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>0.0.0.0/0 → インターネットゲートウェイ</dt>
+          <dd className="read-back-route">{readBack.internetRoute.present ? "あり" : "なし"}</dd>
+        </div>
+        <div>
+          <dt>根拠</dt>
+          <dd className="read-back-evidence">
+            <Evidence readBack={readBack} />
+          </dd>
+        </div>
+      </dl>
+    </li>
+  );
+};
+
+const ReadBackEntry = ({ record, current }: { record: ReadBackRecord; current: boolean }) => {
+  const applyFailure = applyFailureOf(record);
+  return (
+    <li
+      className="read-back-entry"
+      data-current={current || undefined}
+      aria-label={`${record.order} 回目の結果（構成 ${record.version}）`}
+    >
+      <p className="read-back-entry-head">
+        <span className="read-back-version">構成 {record.version}</span>
+        <span>{current ? "今の構成" : "前の構成"}</span>
+        <span className="read-back-order">{record.order} 回目</span>
+      </p>
+      {applyFailure !== null && (
+        <p className="fact fact-failed">反映が終わりませんでした：{applyFailure}</p>
+      )}
+      <ul className="read-back-servers">
+        {serverFactsOf(record).map((fact) => (
+          <ServerFactView key={fact.elementId} fact={fact} configuration={record.configuration} />
+        ))}
+      </ul>
+    </li>
+  );
+};
+
+const unavailableReasonOf = (
+  configuration: PrivateDatabaseConfiguration,
+  environmentReady: boolean,
+): string | null => {
+  if (!configuration.elements.some(isEc2Instance)) {
+    return "EC2 インスタンスを置くと調べられます";
+  }
+  return environmentReady ? null : "実行環境の準備ができると調べられます";
+};
+
+type ReadBackPanelProps = {
+  configuration: PrivateDatabaseConfiguration;
+  history: ReadBackHistory;
+  environmentReady: boolean;
+};
+
+// 経路表を読み戻すだけで、通信は流さない。届くかどうかを推測して示さない
+export const ReadBackPanel = ({ configuration, history, environmentReady }: ReadBackPanelProps) => {
+  const { records, reading, requestError, readBack } = history;
+  const currentVersion = configurationVersionOf(records, configuration);
+  const unavailable = unavailableReasonOf(configuration, environmentReady);
+  const readCurrent = records.some(({ version }) => version === currentVersion);
+  return (
+    <section className="run-area read-back-area" aria-label="所属と経路">
+      <section className="run-section" aria-labelledby="read-back-heading">
+        <h2 id="read-back-heading">
+          <RunIcon name="observe" />
+          所属と経路を調べる
+        </h2>
+        <p className="hint">
+          構成を反映してから、エミュレーターが持つ各サーバーの所属サブネットと経路表を読み戻します。通信は流さないので、届くかどうかは示しません。
+        </p>
+        {unavailable === null && (
+          <p className="read-back-current">
+            今の構成は<strong>構成 {currentVersion}</strong>
+            {readCurrent ? "" : "（まだ調べていません）"}
+          </p>
+        )}
+        <button
+          type="button"
+          className="primary"
+          disabled={unavailable !== null || reading}
+          onClick={() => void readBack(configuration)}
+        >
+          {reading ? "調べています…" : "調べる"}
+        </button>
+        {unavailable !== null && <p className="hint">{unavailable}</p>}
+        {requestError !== null && (
+          <p className="refusal" role="alert">
+            <span>調べられませんでした：{requestError}</span>
+          </p>
+        )}
+      </section>
+      <section className="run-section" aria-labelledby="read-back-history-heading">
+        <h2 id="read-back-history-heading">
+          <RunIcon name="history" />
+          調べた結果
+        </h2>
+        {records.length === 0 ? (
+          <p className="hint">結果を新しい順に並べ、どの構成で調べたかを付けます。</p>
+        ) : (
+          <ol className="read-back-list" reversed>
+            {records.toReversed().map((record) => (
+              <ReadBackEntry
+                key={record.order}
+                record={record}
+                current={record.version === currentVersion}
+              />
+            ))}
+          </ol>
+        )}
+      </section>
+    </section>
+  );
+};

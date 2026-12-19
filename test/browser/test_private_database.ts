@@ -3,48 +3,29 @@ import { test } from "node:test";
 import type { Locator, Page } from "playwright";
 import type { Point } from "../../src/web/design/geometry.ts";
 import { inBrowser, useBrowserSession } from "./browser_harness.ts";
+import {
+  areaCanvasOf,
+  boxOf,
+  dragTo,
+  entryOf,
+  isInside,
+  openChallengeFromPicker,
+  placeWebAndDatabase,
+  pointIn,
+  readBack,
+  readBackPanelOf,
+  serverFactIn,
+  type Box,
+} from "./private_database_page.ts";
 
 useBrowserSession();
-
-type Box = { x: number; y: number; width: number; height: number };
 
 const PRIVATE_DATABASE_PATH = "/challenges/private-database/?mode=browser";
 const VPC_MOVE: Point = { x: 60, y: 90 };
 
-const boxOf = async (element: Locator): Promise<Box> => {
-  const box = await element.boundingBox();
-  assert.ok(box, "要素が画面にありません");
-  return box;
-};
-
-const pointIn = (box: Box, ratioX: number, ratioY: number): Point => ({
-  x: box.x + box.width * ratioX,
-  y: box.y + box.height * ratioY,
-});
-
-const isInside = (inner: Box, outer: Box): boolean =>
-  inner.x >= outer.x &&
-  inner.y >= outer.y &&
-  inner.x + inner.width <= outer.x + outer.width &&
-  inner.y + inner.height <= outer.y + outer.height;
-
-const dragTo = async (page: Page, from: Locator, to: Point): Promise<void> => {
-  const start = pointIn(await boxOf(from), 0.5, 0.5);
-  await page.mouse.move(start.x, start.y);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 8 });
-  await page.mouse.up();
-};
-
 const openAreaCanvas = async (page: Page, origin: string) => {
   await page.goto(origin + PRIVATE_DATABASE_PATH);
-  await page.getByRole("heading", { name: "注文データベースをインターネットから隠す" }).waitFor();
-  const area = page.getByRole("region", { name: "構成" });
-  return {
-    area,
-    palette: (name: string) => area.getByRole("button", { name, exact: true }),
-    canvas: area.locator(".canvas"),
-  };
+  return areaCanvasOf(page);
 };
 
 test("VPC にサブネット二つ、各サブネットに EC2 を置き、片方だけインターネットへつなぐ", async () => {
@@ -133,18 +114,12 @@ const waitUntilAvailable = (element: Locator) =>
 
 test("置いた構成をブラウザ内の Moto へ反映すると要素が利用可能になり、EC2 を移すと作り直したことを示す", async () => {
   await inBrowser("private-database-apply", async ({ page, origin }) => {
-    const { area, palette, canvas } = await openAreaCanvas(page, origin);
-    await dragTo(page, palette("VPC"), pointIn(await boxOf(canvas), 0.4, 0.3));
-    const vpc = area.getByRole("region", { name: "VPC vpc-1" });
-    await dragTo(page, palette("サブネット"), pointIn(await boxOf(vpc), 0.25, 0.6));
-    await dragTo(page, palette("サブネット"), pointIn(await boxOf(vpc), 0.75, 0.6));
-    const publicSubnet = area.getByRole("region", { name: "サブネット subnet-1" });
-    const privateSubnet = area.getByRole("region", { name: "サブネット subnet-2" });
-    await dragTo(page, palette("EC2 インスタンス"), pointIn(await boxOf(publicSubnet), 0.5, 0.6));
-    await dragTo(page, palette("EC2 インスタンス"), pointIn(await boxOf(privateSubnet), 0.5, 0.6));
-    await publicSubnet.getByRole("checkbox", { name: "インターネットへつなぐ" }).check();
-    const web = area.getByRole("article", { name: "EC2 インスタンス server-1" });
-    const database = area.getByRole("article", { name: "EC2 インスタンス server-2" });
+    const canvas = await openAreaCanvas(page, origin);
+    const { area } = canvas;
+    const { vpc, publicSubnet, privateSubnet, web, database } = await placeWebAndDatabase(
+      page,
+      canvas,
+    );
 
     for (const element of [vpc, publicSubnet, privateSubnet, web, database]) {
       await waitUntilAvailable(element);
@@ -218,11 +193,86 @@ test("枠の角で大きさを変えられ、中身より小さくも、所属�
   });
 });
 
-test("お題の一覧には出さず、注文配送と世界ボス戦の画面は今までどおり開ける", async () => {
+test("調べると、経路を関連付けたサブネットの Web サーバーは経路あり、データベースは経路なしと根拠つきで出て、移して調べ直すと前の結果は前の構成に付いたまま残る", async () => {
+  await inBrowser("private-database-read-back", async ({ page, origin }) => {
+    const canvas = await openAreaCanvas(page, origin);
+    const panel = readBackPanelOf(page);
+    await panel
+      .getByText(/経路表を読み戻します。通信は流さないので、届くかどうかは示しません/)
+      .waitFor();
+    assert.equal(await panel.getByRole("button", { name: "調べる" }).isDisabled(), true);
+    const { publicSubnet, database } = await placeWebAndDatabase(page, canvas);
+
+    const first = await readBack(panel);
+
+    const web = await serverFactIn(first, "server-1");
+    const privateDatabase = await serverFactIn(first, "server-2");
+    assert.match(web.subnet, /^subnet-1 subnet-/);
+    assert.equal(web.route, "あり");
+    assert.match(web.evidence, /関連付けた経路表 rtb-\S+ に、0\.0\.0\.0\/0 → igw-\S+ がある/);
+    assert.match(privateDatabase.subnet, /^subnet-2 subnet-/);
+    assert.equal(privateDatabase.route, "なし");
+    assert.match(
+      privateDatabase.evidence,
+      /メイン経路表 rtb-\S+ を使う。その経路表に、0\.0\.0\.0\/0 の経路は無い/,
+    );
+    assert.match((await first.getAttribute("aria-label")) ?? "", /構成 1/);
+
+    await dragTo(
+      page,
+      database.locator(".node-handle"),
+      pointIn(await boxOf(publicSubnet), 0.8, 0.75),
+    );
+    await panel.getByText("今の構成は構成 2（まだ調べていません）").waitFor();
+    await entryOf(panel, 1).getByText("前の構成").waitFor();
+    const second = await readBack(panel);
+
+    const movedDatabase = await serverFactIn(second, "server-2");
+    assert.match(movedDatabase.subnet, /^subnet-1 subnet-/);
+    assert.equal(movedDatabase.route, "あり");
+    assert.equal(movedDatabase.evidence, web.evidence);
+    assert.match((await second.getAttribute("aria-label")) ?? "", /構成 2/);
+    await second.getByText("今の構成").waitFor();
+    const previous = entryOf(panel, 1);
+    assert.match((await previous.getAttribute("aria-label")) ?? "", /構成 1/);
+    await previous.getByText("前の構成").waitFor();
+    assert.deepEqual(await serverFactIn(previous, "server-2"), privateDatabase);
+  });
+});
+
+test("追加要件のとおり、管理画面のサーバーをデータベースと同じサブネットに足して調べると、両方が同じ結果になる", async () => {
+  await inBrowser("private-database-follow-up", async ({ page, origin }) => {
+    const canvas = await openAreaCanvas(page, origin);
+    const followUp = page.getByText(/管理画面のサーバーを足し/);
+    assert.equal(await followUp.isVisible(), false);
+    await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
+    await followUp.waitFor();
+    const { privateSubnet } = await placeWebAndDatabase(page, canvas);
+    await dragTo(
+      page,
+      canvas.palette("EC2 インスタンス"),
+      pointIn(await boxOf(privateSubnet), 0.85, 0.75),
+    );
+    await canvas.area.getByText("VPC 1 / サブネット 2 / EC2 インスタンス 3").waitFor();
+
+    const entry = await readBack(readBackPanelOf(page));
+
+    const database = await serverFactIn(entry, "server-2");
+    const admin = await serverFactIn(entry, "server-3");
+    assert.equal(database.route, "なし");
+    assert.deepEqual(admin, database);
+    assert.equal((await serverFactIn(entry, "server-1")).route, "あり");
+  });
+});
+
+test("お題の一覧から開け、注文配送と世界ボス戦の画面も今までどおり開ける", async () => {
   await inBrowser("private-database-picker", async ({ page, origin }) => {
     await page.goto(origin + "/?mode=browser");
     await page.getByRole("heading", { name: "収録お題" }).waitFor();
-    assert.equal(await page.getByText("注文データベースをインターネットから隠す").count(), 0);
+    await openChallengeFromPicker(page);
+    assert.equal(new URL(page.url()).pathname, "/challenges/private-database/");
+    await readBackPanelOf(page).waitFor();
+    await page.getByRole("button", { name: "お題を選び直す" }).click();
     await page.getByRole("button", { name: /注文を配送担当/ }).click();
     await page
       .getByRole("region", { name: "構成" })

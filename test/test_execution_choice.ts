@@ -41,6 +41,8 @@ test("収録お題は、ローカルでもブラウザ内でも実行できる",
   assert.equal(unsupportedReasonOf("local", "worldBoss"), null);
   assert.equal(unsupportedReasonOf("browser", "design"), null);
   assert.equal(unsupportedReasonOf("browser", "worldBoss"), null);
+  assert.equal(unsupportedReasonOf("local", "privateDatabase"), null);
+  assert.equal(unsupportedReasonOf("browser", "privateDatabase"), null);
 });
 
 test("Worker の状態を、画面の状態と実行部の到達性に写す", () => {

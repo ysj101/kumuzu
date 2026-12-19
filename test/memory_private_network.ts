@@ -5,6 +5,7 @@ import type {
   ObservedSubnet,
   ObservedVpc,
   PrivateNetwork,
+  RouteTableReading,
 } from "../src/runner/privateDatabase/privateNetwork.ts";
 
 type MemoryInstance = {
@@ -69,6 +70,33 @@ const observedOf = (state: MemoryNetworkState): ObservedNetwork => ({
       state: "live",
     })),
 });
+
+// AWS は VPC ごとにメイン経路表を作る。メモリ内では状態に持たず、VPC の ID から決まる ID で返す
+export const mainRouteTableIdOf = (vpcResourceId: string): string => `rtb-main-${vpcResourceId}`;
+
+const routeTablesOf = (
+  state: MemoryNetworkState,
+  vpcResourceIds: string[],
+): RouteTableReading[] => [
+  ...state.vpcs
+    .filter(({ resourceId }) => vpcResourceIds.includes(resourceId))
+    .map(({ resourceId }) => ({
+      resourceId: mainRouteTableIdOf(resourceId),
+      vpcResourceId: resourceId,
+      main: true,
+      associatedSubnetResourceIds: [],
+      internetGatewayResourceIds: [],
+    })),
+  ...state.routeTables
+    .filter(({ vpcResourceId }) => vpcResourceIds.includes(vpcResourceId))
+    .map(({ resourceId, vpcResourceId, associations, internetGatewayResourceIds }) => ({
+      resourceId,
+      vpcResourceId,
+      main: false,
+      associatedSubnetResourceIds: associations.map(({ subnetResourceId }) => subnetResourceId),
+      internetGatewayResourceIds: [...internetGatewayResourceIds],
+    })),
+];
 
 // AWS Emulator の厳しい方に合わせる。終了していないインスタンスのあるサブネットは消せない
 const operationsOn = (state: MemoryNetworkState, issueId: (prefix: string) => string) => ({
@@ -209,6 +237,7 @@ export const createMemoryPrivateNetwork = (
   };
   return {
     observe: async () => observedOf(state),
+    readRouteTables: async (vpcResourceIds) => routeTablesOf(state, vpcResourceIds),
     createVpc: (elementId) => changing("createVpc", () => operations.createVpc(elementId)),
     createSubnet: (elementId, vpcResourceId, cidrBlock) =>
       changing("createSubnet", () => operations.createSubnet(elementId, vpcResourceId, cidrBlock)),

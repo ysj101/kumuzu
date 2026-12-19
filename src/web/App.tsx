@@ -31,6 +31,7 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
       onOpen={(challenge) => onOpen({ screen: "design", challenge, followUp: false })}
       onStartGuide={() => onOpen({ screen: "ordersGuide" })}
       onOpenWorldBoss={() => onOpen({ screen: "worldBoss", advanced: false })}
+      onOpenPrivateDatabase={() => onOpen({ screen: "privateDatabase" })}
     />
   ) : (
     <Workbench

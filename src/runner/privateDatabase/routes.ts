@@ -3,6 +3,7 @@ import { privateDatabaseConfigurationSchema } from "../../domain/privateDatabase
 import { parseRequestBody } from "../requestBody.ts";
 import { applyConfiguration } from "./applyConfiguration.ts";
 import type { PrivateNetwork } from "./privateNetwork.ts";
+import { readBackConfiguration } from "./readBackConfiguration.ts";
 
 const HTTP_BAD_REQUEST = 400;
 
@@ -23,6 +24,13 @@ export const createPrivateDatabaseRoutes = (network: PrivateNetwork): Hono => {
     const parsed = await parseRequestBody(context, privateDatabaseConfigurationSchema);
     return parsed.ok
       ? context.json(await serialized(() => applyConfiguration(network, parsed.body)))
+      : context.json({ error: parsed.error }, HTTP_BAD_REQUEST);
+  });
+  // 反映と読み戻しを同じ順番に入れる。間に別の反映が入ると、読んだ中身が送られた構成と食い違う
+  app.post("/read-back", async (context) => {
+    const parsed = await parseRequestBody(context, privateDatabaseConfigurationSchema);
+    return parsed.ok
+      ? context.json(await serialized(() => readBackConfiguration(network, parsed.body)))
       : context.json({ error: parsed.error }, HTTP_BAD_REQUEST);
   });
   return app;

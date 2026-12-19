@@ -21,6 +21,7 @@ import {
   type Instance,
   type InternetGateway,
   type ResourceType,
+  type Route,
   type RouteTable,
   type Subnet,
   type Tag,
@@ -38,6 +39,7 @@ import {
   type ObservedSubnet,
   type ObservedVpc,
   type PrivateNetwork,
+  type RouteTableReading,
 } from "./privateNetwork.ts";
 
 // お題が見るのは置き場所と経路だけで、イメージは使わない。二つの実行環境に共通のイメージは無いが、
@@ -92,20 +94,43 @@ const observedInternetGateway = (
   ),
 });
 
+const internetGatewayResourceIdsOf = (routes: Route[] | undefined): string[] =>
+  (routes ?? []).flatMap(({ DestinationCidrBlock, GatewayId }) =>
+    DestinationCidrBlock === INTERNET_CIDR_BLOCK && GatewayId !== undefined ? [GatewayId] : [],
+  );
+
 const observedRouteTable = (routeTable: RouteTable, elementId: string): ObservedRouteTable => ({
   resourceId: required(routeTable.RouteTableId, "RouteTableId"),
   elementId,
   vpcResourceId: required(routeTable.VpcId, "VpcId"),
-  internetGatewayResourceIds: (routeTable.Routes ?? []).flatMap(
-    ({ DestinationCidrBlock, GatewayId }) =>
-      DestinationCidrBlock === INTERNET_CIDR_BLOCK && GatewayId !== undefined ? [GatewayId] : [],
-  ),
+  internetGatewayResourceIds: internetGatewayResourceIdsOf(routeTable.Routes),
   associations: (routeTable.Associations ?? []).flatMap(({ RouteTableAssociationId, SubnetId }) =>
     RouteTableAssociationId === undefined || SubnetId === undefined
       ? []
       : [{ associationId: RouteTableAssociationId, subnetResourceId: SubnetId }],
   ),
 });
+
+const routeTableReading = (routeTable: RouteTable): RouteTableReading => ({
+  resourceId: required(routeTable.RouteTableId, "RouteTableId"),
+  vpcResourceId: required(routeTable.VpcId, "VpcId"),
+  main: (routeTable.Associations ?? []).some(({ Main }) => Main === true),
+  associatedSubnetResourceIds: (routeTable.Associations ?? []).flatMap(({ SubnetId }) =>
+    SubnetId === undefined ? [] : [SubnetId],
+  ),
+  internetGatewayResourceIds: internetGatewayResourceIdsOf(routeTable.Routes),
+});
+
+const readRouteTables = async (
+  client: EC2Client,
+  vpcResourceIds: string[],
+): Promise<RouteTableReading[]> => {
+  if (vpcResourceIds.length === 0) return [];
+  const { RouteTables = [] } = await client.send(
+    new DescribeRouteTablesCommand({ Filters: [{ Name: "vpc-id", Values: vpcResourceIds }] }),
+  );
+  return RouteTables.map(routeTableReading);
+};
 
 // 終了したものは除く。AWS Emulator は終了したインスタンスの所属を空にし、Moto は残すので、そのまま扱うと環境で結果が変わる
 const observedInstances = (instances: Instance[]): ObservedInstance[] =>
@@ -140,6 +165,7 @@ const observe = async (client: EC2Client): Promise<ObservedNetwork> => {
 
 const operations = (client: EC2Client): PrivateNetwork => ({
   observe: () => observe(client),
+  readRouteTables: (vpcResourceIds) => readRouteTables(client, vpcResourceIds),
   createVpc: async (elementId, cidrBlock) => {
     const { Vpc } = await client.send(
       new CreateVpcCommand({ CidrBlock: cidrBlock, TagSpecifications: taggedAs("vpc", elementId) }),
@@ -251,6 +277,7 @@ export const createSdkPrivateNetwork = ({
     });
   return {
     observe: () => run((network) => network.observe()),
+    readRouteTables: (vpcResourceIds) => run((network) => network.readRouteTables(vpcResourceIds)),
     createVpc: (elementId, cidrBlock) => run((network) => network.createVpc(elementId, cidrBlock)),
     createSubnet: (elementId, vpcResourceId, cidrBlock) =>
       run((network) => network.createSubnet(elementId, vpcResourceId, cidrBlock)),
