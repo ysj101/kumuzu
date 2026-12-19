@@ -28,16 +28,14 @@ test("狭い画面でデモを試して収録お題から、設計画面に進�
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openInBrowserMode(scene);
     const demo = page.getByRole("button", { name: /デモ再生/ });
-    const hint = demo.getByText("デモでメッセージを流す");
-    await hint.waitFor();
+    assert.doesNotMatch(await demo.innerText(), /デモでメッセージを流す|もう一度流す/);
     const height = await demo.evaluate((el) => el.getBoundingClientRect().height);
     await demo.click();
-    await hint.waitFor({ state: "hidden" });
-    assert.doesNotMatch(await demo.innerText(), /もう一度流す/);
+    assert.doesNotMatch(await demo.innerText(), /デモでメッセージを流す|もう一度流す/);
     assert.equal(await demo.evaluate((el) => el.getBoundingClientRect().height), height);
     await demo.click();
     await page.getByText(/デモ 2回目/).waitFor({ state: "attached" });
-    assert.doesNotMatch(await demo.innerText(), /もう一度流す/);
+    assert.doesNotMatch(await demo.innerText(), /デモでメッセージを流す|もう一度流す/);
     await page.getByRole("button", { name: "お題を選ぶ" }).click();
     assert.equal(
       await page

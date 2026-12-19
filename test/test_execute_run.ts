@@ -79,6 +79,7 @@ test("トピック経由で届いたメッセージは、発行時の ID と結�
 
   assert.equal(published.outcome.status, "accepted");
   assert.equal(audit.outcome.status, "received");
+  assert.equal(audit.outcome.messages[0]?.deliveredBy?.connectionId, "conn0002");
   assert.equal(
     audit.outcome.messages[0]?.deliveredBy?.publishedMessageId,
     published.outcome.messageId,

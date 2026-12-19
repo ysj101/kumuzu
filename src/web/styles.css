@@ -374,17 +374,17 @@ button.quiet {
 }
 
 @media (min-width: 961px) {
-  .orders-workbench .workbench-columns {
+  :is(.orders-workbench, .private-database-workbench) .workbench-columns {
     grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
   }
-  .orders-workbench .requirement {
+  :is(.orders-workbench, .private-database-workbench) .requirement {
     align-content: start;
   }
-  .orders-workbench .design-area {
+  :is(.orders-workbench, .private-database-workbench) .design-area {
     overflow: auto;
   }
-  .orders-workbench .canvas-scroll {
+  :is(.orders-workbench, .private-database-workbench) .canvas-scroll {
     min-height: 120px;
   }
 }
