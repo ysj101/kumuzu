@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="360" height="220" viewBox="0 0 360 220" stroke-linecap="round" stroke-linejoin="round" role="img">
+  <title>世界ボス戦</title>
+  <style>
+text { font-family: "Hiragino Sans","Yu Gothic","Noto Sans CJK JP",system-ui,sans-serif; }
+
+</style>
+  <defs>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="9" r="1.2" fill="#837d9e" opacity=".27"/>
+    </pattern>
+  </defs>
+  <rect x="3" y="8" width="354" height="208" rx="17" fill="#211e3b" stroke="#211e3b" stroke-width="3"/>
+  <rect x="3" y="3" width="354" height="208" rx="17" fill="#e6dcff" stroke="#211e3b" stroke-width="3"/>
+  <rect x="5" y="5" width="350" height="145" rx="15" fill="url(#dots)" stroke="none" stroke-width="3"/>
+  <g transform="translate(180 91) scale(1) rotate(0)">
+    <path d="M-45 -7Q-77 -9 -70 -48Q-58 -23 -36 -32Z" fill="#ffcd43" stroke="#211e3b" stroke-width="3"/>
+    <g transform="scale(-1 1)">
+      <path d="M-45 -7Q-77 -9 -70 -48Q-58 -23 -36 -32Z" fill="#ffcd43" stroke="#211e3b" stroke-width="3"/>
+    </g>
+    <path d="M-57 12Q-58 -41 0 -44Q59 -41 57 12L65 37L37 29L24 44L0 34L-24 44L-37 29L-65 37Z" fill="#a68aff" stroke="#211e3b" stroke-width="3"/>
+    <path d="M-39 -10L-10 0Q-35 20 -39 -10ZM39 -10L10 0Q35 20 39 -10Z" fill="white" stroke="#211e3b" stroke-width="3"/>
+    <path d="M-18 15L-11 25L-5 14H5L11 25L18 15" fill="white" stroke="#211e3b" stroke-width="3"/>
+    <circle cx="0" cy="-24" r="7" fill="#ff82ae" stroke="#211e3b" stroke-width="3"/>
+  </g>
+  <g transform="translate(69 77) scale(1) rotate(-52)">
+    <path d="M0 -30L-15 1H-3L-9 30L18 -7H4L15 -30Z" fill="#ffcd43" stroke="#211e3b" stroke-width="3"/>
+  </g>
+  <g transform="translate(289 77) scale(1) rotate(52)">
+    <path d="M0 -30L-15 1H-3L-9 30L18 -7H4L15 -30Z" fill="#ffcd43" stroke="#211e3b" stroke-width="3"/>
+  </g>
+  <rect x="117" y="15" width="126" height="13" rx="6" fill="white" stroke="#211e3b" stroke-width="3"/>
+  <rect x="120" y="18" width="79" height="7" rx="3" fill="#ff82ae" stroke="none" stroke-width="3"/>
+  <g transform="translate(100 118) scale(0.62) rotate(0)">
+    <path d="M0 -15 Q2 -2 13 0 Q2 2 0 15 Q-2 2 -13 0 Q-2 -2 0 -15Z" fill="#ffcd43" stroke="#211e3b" stroke-width="3"/>
+  </g>
+  <g transform="translate(256 32) scale(0.65) rotate(0)">
+    <path d="M0 -15 Q2 -2 13 0 Q2 2 0 15 Q-2 2 -13 0 Q-2 -2 0 -15Z" fill="#ffcd43" stroke="#211e3b" stroke-width="3"/>
+  </g>
+  <g transform="translate(298 122) scale(0.74) rotate(0)">
+    <path d="M0 -15 Q2 -2 13 0 Q2 2 0 15 Q-2 2 -13 0 Q-2 -2 0 -15Z" fill="white" stroke="#211e3b" stroke-width="3"/>
+  </g>
+  <path d="M4 148H356V194Q356 211 340 211H20Q4 211 4 194Z" fill="white" stroke="#211e3b" stroke-width="3"/>
+  <text x="21" y="190" fill="#211e3b" font-size="29" font-weight="800" text-anchor="start">世界ボス戦</text>
+  <circle cx="320" cy="179" r="19" fill="#5934d9" stroke="none" stroke-width="3"/>
+  <path d="M311 179H329L322 172M329 179L322 186" fill="none" stroke="white" stroke-width="3"/>
+</svg>

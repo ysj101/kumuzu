@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="276" height="62" viewBox="0 0 276 62" stroke-linecap="round" stroke-linejoin="round" role="img">
+  <title>ブラウザで始める</title>
+  <style>
+text { font-family: "Hiragino Sans","Yu Gothic","Noto Sans CJK JP",system-ui,sans-serif; }
+
+</style>
+  <defs/>
+  <rect x="3" y="7" width="270" height="52" rx="14" fill="#211e3b" stroke="#211e3b" stroke-width="3"/>
+  <rect x="3" y="2" width="270" height="52" rx="14" fill="#5934d9" stroke="#211e3b" stroke-width="3"/>
+  <text x="119" y="35" fill="white" font-size="20" font-weight="800" text-anchor="middle">ブラウザで始める</text>
+  <path d="M223 28H244L235 19M244 28L235 37" fill="none" stroke="white" stroke-width="3"/>
+</svg>
