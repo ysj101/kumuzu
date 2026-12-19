@@ -17,7 +17,7 @@ export const ELEMENT_KIND_LABEL: Record<ElementKind, string> = {
   ec2Instance: "EC2 インスタンス",
 };
 
-// インターネットの印は要素ではないので ID を持たない。矢印の端として指すために、構成図の中だけで使う。
+// インターネットの印は要素ではないので ID を持たない。矢印の端や、届くかを確かめる送り元として指すために使う。
 // 要素の ID は英小文字と数字だけなので、この ID とは重ならない
 export const INTERNET_MARK_ID = "internet-mark";
 

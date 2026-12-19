@@ -5,6 +5,7 @@ import {
   WITHOUT_CONNECTIONS,
   type PrivateDatabaseConfiguration,
 } from "../src/domain/privateDatabase/configuration.ts";
+import type { ReachabilityVerdict } from "../src/domain/privateDatabase/reachability.ts";
 import type {
   PrivateDatabaseReadBack,
   ServerReadBack,
@@ -14,15 +15,19 @@ import {
   configurationVersionOf,
   labelIn,
   serverFactsOf,
+  withReachability,
   withReadBack,
   type ReadBackRecord,
 } from "../src/web/privateDatabase/readBackHistory.ts";
 import {
   DATABASE_SERVER,
+  FROM_INTERNET,
   PRIVATE_DATABASE_CONFIGURATION,
   PUBLIC_SUBNET,
   WEB_SERVER,
 } from "./private_database_fixtures.ts";
+
+const WEB_PORT = 443;
 
 const APPLIED: PrivateDatabaseApplyResult = {
   elements: Object.fromEntries(
@@ -135,6 +140,27 @@ test("あとから調べても、前の結果は調べたときの構成と結�
   assert.equal(both[1]?.configuration, DATABASE_IN_PUBLIC);
 });
 
+test("届くかを確かめた結果は、調べた結果と同じ並びに、同じ版と回数の付け方で積む", () => {
+  const verdict: ReachabilityVerdict = {
+    query: { from: FROM_INTERNET, to: WEB_SERVER.id, port: WEB_PORT },
+    reachability: { status: "unreachable", stages: [] },
+  };
+
+  const records = withReachability(
+    withReadBack([], PRIVATE_DATABASE_CONFIGURATION, readBackOf({})),
+    DATABASE_IN_PUBLIC,
+    { readBack: readBackOf({}), verdicts: [verdict] },
+  );
+
+  assert.deepEqual(
+    records.map(({ order, version, verdicts }) => [order, version, verdicts]),
+    [
+      [1, 1, []],
+      [2, 2, [verdict]],
+    ],
+  );
+});
+
 test("サーバーごとの事実は、調べたときの構成の並びと名前で並び、結果に無いサーバーは読めなかったと示す", () => {
   const renamed = withElements(PRIVATE_DATABASE_CONFIGURATION, (element) =>
     element.id === WEB_SERVER.id ? { ...WEB_SERVER, label: "Web サーバー" } : element,
@@ -199,6 +225,7 @@ test("読み戻す前の反映が止まった理由を示し、反映が終わ�
     version: 1,
     configuration: PRIVATE_DATABASE_CONFIGURATION,
     result: { applied, servers: {} },
+    verdicts: [],
   });
 
   assert.equal(applyFailureOf(recordOf(stopped)), "起動できない");

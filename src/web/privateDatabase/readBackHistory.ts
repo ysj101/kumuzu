@@ -3,17 +3,23 @@ import {
   type PrivateDatabaseConfiguration,
 } from "../../domain/privateDatabase/configuration.ts";
 import type {
+  PrivateDatabaseReachability,
+  ReachabilityVerdict,
+} from "../../domain/privateDatabase/reachability.ts";
+import type {
   PrivateDatabaseReadBack,
   ServerReadBack,
 } from "../../domain/privateDatabase/readBack.ts";
 import { applyProgressOf, resourceKeyOf } from "./applyStatus.ts";
 
-// configuration は調べたときに送った構成そのもの。あとで図を変えても、結果はこの構成に付いたまま残る
+// configuration は調べたときに送った構成そのもの。あとで図を変えても、結果はこの構成に付いたまま残る。
+// verdicts は届くかを確かめたときだけ付く。所属と経路を調べただけなら空
 export type ReadBackRecord = {
   order: number;
   version: number;
   configuration: PrivateDatabaseConfiguration;
   result: PrivateDatabaseReadBack;
+  verdicts: ReachabilityVerdict[];
 };
 
 export type ServerFact = { elementId: string; label: string; readBack: ServerReadBack };
@@ -34,10 +40,11 @@ export const configurationVersionOf = (
   return same?.version ?? Math.max(0, ...records.map(({ version }) => version)) + 1;
 };
 
-export const withReadBack = (
+const appended = (
   records: ReadBackRecord[],
   configuration: PrivateDatabaseConfiguration,
   result: PrivateDatabaseReadBack,
+  verdicts: ReachabilityVerdict[],
 ): ReadBackRecord[] => [
   ...records,
   {
@@ -45,8 +52,22 @@ export const withReadBack = (
     version: configurationVersionOf(records, configuration),
     configuration,
     result,
+    verdicts,
   },
 ];
+
+export const withReadBack = (
+  records: ReadBackRecord[],
+  configuration: PrivateDatabaseConfiguration,
+  result: PrivateDatabaseReadBack,
+): ReadBackRecord[] => appended(records, configuration, result, []);
+
+// 届くかの口は読み戻しも返すので、同じ並びに積む。構成の版と「何回目」を一つの数え方で済ませる
+export const withReachability = (
+  records: ReadBackRecord[],
+  configuration: PrivateDatabaseConfiguration,
+  { readBack, verdicts }: PrivateDatabaseReachability,
+): ReadBackRecord[] => appended(records, configuration, readBack, verdicts);
 
 // 要素 ID が constructor などでも、継承した値を結果と取り違えない
 const serverIn = (servers: Record<string, ServerReadBack>, elementId: string): ServerReadBack =>

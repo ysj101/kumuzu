@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
 import {
   isEc2Instance,
   type PrivateDatabaseConfiguration,
 } from "../../domain/privateDatabase/configuration.ts";
 import type { LocatedServer } from "../../domain/privateDatabase/readBack.ts";
 import { RunIcon } from "../RunIcon.tsx";
+import { ReachabilityForm } from "./ReachabilityForm.tsx";
+import { shownVerdictOf, type ShownVerdict } from "./reachabilityView.ts";
 import {
   applyFailureOf,
   configurationVersionOf,
@@ -14,6 +15,7 @@ import {
   type ServerFact,
 } from "./readBackHistory.ts";
 import type { ReadBackHistory } from "./useReadBackHistory.ts";
+import { useRequestAfterApply } from "./useRequestAfterApply.ts";
 
 const RouteEvidence = ({ internetRoute }: { internetRoute: LocatedServer["internetRoute"] }) => {
   switch (internetRoute.state) {
@@ -104,6 +106,28 @@ const ServerFactView = ({
   );
 };
 
+const VerdictView = ({ shown }: { shown: ShownVerdict }) => (
+  <li
+    className="reachability-verdict"
+    data-status={shown.status}
+    aria-label={`${shown.route} の判断`}
+  >
+    <p className="reachability-verdict-head">
+      <strong className="reachability-route">{shown.route}</strong>
+      <span className="reachability-status">{shown.statusLabel}</span>
+    </p>
+    {shown.reason !== null && <p className="fact fact-failed">{shown.reason}</p>}
+    <ul className="reachability-stages">
+      {shown.stages.map(({ check, label, met, detail }) => (
+        <li key={check} data-met={met}>
+          <span className="reachability-stage">{label}</span>
+          <span className="reachability-stage-detail">{detail}</span>
+        </li>
+      ))}
+    </ul>
+  </li>
+);
+
 const ReadBackEntry = ({ record, current }: { record: ReadBackRecord; current: boolean }) => {
   const applyFailure = applyFailureOf(record);
   return (
@@ -119,6 +143,14 @@ const ReadBackEntry = ({ record, current }: { record: ReadBackRecord; current: b
       </p>
       {applyFailure !== null && (
         <p className="fact fact-failed">反映が終わりませんでした：{applyFailure}</p>
+      )}
+      {record.verdicts.length > 0 && (
+        <ul className="reachability-verdicts">
+          {record.verdicts.map((verdict) => {
+            const shown = shownVerdictOf(record.configuration, verdict);
+            return <VerdictView key={shown.route} shown={shown} />;
+          })}
+        </ul>
       )}
       <ul className="read-back-servers">
         {serverFactsOf(record).map((fact) => (
@@ -146,25 +178,20 @@ type ReadBackPanelProps = {
   applying: boolean;
 };
 
-// 経路表を読み戻すだけで、通信は流さない。届くかどうかを推測して示さない
+// 通信は流さない。所属と経路はエミュレーターから読み戻し、届くかどうかはその設定から判断する
 export const ReadBackPanel = ({
   configuration,
   history,
   environmentReady,
   applying,
 }: ReadBackPanelProps) => {
-  const { records, reading, requestError, readBack } = history;
-  const [readRequested, setReadRequested] = useState(false);
+  const { records, pending, requestError, readBack, checkReachability } = history;
   const currentVersion = configurationVersionOf(records, configuration);
   const unavailable = unavailableReasonOf(configuration, environmentReady);
   const readCurrent = records.some(({ version }) => version === currentVersion);
-
-  // 自動の反映が終わってから依頼する。先に依頼すると、あとから届く自動の反映が手順なしで返り、構成図が実際の手順を示せない
-  useEffect(() => {
-    if (!readRequested || applying) return;
-    setReadRequested(false);
+  const { waiting, requestAfterApply } = useRequestAfterApply(applying, () => {
     if (unavailable === null) void readBack(configuration);
-  }, [readRequested, applying]);
+  });
 
   return (
     <section className="run-area read-back-area" aria-label="所属と経路">
@@ -174,7 +201,7 @@ export const ReadBackPanel = ({
           所属と経路を調べる
         </h2>
         <p className="hint">
-          構成を反映してから、エミュレーターが持つ各サーバーの所属サブネットと経路表を読み戻します。通信は流さないので、届くかどうかは示しません。
+          構成を反映してから、エミュレーターが持つ各サーバーの所属サブネットと経路表を読み戻します。通信は流しません。
         </p>
         {unavailable === null && (
           <p className="read-back-current">
@@ -185,10 +212,10 @@ export const ReadBackPanel = ({
         <button
           type="button"
           className="primary"
-          disabled={unavailable !== null || reading || readRequested}
-          onClick={() => setReadRequested(true)}
+          disabled={unavailable !== null || pending !== null || waiting}
+          onClick={requestAfterApply}
         >
-          {readRequested ? "反映を待っています…" : reading ? "調べています…" : "調べる"}
+          {waiting ? "反映を待っています…" : pending === "readBack" ? "調べています…" : "調べる"}
         </button>
         {unavailable !== null && <p className="hint">{unavailable}</p>}
         {requestError !== null && (
@@ -196,6 +223,23 @@ export const ReadBackPanel = ({
             <span>調べられませんでした：{requestError}</span>
           </p>
         )}
+      </section>
+      <section className="run-section" aria-labelledby="reachability-heading">
+        <h2 id="reachability-heading">
+          <RunIcon name="observe" />
+          届くかを確かめる
+        </h2>
+        <p className="hint">
+          通信は流さず、エミュレーターから読んだ経路表・パブリック
+          IP・セキュリティグループの許可から、送り元から送り先のポートへ届くかどうかを判断します。
+        </p>
+        <ReachabilityForm
+          configuration={configuration}
+          unavailable={unavailable}
+          pending={pending}
+          applying={applying}
+          onCheck={(query) => void checkReachability(configuration, query)}
+        />
       </section>
       <section className="run-section" aria-labelledby="read-back-history-heading">
         <h2 id="read-back-history-heading">

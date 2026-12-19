@@ -97,6 +97,16 @@ export const drawArrow = async (
     .click();
 };
 
+// お題の構成：Web をインターネットに公開し、データベースは公開しないまま Web からつなぐ
+export const publishWebAndConnectDatabase = async (page: Page, canvas: AreaCanvas) => {
+  const placed = await placeWebAndDatabase(page, canvas);
+  await canvas.palette("インターネット").click();
+  await placed.web.getByRole("checkbox", { name: "パブリック IP" }).check();
+  await drawArrow(page, internetMarkOf(canvas), placed.web, "HTTPS 443");
+  await drawArrow(page, placed.web, placed.database, "PostgreSQL 5432");
+  return placed;
+};
+
 export const readBackPanelOf = (page: Page): Locator =>
   page.getByRole("region", { name: "所属と経路", exact: true });
 
@@ -110,6 +120,39 @@ export const readBack = async (panel: Locator): Promise<Locator> => {
   const entry = entryOf(panel, before + 1);
   await entry.waitFor({ timeout: READ_BACK_TIMEOUT_MS });
   return entry;
+};
+
+export type ReachabilityPick = { from: string; to: string; port: string };
+
+// 送り元・送り先・ポートを選んで「確かめる」を押し、増えた結果を返す
+export const checkReachability = async (
+  panel: Locator,
+  { from, to, port }: ReachabilityPick,
+): Promise<Locator> => {
+  const form = panel.getByRole("form", { name: "届くかを確かめる" });
+  const choose = (name: string, label: string) =>
+    form.getByRole("combobox", { name, exact: true }).selectOption({ label });
+  await choose("送り元", from);
+  await choose("送り先", to);
+  await choose("ポート", port);
+  const before = await panel.getByRole("listitem", { name: /回目の結果/ }).count();
+  await form.getByRole("button", { name: "確かめる" }).click({ timeout: READ_BACK_TIMEOUT_MS });
+  const entry = entryOf(panel, before + 1);
+  await entry.waitFor({ timeout: READ_BACK_TIMEOUT_MS });
+  return entry;
+};
+
+export type ShownVerdictText = { route: string; status: string; stages: string[] };
+
+// 結果の中の判断について、画面に出た組・届くかどうか・段ごとの根拠
+export const verdictIn = async (entry: Locator): Promise<ShownVerdictText> => {
+  const verdict = entry.locator(".reachability-verdict");
+  const [route, status, stages] = await Promise.all([
+    verdict.locator(".reachability-route").innerText(),
+    verdict.locator(".reachability-status").innerText(),
+    verdict.locator(".reachability-stages li").allInnerTexts(),
+  ]);
+  return { route, status, stages };
 };
 
 export type ShownServerFact = { subnet: string; route: string; evidence: string };
