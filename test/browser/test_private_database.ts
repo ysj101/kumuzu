@@ -31,6 +31,12 @@ const VPC_MOVE: Point = { x: 60, y: 90 };
 
 const openAreaCanvas = async (page: Page, origin: string) => {
   await page.goto(origin + PRIVATE_DATABASE_PATH);
+  // 起動表示が消えるとパレットと図の座標が変わる。準備完了後にドラッグを始める。
+  await page.getByRole("button", { name: "ターミナルを開く" }).click();
+  const terminal = page.getByRole("region", { name: /ターミナル/ });
+  await terminal.getByText(/準備できました/).waitFor({ timeout: 180_000 });
+  await terminal.getByRole("button", { name: "閉じる" }).click();
+  await page.locator(".environment-notice").waitFor({ state: "hidden" });
   return areaCanvasOf(page);
 };
 

@@ -61,12 +61,20 @@ const serverCard = (area: Locator, name: string) =>
 export const placeWebAndDatabase = async (page: Page, { area, palette, canvas }: AreaCanvas) => {
   await dragTo(page, palette("VPC"), pointIn(await boxOf(canvas), 0.4, 0.3));
   const vpc = area.getByRole("region", { name: "VPC vpc-1" });
-  await dragTo(page, palette("サブネット"), pointIn(await boxOf(vpc), 0.25, 0.6));
-  await dragTo(page, palette("サブネット"), pointIn(await boxOf(vpc), 0.75, 0.6));
+  await palette("サブネット").press("Enter");
+  await vpc.getByRole("button", { name: "ここに置く" }).click();
+  await area.getByRole("region", { name: "サブネット subnet-1" }).waitFor();
+  await palette("サブネット").press("Enter");
+  await vpc.getByRole("button", { name: "ここに置く" }).click();
   const publicSubnet = area.getByRole("region", { name: "サブネット subnet-1" });
   const privateSubnet = area.getByRole("region", { name: "サブネット subnet-2" });
-  await dragTo(page, palette("EC2 インスタンス"), pointIn(await boxOf(publicSubnet), 0.5, 0.6));
-  await dragTo(page, palette("EC2 インスタンス"), pointIn(await boxOf(privateSubnet), 0.5, 0.6));
+  await privateSubnet.waitFor();
+  await palette("EC2 インスタンス").press("Enter");
+  await publicSubnet.getByRole("button", { name: "ここに置く" }).click();
+  await serverCard(area, "server-1").waitFor();
+  await palette("EC2 インスタンス").press("Enter");
+  await privateSubnet.getByRole("button", { name: "ここに置く" }).click();
+  await serverCard(area, "server-2").waitFor();
   await publicSubnet.getByRole("checkbox", { name: "インターネットへつなぐ" }).check();
   return {
     vpc,

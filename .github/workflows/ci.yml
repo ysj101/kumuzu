@@ -38,6 +38,8 @@ jobs:
       - run: pnpm build
 
   browser:
+    env:
+      VITE_BROWSER_AWS: moto
     name: ブラウザ内の実行環境（Moto・Chromium・静的サイト）
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -65,7 +67,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:moto
       - run: pnpm test:browser
-      - run: pnpm build:static --base /kumuzu/
+      - run: pnpm exec vite build --mode static --base /kumuzu/
       - run: pnpm test:static
       # 失敗した場面の画面（.verify-evidence/browser-tests-*、static-site-*）を、PR のチェックから開けるようにする
       - uses: actions/upload-artifact@v7.0.2
@@ -107,5 +109,5 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:moto
       - run: pnpm test:browser
-      - run: pnpm exec vite build --mode static --base /kumuzu/
+      - run: pnpm build:static --base /kumuzu/
       - run: pnpm test:static

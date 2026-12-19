@@ -33,11 +33,11 @@ const evidenceDirectory = path.join(
   ".verify-evidence",
   `static-site-${Date.now()}`,
 );
+const wasm = process.env.VITE_BROWSER_AWS !== "moto";
 const manifest = distributionManifestSchema.parse(manifestJson);
-const distribution =
-  process.env.VITE_BROWSER_AWS === "wasm"
-    ? `${BASE}browser-aws/`
-    : `${BASE}browser-aws/${manifest.distributionVersion}/`;
+const distribution = wasm
+  ? `${BASE}browser-aws/`
+  : `${BASE}browser-aws/${manifest.distributionVersion}/`;
 
 const state: { server: PreviewServer | null; browser: Browser | null; origin: string } = {
   server: null,
@@ -94,7 +94,7 @@ test("サブパスの下で、ページ・Worker・WASM・標準ライブラリ�
     // wheel は Worker がバイト列として読みハッシュで照らすので、種類は問わない。HTML に差し替わっていないことだけ見る
     [`${distribution}${wheel}`, /^(?!text\/html)/],
   ];
-  if (process.env.VITE_BROWSER_AWS === "wasm") {
+  if (wasm) {
     const digest = (await readFile(".kumuzu/wasm.sha256", "utf8")).trim();
     expected.splice(3, expected.length, [distribution + digest + ".wasm", /^application\/wasm/]);
   }
@@ -114,7 +114,10 @@ const visitBothChallenges = async (context: BrowserContext, label: string): Prom
   const distributionTransfers: string[] = [];
   const page: Page = await context.newPage();
   page.context().on("request", (request) => {
-    if (isOutsideOf(new URL(request.url()))) {
+    if (
+      isOutsideOf(new URL(request.url())) ||
+      (wasm && /pyodide|python_stdlib|\.whl/i.test(request.url()))
+    ) {
       outside.push(request.url());
     }
   });
@@ -234,7 +237,7 @@ test("専用ページで配布物と原文を確認でき、AWS実行環境を�
     await page.getByRole("heading", { name: "ライセンス", exact: true }).waitFor();
     assert.equal(
       await page.locator(".distribution-table tbody tr").count(),
-      manifest.packages.length,
+      wasm ? 0 : manifest.packages.length,
     );
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -245,7 +248,9 @@ test("専用ページで配布物と原文を確認でき、AWS実行環境を�
       false,
     );
     for (const [label, expected] of [
-      ["Python", manifest.distributionVersion],
+      wasm
+        ? ["AWS Emulator・Rust", "AWS Emulator 813af480"]
+        : ["Python", manifest.distributionVersion],
       ["JavaScript", "## react -"],
     ] as const) {
       const href = await page
@@ -268,7 +273,7 @@ test("専用ページで配布物と原文を確認でき、AWS実行環境を�
     assert.equal(await page.getByRole("link", { name: "ライセンス" }).count(), 0);
     await page.getByRole("button", { name: "使い方" }).click();
     await page.getByRole("dialog").getByRole("link", { name: "ライセンス" }).click();
-    await page.locator(".distribution-table").getByText("moto", { exact: true }).waitFor();
+    await page.getByRole("heading", { name: "ブラウザ内の実行環境" }).waitFor();
     assert.equal(page.url(), state.origin + BASE + "licenses.html");
   } finally {
     await page.close();

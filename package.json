@@ -17,7 +17,7 @@
     "emulator:verify-world-boss-outage": "node scripts/worldBossOutage.ts",
     "build": "vite build",
     "wasm:build": "bash wasm/setup.sh && bash wasm/compile.sh",
-    "build:static": "pnpm browser-aws:vendor && vite build --mode static",
+    "build:static": "node scripts/ensureWasm.mjs && vite build --mode static",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",

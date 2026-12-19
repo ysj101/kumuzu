@@ -161,6 +161,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
         <button onClick={onLeave}>お題を選び直す</button>
       </header>
       <h1>{challenge.title}</h1>
+      <EnvironmentNotice environment={environment} />
       <p>{challenge.goal}</p>
       <div className="sale-grid">
         <section className="sale-work">
@@ -216,7 +217,6 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
                   <p className="hint">
                     在庫は実行環境の DynamoDB に記録します。決済と時間経過は教材内の模擬操作です。
                   </p>
-                  <EnvironmentNotice environment={environment} />
                   {failed && (
                     <p role="alert">
                       記録を確認できませんでした。接続を確認して同じ操作を再試行してください。
