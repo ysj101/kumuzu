@@ -22,7 +22,19 @@ test("キューは配置順を既定値にし、同名でもIDを保持する", 
   }));
   const design = { ...EMPTY_DESIGN, nodes };
   assert.deepEqual(defaultOrderRoles(design), { delivery: "one", audit: "two" });
-  const selected = retainOrderRoles(design, {});
+  const selectedBeforePlacement = retainOrderRoles(EMPTY_DESIGN, {});
+  assert.deepEqual(selectedBeforePlacement, {});
+  assert.deepEqual(
+    { ...defaultOrderRoles(design), ...selectedBeforePlacement },
+    { delivery: "one", audit: "two" },
+  );
+  const oneQueue = { ...design, nodes: nodes.slice(0, 1) };
+  const selectedBeforeAudit = retainOrderRoles(oneQueue, selectedBeforePlacement);
+  assert.deepEqual(
+    { ...defaultOrderRoles(design), ...selectedBeforeAudit },
+    { delivery: "one", audit: "two" },
+  );
+  const selected = retainOrderRoles(design, selectedBeforeAudit);
   assert.deepEqual(retainOrderRoles({ ...design, nodes: nodes.slice(1) }, selected), selected);
   assert.equal(retainOrderRoles(design, { delivery: null }).delivery, null);
 });
