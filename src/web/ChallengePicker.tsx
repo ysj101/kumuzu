@@ -95,7 +95,7 @@ export const ChallengePicker = ({
           </p>
           <div className="actions">
             <button className="start" onClick={onStartGuide} disabled={designUnsupported !== null}>
-              ガイドで注文を届ける <span aria-hidden="true">→</span>
+              初めての人はここから <span aria-hidden="true">→</span>
             </button>
             <button onClick={() => choices.current?.focus()}>
               お題を選ぶ <span aria-hidden="true">→</span>
