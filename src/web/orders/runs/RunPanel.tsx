@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Design } from "../../../domain/orders/design.ts";
 import { InputForm } from "./InputForm.tsx";
 import { QueueObservations } from "./QueueObservations.tsx";
@@ -6,13 +7,14 @@ import type { GuideStep } from "../guideProgress.ts";
 import type { RunHistoryState } from "./useRunHistory.ts";
 
 type RunPanelProps = {
+  children?: ReactNode;
   step?: GuideStep;
   history: RunHistoryState;
   design: Design;
   sampleInput: string;
 };
 
-export const RunPanel = ({ design, sampleInput, step, history }: RunPanelProps) => {
+export const RunPanel = ({ design, sampleInput, step, history, children }: RunPanelProps) => {
   return (
     <section className="run-area design-runs" aria-label="実行と観察">
       {history.requestError !== null && (
@@ -35,6 +37,7 @@ export const RunPanel = ({ design, sampleInput, step, history }: RunPanelProps) 
         highlight={step === "receive"}
         onReceive={(nodeId) => void history.receiveFrom(design, nodeId)}
       />
+      {children}
       <RunHistoryList records={history.records} />
     </section>
   );
