@@ -45,10 +45,7 @@ const openAreaCanvas = async (page: Page, origin: string) => {
 test("VPC にサブネット二つ、各サブネットに EC2 を置き、片方だけインターネットへつなぐ", async () => {
   await inBrowser("private-database-areas", async ({ page, origin }) => {
     const { area, palette, canvas } = await openAreaCanvas(page, origin);
-    assert.equal(
-      await page.getByText(/DB と同じサブネットに管理画面のサーバーを追加/).isVisible(),
-      false,
-    );
+    assert.equal(await page.getByText(/同じサブネットに管理画面のサーバー/).isVisible(), false);
 
     await dragTo(page, palette("サブネット"), pointIn(await boxOf(canvas), 0.4, 0.4));
     await area.getByRole("alert").getByText("サブネットは VPC の中に置きます").waitFor();
@@ -280,7 +277,7 @@ test("追加要件のとおり、管理画面のサーバーをデータベー�
     const canvas = await openAreaCanvas(page, origin);
     const assessment = page.getByRole("region", { name: "要件ごとの達成状況" });
     assert.doesNotMatch(await assessment.innerText(), /管理画面/);
-    const followUp = page.getByText(/DB と同じサブネットに管理画面のサーバーを追加/);
+    const followUp = page.getByText(/同じサブネットに管理画面のサーバー/);
     assert.equal(await followUp.isVisible(), false);
     await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
     await followUp.waitFor();
