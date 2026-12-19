@@ -293,11 +293,11 @@ test("静的サイトで領域のお題を一覧から開き、所属と経路�
       database.locator(".node-handle"),
       pointIn(await boxOf(privateSubnet), 0.5, 0.6),
     );
-    await dragTo(
-      page,
-      canvas.palette("EC2 インスタンス"),
-      pointIn(await boxOf(privateSubnet), 0.85, 0.75),
-    );
+    // 履歴の開閉でパレットが画面外に移るため、ドラッグ座標はスクロール後に取得する。
+    const instance = canvas.palette("EC2 インスタンス");
+    await instance.scrollIntoViewIfNeeded();
+    await dragTo(page, instance, pointIn(await boxOf(privateSubnet), 0.85, 0.75));
+    await canvas.area.getByRole("article", { name: "EC2 インスタンス server-3" }).waitFor();
     const third = await readBack(panel);
     const admin = await serverFactIn(third, "server-3");
     assert.equal(admin.route, "なし");
