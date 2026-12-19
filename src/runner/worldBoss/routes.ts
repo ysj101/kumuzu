@@ -1,9 +1,9 @@
 import { Hono, type Context } from "hono";
-import { submitAttackRequestSchema } from "../../domain/worldBoss/attackSubmission.ts";
+import { invokeReceptionLambda } from "./receptionLambda.ts";
 import { startRunRequestSchema } from "../../domain/worldBoss/run.ts";
 import { rerunRequestSchema } from "../../domain/worldBoss/runRecords.ts";
 import { parseRequestBody } from "../requestBody.ts";
-import { readObservations, receiveAttack } from "./attackReception.ts";
+import { readObservations } from "./attackReception.ts";
 import { listRunRecords } from "./experimentRig.ts";
 import { createExperimentRoutes } from "./experimentRoutes.ts";
 import { createNotificationRoutes } from "./notificationRoutes.ts";
@@ -62,11 +62,12 @@ export const createWorldBossRoutes = (dependencies: WorldBossDependencies): Hono
       : context.json(result);
   });
   routes.post("/runs/:runId/attacks", async (context) => {
-    const parsed = await parseRequestBody(context, submitAttackRequestSchema);
-    if (!parsed.ok) {
-      return context.json({ error: parsed.error }, HTTP_BAD_REQUEST);
-    }
-    const result = await receiveAttack(dependencies, context.req.param("runId"), parsed.body);
+    const result = await invokeReceptionLambda(dependencies, context.req.param("runId"), {
+      requestContext: { http: { method: context.req.method } },
+      body: await context.req.text(),
+    });
+    if (result.status === "invalidRequest")
+      return context.json({ error: result.error }, HTTP_BAD_REQUEST);
     return result.status === "unknownRun" || result.status === "runEnded"
       ? refusedRunResponse(context, result)
       : context.json(result);
