@@ -2,7 +2,14 @@ import { WORLD_BOSS_TABLE_NAME } from "../../domain/worldBoss/storageBinding.ts"
 import { StepArt } from "../Workshop.tsx";
 import type { ReactNode } from "react";
 import { WORLD_BOSS_CHALLENGE } from "../../domain/worldBoss/challenge.ts";
-import { LOCAL_COMPONENT_NOTE } from "../../domain/worldBoss/component.ts";
+import { ComponentGlyph } from "./ComponentGlyph.tsx";
+import { COMPONENT_KIND_LABEL } from "../../domain/worldBoss/component.ts";
+
+const roles = [
+  ["reception", "攻撃を受け取り、端末に返事をします。"],
+  ["tallyWorker", "受け付けた攻撃を後から集計し、HPと勝者を確定します。"],
+  ["notifier", "HPの変化を端末に知らせます。"],
+] as const;
 
 export const WorldBossBrief = ({ children }: { children: ReactNode }) => (
   <aside className="requirement" aria-label="お題の要件">
@@ -28,17 +35,27 @@ export const WorldBossBrief = ({ children }: { children: ReactNode }) => (
       {children}
     </details>
     <details>
-      <summary>教材の仕組み</summary>
-      <p>
-        端末、受付、集計ワーカー、通知配送は「{LOCAL_COMPONENT_NOTE}」です。AWS
-        のサービスや広域のネットワークを再現したものではありません。DynamoDB テーブルと SQS
-        キューは手元のエミュレーターで動きます。保存先は共通のテーブル{" "}
-        <code>{WORLD_BOSS_TABLE_NAME}</code> で、実行IDごとに記録します。
-      </p>
+      <summary>部品の役割</summary>
+      <p>端末は攻撃を送り、ボスのHPを表示します。</p>
+      <h2 className="requirement-heading">ゲーム側の処理</h2>
+      <dl className="part-roles">
+        {roles.map(([kind, description]) => (
+          <div key={kind}>
+            <dt>
+              <ComponentGlyph kind={kind} sizePx={22} />
+              {COMPONENT_KIND_LABEL[kind]}
+            </dt>
+            <dd>{description}</dd>
+          </div>
+        ))}
+      </dl>
+      <h2 className="requirement-heading">AWSサービス</h2>
+      <p>DynamoDBはデータを保存し、SQSは処理待ちのメッセージを預かります。</p>
       <p className="requirement-note">
-        達成したかどうかは、要件を決めた人が判断します。KUZUMU
-        が示すのは、構成・流した入力・観察した結果です。
+        どちらもエミュレーターで動きます。テーブル <code>{WORLD_BOSS_TABLE_NAME}</code>{" "}
+        には実行IDごとに記録します。
       </p>
+      <p className="requirement-note">結果を見て、自分の要件を満たしたか判断してください。</p>
     </details>
   </aside>
 );

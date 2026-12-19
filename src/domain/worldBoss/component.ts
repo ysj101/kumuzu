@@ -21,8 +21,6 @@ export const componentKindSchema = z.enum([
 ]);
 export type ComponentKind = z.infer<typeof componentKindSchema>;
 
-export const LOCAL_COMPONENT_NOTE = "教材が提供するローカル処理";
-
 export const TERMINAL_KIND_OF_PLAYER: Record<PlayerId, LocalComponentKind> = {
   aoi: "aoiTerminal",
   ren: "renTerminal",
