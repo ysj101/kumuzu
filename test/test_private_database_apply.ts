@@ -6,6 +6,7 @@ import {
   type PrivateDatabaseApplyResult,
 } from "../src/domain/privateDatabase/applyResult.ts";
 import {
+  WITHOUT_CONNECTIONS,
   isEc2Instance,
   isSubnet,
   isVpc,
@@ -154,6 +155,7 @@ const EDITS: Edit[] = [
 ];
 
 const randomConfiguration = (random: Random, issueId: IssueId): PrivateDatabaseConfiguration => ({
+  ...WITHOUT_CONNECTIONS,
   elements: Array.from({ length: 1 + upTo(random, MAX_VPCS - 1) }).reduce<Elements>(
     (elements) => withVpc(elements, random, issueId),
     [],
@@ -317,7 +319,10 @@ test("生成した構成を順に反映すると、どの手順の前やあと�
       assert.deepEqual(planApply(configuration, await network.observe()).steps, [], context);
       const change = pick(random, EDITS);
       assert.ok(change);
-      history.configuration = { elements: change(configuration.elements, random, issueId) };
+      history.configuration = {
+        elements: change(configuration.elements, random, issueId),
+        ...WITHOUT_CONNECTIONS,
+      };
     }
   }
 });
@@ -362,6 +367,7 @@ test("EC2 を別のサブネットへ移すと、前のインスタンスの ID 
   const previous = before.elements[WEB_SERVER.id];
   assert.ok(previous?.status === "available");
   const moved = {
+    ...WITHOUT_CONNECTIONS,
     elements: PRIVATE_DATABASE_CONFIGURATION.elements.map((element) =>
       element.id === WEB_SERVER.id ? { ...WEB_SERVER, subnetId: PRIVATE_SUBNET.id } : element,
     ),
@@ -452,7 +458,7 @@ test("POST /api/private-database/apply は構成を反映し、要素ごとの�
 test("POST /api/private-database/apply は所属先の無い構成を 400 で断る", async () => {
   const network = createMemoryPrivateNetwork();
 
-  const response = await postApply(network, { elements: [WEB_SERVER] });
+  const response = await postApply(network, { elements: [WEB_SERVER], ...WITHOUT_CONNECTIONS });
 
   assert.equal(response.status, 400);
   assert.deepEqual(network.state().instances, []);

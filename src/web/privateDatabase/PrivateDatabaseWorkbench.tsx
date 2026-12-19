@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { privateDatabaseChallenge } from "../../domain/privateDatabase/challenge.ts";
-import type { PrivateDatabaseConfiguration } from "../../domain/privateDatabase/configuration.ts";
+import {
+  WITHOUT_CONNECTIONS,
+  type PrivateDatabaseConfiguration,
+} from "../../domain/privateDatabase/configuration.ts";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import { RequirementPanel } from "../RequirementPanel.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
@@ -12,7 +15,7 @@ import { useAppliedConfiguration } from "./useAppliedConfiguration.ts";
 import { useReadBackHistory } from "./useReadBackHistory.ts";
 import "./privateDatabase.css";
 
-const EMPTY_CONFIGURATION: PrivateDatabaseConfiguration = { elements: [] };
+const EMPTY_CONFIGURATION: PrivateDatabaseConfiguration = { elements: [], ...WITHOUT_CONNECTIONS };
 const REQUIREMENT_NOTE =
   "達成したかどうかは、要件を決めた人が判断します。KUZUMU が示すのは、置いた構成と、エミュレーターから読み戻した各サーバーの所属と経路です。";
 

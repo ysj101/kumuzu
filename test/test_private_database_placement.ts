@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  WITHOUT_CONNECTIONS,
   privateDatabaseConfigurationSchema,
   SUBNET_CIDR_BLOCKS,
   type ConfigurationElement,
@@ -27,8 +28,14 @@ import {
   vpcPlacementAt,
   type ElementKind,
 } from "../src/web/privateDatabase/placement.ts";
+import {
+  connectionOf,
+  FROM_INTERNET,
+  fromInstance,
+  INTERNET,
+} from "./private_database_fixtures.ts";
 
-const EMPTY: PrivateDatabaseConfiguration = { elements: [] };
+const EMPTY: PrivateDatabaseConfiguration = { elements: [], ...WITHOUT_CONNECTIONS };
 const NO_MOVE: Point = { x: 0, y: 0 };
 
 const vpcAt = (id: string, x: number, y: number): Vpc => ({
@@ -260,6 +267,7 @@ test("区画を使い切った VPC には、割り当ての理由を示してサ
   const vpc = vpcAt("vpc00001", 0, 0);
   const corner = subnetAt("corner01", vpc, 16, 56);
   const full: PrivateDatabaseConfiguration = {
+    ...WITHOUT_CONNECTIONS,
     elements: [
       vpc,
       ...SUBNET_CIDR_BLOCKS.map((cidrBlock, index) => ({
@@ -403,6 +411,25 @@ test("インターネットへつなぐ切り替えは、そのサブネット�
     ],
   );
   assert.deepEqual(setRoutesToInternet(routed, "public01", false), WEB_AND_DATABASE);
+});
+
+test("EC2 を外すと、その EC2 が送り元か送り先の接続も外れ、ほかの接続は残る", () => {
+  const toWeb = connectionOf("conn0001", FROM_INTERNET, "web00001", 443);
+  const webToDatabase = connectionOf("conn0002", fromInstance("web00001"), "database01", 5432);
+  const toDatabase = connectionOf("conn0003", FROM_INTERNET, "database01", 5432);
+  const connected = {
+    ...WEB_AND_DATABASE,
+    internet: INTERNET,
+    connections: [toWeb, webToDatabase, toDatabase],
+  };
+
+  assert.deepEqual(removeElement(connected, "web00001").connections, [toDatabase]);
+  assert.deepEqual(removeElement(connected, "public01").connections, [toDatabase]);
+  assert.deepEqual(removeElement(connected, "vpc00001").connections, []);
+  assert.deepEqual(removeElement(connected, "vpc00001").internet, INTERNET);
+  assert.ok(
+    privateDatabaseConfigurationSchema.safeParse(removeElement(connected, "web00001")).success,
+  );
 });
 
 test("枠を外すと中の枠とカードも外れ、名前は前後の空白を除いて付け直せる", () => {

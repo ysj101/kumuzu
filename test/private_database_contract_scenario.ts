@@ -8,9 +8,10 @@ import {
   type Filter,
 } from "@aws-sdk/client-ec2";
 import type { PrivateDatabaseApplyResult } from "../src/domain/privateDatabase/applyResult.ts";
-import type {
-  ConfigurationElement,
-  PrivateDatabaseConfiguration,
+import {
+  WITHOUT_CONNECTIONS,
+  type ConfigurationElement,
+  type PrivateDatabaseConfiguration,
 } from "../src/domain/privateDatabase/configuration.ts";
 import { LOCAL_EMULATOR_BACKEND } from "../src/runner/awsBackend.ts";
 import {
@@ -40,7 +41,7 @@ export type Scenario = ReturnType<typeof scenario>;
 
 export const configurationOf = (
   ...elements: ConfigurationElement[]
-): PrivateDatabaseConfiguration => ({ elements });
+): PrivateDatabaseConfiguration => ({ elements, ...WITHOUT_CONNECTIONS });
 
 export const fullConfiguration = (s: Scenario) =>
   configurationOf(s.vpc, s.publicSubnet, s.privateSubnet, s.web, s.database);

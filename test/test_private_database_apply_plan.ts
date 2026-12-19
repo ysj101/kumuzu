@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type {
-  ConfigurationElement,
-  PrivateDatabaseConfiguration,
+import {
+  WITHOUT_CONNECTIONS,
+  type ConfigurationElement,
+  type PrivateDatabaseConfiguration,
 } from "../src/domain/privateDatabase/configuration.ts";
 import { planApply, type ApplyStep } from "../src/runner/privateDatabase/planApply.ts";
 import {
@@ -72,6 +73,7 @@ const withElements = (
     elements: PrivateDatabaseConfiguration["elements"],
   ) => PrivateDatabaseConfiguration["elements"],
 ): PrivateDatabaseConfiguration => ({
+  ...WITHOUT_CONNECTIONS,
   elements: replace(PRIVATE_DATABASE_CONFIGURATION.elements),
 });
 
@@ -116,7 +118,7 @@ test("何も無いところへは、VPC・サブネット・インターネッ�
 });
 
 test("空の構成は何もしない", () => {
-  assert.deepEqual(stepsOf({ elements: [] }, EMPTY_NETWORK), []);
+  assert.deepEqual(stepsOf({ elements: [], ...WITHOUT_CONNECTIONS }, EMPTY_NETWORK), []);
 });
 
 test("インターネットへつなぐサブネットが無い VPC には、インターネットゲートウェイも経路表も作らない", () => {

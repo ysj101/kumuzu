@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PRIVATE_DATABASE_API_BASE } from "../src/domain/privateDatabase/applyResult.ts";
-import type { PrivateDatabaseConfiguration } from "../src/domain/privateDatabase/configuration.ts";
+import {
+  WITHOUT_CONNECTIONS,
+  type PrivateDatabaseConfiguration,
+} from "../src/domain/privateDatabase/configuration.ts";
 import {
   privateDatabaseReadBackSchema,
   type ServerReadBack,
@@ -171,6 +174,7 @@ test("所属は図ではなく、読んだインスタンスのサブネット�
 test("同じサブネットに置いたサーバーは、同じ経路表と同じ経路の有無になる", () => {
   const admin = instanceOf("admin001", PRIVATE_SUBNET.id);
   const configuration: PrivateDatabaseConfiguration = {
+    ...WITHOUT_CONNECTIONS,
     elements: [...PRIVATE_DATABASE_CONFIGURATION.elements, admin],
   };
   const observed = networkOf([
@@ -219,6 +223,7 @@ test("別の VPC のサブネットにいるサーバーは、その VPC のメ�
   const otherSubnet = subnetOf("other001", otherVpc.id, "10.0.0.0/24");
   const server = instanceOf("server01", otherSubnet.id);
   const configuration: PrivateDatabaseConfiguration = {
+    ...WITHOUT_CONNECTIONS,
     elements: [otherVpc, otherSubnet, server],
   };
   const observedSubnet = subnetIn("subnet-other", otherSubnet.id, OTHER_VPC_ID);
@@ -251,7 +256,11 @@ test("結果は構成の EC2 ごとで、VPC とサブネットや図に無い�
 
   assert.deepEqual(Object.keys(result).toSorted(), [WEB_SERVER.id, DATABASE_SERVER.id].toSorted());
   assert.deepEqual(
-    readBackServers({ elements: [MAIN_VPC, PUBLIC_SUBNET] }, PLACED, ROUTE_TABLES),
+    readBackServers(
+      { elements: [MAIN_VPC, PUBLIC_SUBNET], ...WITHOUT_CONNECTIONS },
+      PLACED,
+      ROUTE_TABLES,
+    ),
     {},
   );
 });
@@ -357,6 +366,7 @@ test("サーバーを経路のあるサブネットへ移して読み戻すと�
   const network = createMemoryPrivateNetwork();
   const before = await readBackConfiguration(network, PRIVATE_DATABASE_CONFIGURATION);
   const moved: PrivateDatabaseConfiguration = {
+    ...WITHOUT_CONNECTIONS,
     elements: PRIVATE_DATABASE_CONFIGURATION.elements.map((element) =>
       element.id === DATABASE_SERVER.id
         ? { ...DATABASE_SERVER, subnetId: PUBLIC_SUBNET.id }
@@ -428,7 +438,7 @@ test("POST /api/private-database/read-back は反映して読み戻した結果�
   const network = createMemoryPrivateNetwork();
 
   const response = await postReadBack(network, PRIVATE_DATABASE_CONFIGURATION);
-  const refused = await postReadBack(network, { elements: [WEB_SERVER] });
+  const refused = await postReadBack(network, { elements: [WEB_SERVER], ...WITHOUT_CONNECTIONS });
 
   assert.equal(response.status, 200);
   const { servers } = privateDatabaseReadBackSchema.parse(await response.json());
