@@ -5,7 +5,7 @@ import {
   WORLD_BOSS_CHALLENGE,
   WORLD_BOSS_SUMMARY,
 } from "../domain/catalog.ts";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { Challenge } from "../domain/challenge.ts";
 import { useExecutionEnvironment } from "./useExecutionEnvironment.ts";
 import { ExecutionModePanel } from "./ExecutionModePanel.tsx";
@@ -65,11 +65,6 @@ export const ChallengePicker = ({
   const picker = useRef<HTMLElement>(null);
   const choices = useRef<HTMLHeadingElement>(null);
   const guide = useRef<HTMLDialogElement>(null);
-  const [help, setHelp] = useState(false);
-  function showGuide(showHelp: boolean) {
-    setHelp(showHelp);
-    guide.current?.showModal();
-  }
   const environment = useExecutionEnvironment();
   const { mode } = activeRuntime();
   const designUnsupported = unsupportedReasonOf(mode, "design");
@@ -136,12 +131,9 @@ export const ChallengePicker = ({
     <main ref={picker} className="picker" data-runtime-state={environment.state}>
       <header className="home-header">
         <Brand onHome={() => picker.current?.scrollIntoView()} />
-        <nav aria-label="ガイド">
-          <button onClick={() => showGuide(false)}>デモのサービス</button>
-          <button onClick={() => showGuide(true)}>
-            <span aria-hidden="true">?</span> 使い方
-          </button>
-        </nav>
+        <button className="help-button" onClick={() => guide.current?.showModal()}>
+          <span aria-hidden="true">?</span> 使い方
+        </button>
       </header>
       <section className="hero">
         <div className="intro">
@@ -181,31 +173,20 @@ export const ChallengePicker = ({
       <dialog ref={guide} aria-labelledby="guide-title">
         <div className="panel">
           <div className="panel-heading">
-            <h2 id="guide-title">{help ? "設計の進め方" : "デモのサービス"}</h2>
+            <h2 id="guide-title">設計の進め方</h2>
             <button aria-label="閉じる" onClick={() => guide.current?.close()}>
               ×
             </button>
           </div>
-          {help ? (
-            <>
-              <p>
-                お題の要件を読み、どんな構成なら実現できるか考えます。サービスは構成図にドラッグして配置できます。クリックすると自動で配置します。カードの枠か「つなぐ」から相手のカードへドラッグします。「つなぐ」→「ここへつなぐ」の順に押しても接続できます。
-              </p>
-              <p>
-                注文配送のお題では、入力を流したあとに「受信して調べる」を押し、届いた注文IDを確認します。
-              </p>
-              <a className="license-link" href="./licenses.html">
-                ライセンス
-              </a>
-            </>
-          ) : (
-            <>
-              <h3>Amazon SNS</h3>
-              <p>トピックに発行したメッセージを、購読しているキューに配信します。</p>
-              <h3>Amazon SQS</h3>
-              <p>メッセージをキューにため、受け取る側のタイミングで取り出せます。</p>
-            </>
-          )}
+          <p>
+            お題の要件を読み、どんな構成なら実現できるか考えます。サービスは構成図にドラッグして配置できます。クリックすると自動で配置します。カードの枠か「つなぐ」から相手のカードへドラッグします。「つなぐ」→「ここへつなぐ」の順に押しても接続できます。
+          </p>
+          <p>
+            注文配送のお題では、入力を流したあとに「受信して調べる」を押し、届いた注文IDを確認します。
+          </p>
+          <a className="license-link" href="./licenses.html">
+            ライセンス
+          </a>
         </div>
       </dialog>
       <div className="catalog">
