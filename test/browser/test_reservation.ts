@@ -49,6 +49,66 @@ test("予約販売で方式の提示前に初案を記録し、遅延した決�
   });
 });
 
+test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい実行で追加要件を達成する", async () => {
+  await inBrowser("reservation-assessment-retry", async (scene) => {
+    const { page } = scene;
+    await openInBrowserMode(scene, "/challenges/reservation/");
+    const click = (name: string | RegExp) =>
+      page.getByRole("button", { name, exact: typeof name === "string" }).click({ timeout: 8000 });
+    await page.getByRole("textbox").fill("同じ設計で比較する");
+    await click("設計を記録して試す");
+    await click("即時確保");
+    const current = page.locator(".sale-record").first();
+    await current.getByText("基本要件：残り1個の購入権", { exact: true }).waitFor();
+    const firstId = await current.getByText(/^実行ID:/).innerText();
+    assert.match(await current.innerText(), /購入権の割り当てをまだ観測していません/);
+    assert.equal(await current.locator('[aria-live="polite"][aria-atomic="true"]').count(), 1);
+
+    // 同じイベントループ内の連続クリックでも操作を二度送らない。
+    await page
+      .getByRole("button", { name: "A・B の申込を受付", exact: true })
+      .evaluate((button) => {
+        assert.ok(button instanceof HTMLButtonElement);
+        button.click();
+        button.click();
+      });
+    await page.getByRole("button", { name: "購入権を割り当てる", exact: true }).waitFor();
+    assert.equal(await current.locator("tbody tr").count(), 2);
+    await click("購入権を割り当てる");
+    await current.getByText(/先着でAだけが決済待ち/).waitFor();
+    await click("決済成功");
+    await current.getByText(/購入権を持つAが購入確定/).waitFor();
+    await click("追加要件を開く");
+    await current.getByText(/操作3は期待する再送と異なる順序/).waitFor();
+    const archivedText = await current.innerText();
+
+    await click("記録を残して同じ方式で再挑戦");
+    const records = page.locator(".sale-record");
+    assert.equal(await records.count(), 2);
+    assert.notEqual(await current.getByText(/^実行ID:/).innerText(), firstId);
+    assert.equal(await records.nth(1).innerText(), archivedText);
+    assert.match(await current.innerText(), /確定 99.*確保中 0.*残り 1/);
+    assert.match(await current.innerText(), /指定順の0\/7操作を観測/);
+    await page.getByRole("heading", { name: "追加要件", exact: true }).waitFor();
+    await click("A・B の申込を受付");
+    await click("購入権を割り当てる");
+    await click("同じ申込を再送");
+    await click("15秒経過・予約期限切れ");
+    await click("次の人に割り当てる");
+    await click("決済成功");
+    await click("30秒後に成功通知");
+    await current.getByText(/最初のAの再送で状態不変/).waitFor();
+    assert.match(await current.innerText(), /次のBの購入確定後.*Aは返金要確認/);
+    assert.equal(await records.nth(1).innerText(), archivedText);
+    await page.setViewportSize({ width: 375, height: 812 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+    await click("記録を残して同じ方式で再挑戦");
+    assert.equal(await records.count(), 3);
+    assert.match(await current.innerText(), /指定順の0\/7操作を観測/);
+    assert.doesNotMatch(await current.innerText(), /次のBの購入確定後/);
+  });
+});
+
 test("#204: 購入権と購入確定の判定を操作後に読み上げる", async () => {
   await inBrowser("reservation-basic-assessment", async (scene) => {
     const { page } = scene;
