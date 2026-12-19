@@ -103,7 +103,12 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
   const [failed, setFailed] = useState<Action | null>(null);
   function start(method: Method) {
     const sale: Sale = { method, history: [] };
-    setRun({ id: crypto.randomUUID(), design, sale, assessments: assessReservation(sale) });
+    setRun({
+      id: crypto.randomUUID(),
+      design,
+      sale,
+      assessments: assessReservation(sale, extended),
+    });
   }
   async function execute(action: Action) {
     if (!run || busy) return;
@@ -115,7 +120,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
         saleSchema,
         { id: run.id, version: run.sale.history.length, method: run.sale.method, action },
       );
-      setRun({ ...run, sale, assessments: assessReservation(sale) });
+      setRun({ ...run, sale, assessments: assessReservation(sale, extended) });
       setFailed(null);
     } catch {
       setFailed(action);
@@ -123,9 +128,13 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
       setBusy(false);
     }
   }
+  function openExtended() {
+    setExtended(true);
+    if (run) setRun({ ...run, assessments: assessReservation(run.sale, true) });
+  }
   function compare() {
     if (run?.sale.history.length)
-      setPast([{ ...run, assessments: assessReservation(run.sale, true) }, ...past]);
+      setPast([{ ...run, assessments: assessReservation(run.sale, extended, true) }, ...past]);
     setRun(null);
     setDesign("");
     setFailed(null);
@@ -229,7 +238,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
                   </p>
                 </aside>
               ) : (
-                <button onClick={() => setExtended(true)}>追加要件を開く</button>
+                <button onClick={openExtended}>追加要件を開く</button>
               )}
               <p>
                 <button disabled={busy} onClick={compare}>
