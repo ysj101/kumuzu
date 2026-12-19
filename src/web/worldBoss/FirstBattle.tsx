@@ -18,6 +18,7 @@ import type { ExecutionEnvironment } from "../runtime/executionEnvironment.ts";
 import { WorkbenchHeader } from "../WorkbenchHeader.tsx";
 import { ComponentGlyph } from "./ComponentGlyph.tsx";
 import { AttackOrders } from "./ObservationHistory.tsx";
+import { WorldBossAssessments } from "./WorldBossAssessments.tsx";
 import { TroubleNotice } from "./TroubleNotice.tsx";
 import type { WorldBossRunState, LessonAction } from "./useWorldBossRun.ts";
 import "./firstBattle.css";
@@ -280,6 +281,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
             </>
           )}
         </div>
+        {active && <WorldBossAssessments run={active.run} record={active.record} />}
         {direct && resumed && paused && (
           <section className="lesson-compare">
             <h2>同じ攻撃の結果を比べる</h2>
