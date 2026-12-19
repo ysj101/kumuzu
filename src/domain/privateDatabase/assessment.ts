@@ -1,10 +1,11 @@
+import type { ReachabilityVerdict } from "./reachability.ts";
 import type { Assessment } from "../assessment.ts";
 import type { PrivateDatabaseConfiguration } from "./configuration.ts";
 import type { PrivateDatabaseReadBack, ServerReadBack } from "./readBack.ts";
 import { databaseRoleProblem, type DatabaseRoles } from "./roles.ts";
 
 export type DatabaseObservation =
-  | { status: "observed"; result: PrivateDatabaseReadBack }
+  | { status: "observed"; result: PrivateDatabaseReadBack; verdicts: ReachabilityVerdict[] }
   | { status: "unobserved"; reason: string };
 
 const serverOf = (
@@ -13,7 +14,7 @@ const serverOf = (
 ): ServerReadBack | undefined =>
   id !== null && Object.hasOwn(result.servers, id) ? result.servers[id] : undefined;
 
-const observationProblem = (
+export const observationProblem = (
   configuration: PrivateDatabaseConfiguration,
   roles: DatabaseRoles,
   result: PrivateDatabaseReadBack,

@@ -17,7 +17,7 @@ import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import { RequirementPanel } from "../RequirementPanel.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 import { WorkbenchHeader } from "../WorkbenchHeader.tsx";
-import { applyProgressOf } from "./applyStatus.ts";
+import { applyProgressOf, resourceKeyOf } from "./applyStatus.ts";
 import { AreaCanvas } from "./AreaCanvas.tsx";
 import { ReadBackPanel } from "./ReadBackPanel.tsx";
 import { useAppliedConfiguration } from "./useAppliedConfiguration.ts";
@@ -53,6 +53,8 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
           application={application}
           onChange={(next) => {
             setSelectedRoles((previous) => retainDatabaseRoles(configuration, previous));
+            if (resourceKeyOf(configuration) !== resourceKeyOf(next))
+              readBackHistory.invalidateAssessment();
             setConfiguration(next);
           }}
         />
@@ -71,6 +73,7 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
                 readBackHistory,
                 application.applied,
                 environmentReady,
+                roles,
               ),
             )}
           />

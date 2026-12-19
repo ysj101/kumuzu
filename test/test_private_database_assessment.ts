@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { test } from "node:test";
 
+import type { ReachabilityVerdict } from "../src/domain/privateDatabase/reachability.ts";
 import { assessPrivateDatabase } from "../src/domain/privateDatabase/assessment.ts";
 
 import {
@@ -67,7 +68,7 @@ const resultOf = (
 });
 
 const assess = (result = resultOf(), current = configuration) =>
-  assessPrivateDatabase(current, roles, { status: "observed", result });
+  assessPrivateDatabase(current, roles, { status: "observed", result, verdicts: [] });
 
 const routeStatuses = (result = resultOf()) =>
   assess(result)
@@ -81,8 +82,9 @@ const applied: AppliedConfiguration = {
 
 const history = (
   result = resultOf(),
-): Pick<ReadBackHistory, "records" | "pending" | "requestError"> => ({
+): Pick<ReadBackHistory, "records" | "assessmentStart" | "pending" | "requestError"> => ({
   records: [{ order: 1, version: 1, configuration, result, verdicts: [] }],
+  assessmentStart: 0,
   pending: null,
   requestError: null,
 });
@@ -132,6 +134,7 @@ test("#198 unplaced, deleted, non-EC2, and duplicate role IDs never achieve rout
     assert.ok(
       assessPrivateDatabase(configuration, invalid, {
         status: "observed",
+        verdicts: [],
         result: resultOf(),
       }).every(({ status }) => status !== "achieved"),
     );
@@ -146,7 +149,7 @@ test("#202 current successful readback achieves only route conditions with evide
     assert.match(assessment.reason, /実通信は未検証/);
   }
   assert.deepEqual(routeStatuses(resultOf("active", "blackhole")), ["achieved", "achieved"]);
-  const state = databaseObservationOf(configuration, history(), applied, true);
+  const state = databaseObservationOf(configuration, history(), applied, true, roles);
   assert.equal(state.status, "observed");
 });
 
@@ -220,7 +223,10 @@ test("#202 ignores stale history and earlier success after failures or missing o
     configuration: moved,
     outcome: { applied: true, result: resultOf().applied },
   };
-  assert.equal(databaseObservationOf(moved, history(), movedApplied, true).status, "unobserved");
+  assert.equal(
+    databaseObservationOf(moved, history(), movedApplied, true, roles).status,
+    "unobserved",
+  );
   const cases = [
     { ...history(), records: [] },
     { ...history(), pending: "readBack" as const },
@@ -234,7 +240,7 @@ test("#202 ignores stale history and earlier success after failures or missing o
     },
   ];
   for (const current of cases) {
-    const observation = databaseObservationOf(configuration, current, applied, true);
+    const observation = databaseObservationOf(configuration, current, applied, true, roles);
     assert.equal(observation.status, "unobserved");
     assert.ok(
       assessPrivateDatabase(configuration, roles, observation)
@@ -248,12 +254,12 @@ test("#202 ignores stale history and earlier success after failures or missing o
     { configuration, outcome: { applied: false as const, reason: "apply failed" } },
   ]) {
     assert.equal(
-      databaseObservationOf(configuration, history(), application, true).status,
+      databaseObservationOf(configuration, history(), application, true, roles).status,
       "unobserved",
     );
   }
   assert.equal(
-    databaseObservationOf(configuration, history(), applied, false).status,
+    databaseObservationOf(configuration, history(), applied, false, roles).status,
     "unobserved",
   );
 });
@@ -267,7 +273,7 @@ test("#202 renames and drawing-only movement preserve current observation and ex
         : element,
     ),
   };
-  const observation = databaseObservationOf(renamed, history(), applied, true);
+  const observation = databaseObservationOf(renamed, history(), applied, true, roles);
   assert.equal(observation.status, "observed");
   assert.deepEqual(
     assessPrivateDatabase(renamed, roles, observation)
@@ -275,4 +281,56 @@ test("#202 renames and drawing-only movement preserve current observation and ex
       .map(({ status }) => status),
     ["achieved", "achieved"],
   );
+});
+
+const webCheck: ReachabilityVerdict = {
+  query: { from: { kind: "internet" }, to: WEB_SERVER.id, port: 443 },
+  reachability: {
+    status: "reachable",
+    stages: [{ check: "ingress", met: true, detail: "allow 443" }],
+  },
+};
+const record = (verdicts: ReachabilityVerdict[] = [], result = resultOf()) => ({
+  order: 1,
+  version: 1,
+  configuration,
+  result,
+  verdicts,
+});
+
+test("#203 only consecutive valid observations contribute, even when a version is reused", () => {
+  const current = history();
+  const inspect = () => databaseObservationOf(configuration, current, applied, true, roles);
+  const checks = () => {
+    const observation = inspect();
+    assert.equal(observation.status, "observed");
+    return observation.verdicts;
+  };
+  current.records = [record([webCheck]), record(), record([webCheck])];
+  assert.deepEqual(checks(), [webCheck, webCheck]);
+  current.pending = "reachability";
+  assert.equal(inspect().status, "unobserved");
+  current.pending = null;
+  current.assessmentStart = current.records.length;
+  assert.equal(inspect().status, "unobserved");
+  current.records.push(record());
+  assert.deepEqual(checks(), []);
+  current.assessmentStart = 0;
+  const broken = resultOf();
+  broken.servers[WEB_SERVER.id] = { status: "unread", reason: "error" };
+  const replaced = resultOf();
+  replaced.servers[WEB_SERVER.id] = located("old", PUBLIC_SUBNET.id, "active");
+  replaced.applied.elements[WEB_SERVER.id] = {
+    status: "available",
+    resourceId: "r-old",
+    replacedResourceIds: [],
+  };
+  for (const gap of [
+    record([], broken),
+    record([], replaced),
+    { ...record(), configuration: { ...configuration, elements: [] } },
+  ]) {
+    current.records = [record([webCheck]), gap, record()];
+    assert.deepEqual(checks(), []);
+  }
 });
