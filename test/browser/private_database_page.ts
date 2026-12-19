@@ -77,6 +77,26 @@ export const placeWebAndDatabase = async (page: Page, { area, palette, canvas }:
   };
 };
 
+export const internetMarkOf = ({ area }: AreaCanvas): Locator =>
+  area.getByRole("article", { name: "インターネット", exact: true });
+
+export const arrowOf = ({ area }: AreaCanvas, from: string, to: string): Locator =>
+  area.getByRole("group", { name: `${from} から ${to} への矢印`, exact: true });
+
+// 送り元の「つなぐ」を送り先のカードへドラッグし、出てきた候補からポートを選ぶ
+export const drawArrow = async (
+  page: Page,
+  from: Locator,
+  to: Locator,
+  portLabel: string,
+): Promise<void> => {
+  await from.getByRole("button", { name: "つなぐ" }).dragTo(to);
+  await page
+    .getByRole("form", { name: "矢印のポート" })
+    .getByRole("button", { name: portLabel })
+    .click();
+};
+
 export const readBackPanelOf = (page: Page): Locator =>
   page.getByRole("region", { name: "所属と経路", exact: true });
 

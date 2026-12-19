@@ -5,9 +5,12 @@ import type { Point } from "../../src/web/design/geometry.ts";
 import { inBrowser, useBrowserSession } from "./browser_harness.ts";
 import {
   areaCanvasOf,
+  arrowOf,
   boxOf,
   dragTo,
+  drawArrow,
   entryOf,
+  internetMarkOf,
   isInside,
   openChallengeFromPicker,
   placeWebAndDatabase,
@@ -301,5 +304,109 @@ test("お題の一覧から開け、注文配送と世界ボス戦の画面も�
     await page.getByRole("button", { name: "お題を選び直す" }).click();
     await page.getByRole("button", { name: /世界ボス戦/ }).click();
     await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
+  });
+});
+
+const ARROW_MOVE: Point = { x: 40, y: 60 };
+const CUSTOM_PORT = "8080";
+
+const movedBy = (before: Box, after: Box): Point => ({
+  x: Math.round(after.x - before.x),
+  y: Math.round(after.y - before.y),
+});
+
+test("インターネットと EC2 から矢印を引き、ポートを選ぶと矢印に出て、枠を動かすと矢印も付いてくる", async () => {
+  await inBrowser("private-database-arrows", async ({ page, origin }) => {
+    const canvas = await openAreaCanvas(page, origin);
+    const { area, palette } = canvas;
+    const { vpc, web, database } = await placeWebAndDatabase(page, canvas);
+    await palette("インターネット").click();
+    const internet = internetMarkOf(canvas);
+
+    // 「つなぐ」を押してから送り先を選ぶ道筋
+    await internet.getByRole("button", { name: "つなぐ" }).click();
+    await area
+      .getByText("矢印の先にする EC2 インスタンスの「ここへつなぐ」を押してください。")
+      .waitFor();
+    await web.getByRole("button", { name: "ここへつなぐ" }).click();
+    await page
+      .getByRole("form", { name: "矢印のポート" })
+      .getByRole("button", { name: "HTTP 80" })
+      .click();
+    await arrowOf(canvas, "インターネット", "server-1").getByText("TCP 80").waitFor();
+
+    // インターネットは矢印の先になれないので、送り先を選んでいる間も「ここへつなぐ」を出さない
+    await web.getByRole("button", { name: "つなぐ" }).click();
+    await database.getByRole("button", { name: "ここへつなぐ" }).waitFor();
+    assert.equal(await internet.getByRole("button", { name: "ここへつなぐ" }).count(), 0);
+    await area.getByRole("button", { name: "やめる" }).click();
+
+    // ドラッグで引く道筋と、候補に無いポート
+    await web.getByRole("button", { name: "つなぐ" }).dragTo(database);
+    const picker = page.getByRole("form", { name: "矢印のポート" });
+    await picker.getByRole("spinbutton", { name: "ほかのポート" }).fill(CUSTOM_PORT);
+    await picker.getByRole("button", { name: "このポートで引く" }).click();
+    const inner = arrowOf(canvas, "server-1", "server-2");
+    await inner.getByText(`TCP ${CUSTOM_PORT}`).waitFor();
+    await area.getByText("VPC 1 / サブネット 2 / EC2 インスタンス 2 / 矢印 2").waitFor();
+    assert.equal(await area.getByRole("alert").count(), 0);
+
+    await web.getByRole("checkbox", { name: "パブリック IP" }).check();
+    assert.equal(await web.getByRole("checkbox", { name: "パブリック IP" }).isChecked(), true);
+    assert.equal(
+      await database.getByRole("checkbox", { name: "パブリック IP" }).isChecked(),
+      false,
+    );
+
+    const beforeMove = await boxOf(inner);
+    const handle = pointIn(await boxOf(vpc.locator(".area-handle")), 0.5, 0.5);
+    await dragTo(page, vpc.locator(".area-handle"), {
+      x: handle.x + ARROW_MOVE.x,
+      y: handle.y + ARROW_MOVE.y,
+    });
+    assert.deepEqual(movedBy(beforeMove, await boxOf(inner)), ARROW_MOVE);
+
+    await inner.getByRole("button", { name: "矢印を外す" }).click();
+    assert.equal(await inner.count(), 0);
+    await area.getByText("VPC 1 / サブネット 2 / EC2 インスタンス 2 / 矢印 1").waitFor();
+  });
+});
+
+const refusalIn = (area: Locator, reason: string) =>
+  area.getByRole("alert").getByText(`置けません：${reason}`).waitFor();
+
+test("重複した矢印・EC2 以外への矢印・二つ目のインターネットは理由を示して断り、EC2 を外すと関わる矢印も消える", async () => {
+  await inBrowser("private-database-arrow-refusals", async ({ page, origin }) => {
+    const canvas = await openAreaCanvas(page, origin);
+    const { area, palette } = canvas;
+    const { web, database } = await placeWebAndDatabase(page, canvas);
+    await palette("インターネット").click();
+    const internet = internetMarkOf(canvas);
+    await drawArrow(page, internet, web, "HTTP 80");
+    await drawArrow(page, web, database, "MySQL 3306");
+
+    await palette("インターネット").click();
+    await refusalIn(area, "インターネットは構成図に一つだけ置けます");
+    assert.equal(await internet.count(), 1);
+
+    await drawArrow(page, internet, web, "HTTP 80");
+    await refusalIn(area, "同じ送り元・送り先で、ポート 80 の矢印はすでにあります");
+    // ポートが違えば引けるので、候補を出したまま選び直せる
+    await page
+      .getByRole("form", { name: "矢印のポート" })
+      .getByRole("button", { name: "HTTPS 443" })
+      .click();
+    await arrowOf(canvas, "インターネット", "server-1").getByText("TCP 443").waitFor();
+
+    await web.getByRole("button", { name: "つなぐ" }).dragTo(internet);
+    await refusalIn(area, "矢印の先は EC2 インスタンスにします");
+    await area.getByText("VPC 1 / サブネット 2 / EC2 インスタンス 2 / 矢印 3").waitFor();
+
+    await database.getByRole("button", { name: "server-2を構成図から削除" }).click();
+    await area.getByText("VPC 1 / サブネット 2 / EC2 インスタンス 1 / 矢印 2").waitFor();
+    assert.equal(await arrowOf(canvas, "server-1", "server-2").count(), 0);
+
+    await internet.getByRole("button", { name: "インターネットを構成図から削除" }).click();
+    await area.getByText("VPC 1 / サブネット 2 / EC2 インスタンス 1 / 矢印 0").waitFor();
   });
 });
