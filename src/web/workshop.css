@@ -5,8 +5,7 @@
   padding: 0 5.5% 48px;
 }
 .home-header,
-.home-header nav,
-.home-header nav button,
+.help-button,
 .hero .actions,
 .hero .actions button,
 .panel-heading,
@@ -21,27 +20,25 @@
 .home-header {
   height: 96px;
 }
-.home-header nav {
-  gap: 32px;
-}
-:is(.home-header nav, .hero, .panel) button {
+.help-button,
+:is(.hero, .panel) button {
   background: transparent;
   border: 0;
   font-weight: 700;
   padding: 0;
 }
-.home-header nav button {
+.help-button {
   gap: 7px;
   font-size: 15px;
 }
-.home-header nav button span {
+.help-button span {
   border: 2px solid;
   border-radius: 100%;
   width: 21px;
   line-height: 17px;
   font: bold 15px/17px Arial;
 }
-.home-header nav button:hover {
+.help-button:hover {
   color: var(--integration);
 }
 .hero {
@@ -299,10 +296,7 @@
   .wordmark svg {
     width: 30px;
   }
-  .home-header nav {
-    gap: 13px;
-  }
-  .home-header nav button {
+  .help-button {
     font-size: 12px;
     gap: 4px;
   }
@@ -322,11 +316,8 @@
   }
 }
 @media (max-width: 390px) {
-  .home-header nav button span {
+  .help-button span {
     display: none;
-  }
-  .home-header nav {
-    gap: 8px;
   }
   .picker .hero .actions button {
     padding-inline: 9px;

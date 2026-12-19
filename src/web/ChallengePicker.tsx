@@ -5,7 +5,7 @@ import {
   WORLD_BOSS_CHALLENGE,
   WORLD_BOSS_SUMMARY,
 } from "../domain/catalog.ts";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { Challenge } from "../domain/challenge.ts";
 import { useExecutionEnvironment } from "./useExecutionEnvironment.ts";
 import { ExecutionModePanel } from "./ExecutionModePanel.tsx";
@@ -65,11 +65,6 @@ export const ChallengePicker = ({
   const picker = useRef<HTMLElement>(null);
   const choices = useRef<HTMLHeadingElement>(null);
   const guide = useRef<HTMLDialogElement>(null);
-  const [help, setHelp] = useState(false);
-  function showGuide(showHelp: boolean) {
-    setHelp(showHelp);
-    guide.current?.showModal();
-  }
   const environment = useExecutionEnvironment();
   const { mode } = activeRuntime();
   const designUnsupported = unsupportedReasonOf(mode, "design");
@@ -136,12 +131,9 @@ export const ChallengePicker = ({
     <main ref={picker} className="picker" data-runtime-state={environment.state}>
       <header className="home-header">
         <Brand onHome={() => picker.current?.scrollIntoView()} />
-        <nav aria-label="ガイド">
-          <button onClick={() => showGuide(false)}>デモのサービス</button>
-          <button onClick={() => showGuide(true)}>
-            <span aria-hidden="true">?</span> 使い方
-          </button>
-        </nav>
+        <button className="help-button" onClick={() => guide.current?.showModal()}>
+          <span aria-hidden="true">?</span> 使い方
+        </button>
       </header>
       <section className="hero">
         <div className="intro">
@@ -181,49 +173,38 @@ export const ChallengePicker = ({
       <dialog ref={guide} aria-labelledby="guide-title">
         <div className="panel">
           <div className="panel-heading">
-            <h2 id="guide-title">{help ? "設計の進め方" : "デモのサービス"}</h2>
+            <h2 id="guide-title">設計の進め方</h2>
             <button aria-label="閉じる" onClick={() => guide.current?.close()}>
               ×
             </button>
           </div>
-          {help ? (
-            <>
-              <p>お題の要件を読み、どんな構成なら実現できるか考えます。</p>
-              <section>
-                <h3>サービスを配置する</h3>
-                <p>
-                  サービスを構成図にドラッグします。
-                  <br />
-                  クリックすると自動で配置できます。
-                </p>
-              </section>
-              <section>
-                <h3>カードをつなぐ</h3>
-                <p>カードの枠か「つなぐ」から、相手のカードまでドラッグします。</p>
-                <p>
-                  ボタンでつなぐ場合は、送信元の「つなぐ」、送信先の「ここへつなぐ」の順に押します。
-                </p>
-              </section>
-              <section>
-                <h3>注文が届いたか確かめる</h3>
-                <p>
-                  注文配送のお題では、注文を送ったあとに「受信して調べる」を押します。
-                  <br />
-                  届いた注文の ID を確認してください。
-                </p>
-              </section>
-              <a className="license-link" href="./licenses.html">
-                ライセンス
-              </a>
-            </>
-          ) : (
-            <>
-              <h3>Amazon SNS</h3>
-              <p>トピックに発行したメッセージを、購読しているキューに配信します。</p>
-              <h3>Amazon SQS</h3>
-              <p>メッセージをキューにため、受け取る側のタイミングで取り出せます。</p>
-            </>
-          )}
+          <p>お題の要件を読み、どんな構成なら実現できるか考えます。</p>
+          <section>
+            <h3>サービスを配置する</h3>
+            <p>
+              サービスを構成図にドラッグします。
+              <br />
+              クリックすると自動で配置できます。
+            </p>
+          </section>
+          <section>
+            <h3>カードをつなぐ</h3>
+            <p>カードの枠か「つなぐ」から、相手のカードまでドラッグします。</p>
+            <p>
+              ボタンでつなぐ場合は、送信元の「つなぐ」、送信先の「ここへつなぐ」の順に押します。
+            </p>
+          </section>
+          <section>
+            <h3>注文が届いたか確かめる</h3>
+            <p>
+              注文配送のお題では、注文を送ったあとに「受信して調べる」を押します。
+              <br />
+              届いた注文の ID を確認してください。
+            </p>
+          </section>
+          <a className="license-link" href="./licenses.html">
+            ライセンス
+          </a>
         </div>
       </dialog>
       <div className="catalog">
