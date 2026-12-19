@@ -37,7 +37,7 @@ const POLL_MS = 500;
 const openWorldBoss = async (scene: BrowserScene) => {
   await openInBrowserMode(scene);
   const view = worldBossPage(scene.page);
-  await view.button(/世界ボス戦/).click();
+  await view.button(/最後の一撃は誰のもの？/).click();
   await view.button("対戦例を見る").click();
   await view.button("構成を自分で試す").click();
   return view;
@@ -214,7 +214,7 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     await page.setViewportSize({ width: 375, height: 740 });
     await openInBrowserMode(scene);
     const { button } = worldBossPage(page);
-    await button(/世界ボス戦/).click();
+    await button(/最後の一撃は誰のもの？/).click();
     await button("対戦例を見る").click();
     const board = page.locator(".lesson-board");
     assert.doesNotMatch(await board.innerText(), /SQS/);
@@ -338,7 +338,7 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
   });
 });
 
-test("世界ボス戦でゲーム側とAWSの部品の役割を必要なときに読める", async () => {
+test("「最後の一撃は誰のもの？」でゲーム側とAWSの部品の役割を必要なときに読める", async () => {
   await inBrowser("boss-roles", async ({ page, origin }) => {
     await page.goto(origin + "/challenges/world-boss/design/?mode=browser");
     const help = page.getByText("部品の役割", { exact: true });

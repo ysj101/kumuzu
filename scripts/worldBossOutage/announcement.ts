@@ -7,7 +7,7 @@ export const isConfirmed = (commandArguments: string[]): boolean =>
   commandArguments.includes(CONFIRM_FLAG);
 
 const ANNOUNCEMENT = [
-  "世界ボス戦 E6（環境障害・再実行）の通しの確認",
+  "「最後の一撃は誰のもの？」 E6（環境障害・再実行）の通しの確認",
   "",
   `この確認は、共用の AWS Emulator（コンテナ ${EMULATOR_CONTAINER}、${EMULATOR_ENDPOINT}）を止めて、起動し直します。`,
   "- エミュレーター上のテーブル、キュー、トピックは、ほかの作業のものも含めてすべて消えます",

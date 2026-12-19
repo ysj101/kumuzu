@@ -47,7 +47,7 @@ export const wasmEc2Client = async (): Promise<EC2Client> =>
 export const browserWasmGateway = (): MessagingGateway =>
   createPollingReceiveGateway(rawWasmGateway());
 
-// ブラウザ版と同じ組み立ての、Wasm の DynamoDB に置く世界ボス戦の記録部
+// ブラウザ版と同じ組み立ての、Wasm の DynamoDB に置く「最後の一撃は誰のもの？」の記録部
 export const wasmWorldBossStore = (): WorldBossStore =>
   createSdkWorldBossStore({
     backend: BROWSER_WASM_BACKEND,

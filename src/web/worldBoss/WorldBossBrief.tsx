@@ -21,7 +21,7 @@ export const WorldBossBrief = ({
   <aside className="requirement" aria-label="お題の要件">
     <h1 className="requirement-title">
       <StepArt index={0} />
-      世界ボス戦
+      <span>{WORLD_BOSS_CHALLENGE.title}</span>
     </h1>
     <ul className="boss-goals">
       <li>攻撃にすぐ応答</li>

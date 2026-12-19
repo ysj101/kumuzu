@@ -69,11 +69,11 @@ test("接続ドラッグの中止・移動・逆方向・重複とキーボー�
   });
 });
 
-test("世界ボス戦で端末から受付に線を引く", async () => {
+test("「最後の一撃は誰のもの？」で端末から受付に線を引く", async () => {
   await inBrowser("drag-boss", async (scene) => {
     const { page } = scene;
     await openInBrowserMode(scene);
-    await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    await page.getByRole("button", { name: /最後の一撃は誰のもの？/ }).click();
     await page.getByRole("button", { name: "対戦例を見る" }).click();
     await page.getByRole("button", { name: "構成を自分で試す" }).click();
     const parts = page.locator(".component-card");

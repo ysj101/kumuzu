@@ -45,7 +45,7 @@ export const discardedOnLeaving = (mode: ExecutionMode): string[] =>
   mode === "browser"
     ? [
         "描いた構成と、開いていたお題",
-        "実行の記録（注文配送の履歴、世界ボス戦の実行と観測）",
+        "実行の記録（注文配送の履歴、ボスへの攻撃と観測結果）",
         "ブラウザ内の AWS のキュー・トピック・テーブルと、その中のメッセージや項目",
       ]
     : [

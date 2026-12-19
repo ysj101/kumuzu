@@ -1,4 +1,4 @@
-# 世界ボス戦の受け入れ確認
+# 「最後の一撃は誰のもの？」の受け入れ確認
 
 [docs/world-boss.md](world-boss.md) §5 の E1〜E6 を、起動中の AWS Emulator に対して確かめた記録（§6 の T11）。受け入れ条件の文を一つずつ、どの試験が確かめたかに対応させた。参加者との試遊は含まない（手順と記録欄は [docs/world-boss-playtest.md](world-boss-playtest.md)。まだ実施していない）。
 
@@ -113,7 +113,7 @@ E6 は、確認の中身（`scripts/worldBossOutage/outageChecks.ts`）を一つ
 
 ## 画面の通し確認
 
-[README](../README.md) の「世界ボス戦の一局（E2「最後の一撃」）」の 1〜8 と、「試せること」の E1、E3、E4、読直しの構成での同じ操作、案内なしの保留・解放・同時解放、E4 の流し直しを、ヘッドレスの Chromium から、README に書いた名前のボタンだけで操作した。画面と実行部は、このリポジトリのコードを別の口で起動した（既定の口は別の作業が使っていた）。エミュレーターは本物を使った。手順と画面は一致した。ローカル実行部を止めてから攻撃すると、接続断と失敗した操作が出て、命中や勝者の表示が出ないことも確かめた。
+[README](../README.md) の当時の手順（E2「最後の一撃」）の 1〜8 と、「試せること」の E1、E3、E4、読直しの構成での同じ操作、案内なしの保留・解放・同時解放、E4 の流し直しを、ヘッドレスの Chromium から、README に書いた名前のボタンだけで操作した。画面と実行部は、このリポジトリのコードを別の口で起動した（既定の口は別の作業が使っていた）。エミュレーターは本物を使った。手順と画面は一致した。ローカル実行部を止めてから攻撃すると、接続断と失敗した操作が出て、命中や勝者の表示が出ないことも確かめた。
 
 画面の操作を自動で繰り返すテストは、リポジトリに入れていない。
 
@@ -173,7 +173,7 @@ E6 は、確認の中身（`scripts/worldBossOutage/outageChecks.ts`）を一つ
 
 - `pnpm test`：判断を含む処理（判定、構成の解決、手順の規則、端末の表示の進め方、流し直す手順の組み立て、比較、E6 の確認の関数群など）を、エミュレーター無しで検証する
 - `pnpm emulator:start && pnpm test:integration`：上の表の試験を、本物のエミュレーターに通す
-- `pnpm emulator:verify-world-boss`：世界ボス戦で使う API を、確認用のコンテナで確かめる（[docs/world-boss-emulator-verification.md](world-boss-emulator-verification.md)）
+- `pnpm emulator:verify-world-boss`：「最後の一撃は誰のもの？」で使う API を、確認用のコンテナで確かめる（[docs/world-boss-emulator-verification.md](world-boss-emulator-verification.md)）
 - `pnpm emulator:verify-world-boss-outage --stop-shared-emulator`：E6 を、共用のエミュレーターを止めて通す
 
 ## ブラウザ内の実行環境での確認

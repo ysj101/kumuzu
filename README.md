@@ -29,14 +29,14 @@
 
 <p align="center">
   <a href="https://ysj101.github.io/kumuzu/challenges/orders/"><img src="docs/readme/challenge-orders.svg" width="48%" alt="注文配送を開く"></a>
-  <a href="https://ysj101.github.io/kumuzu/challenges/world-boss/"><img src="docs/readme/challenge-world-boss.svg" width="48%" alt="世界ボス戦を開く"></a>
+  <a href="https://ysj101.github.io/kumuzu/challenges/world-boss/design/"><img src="docs/readme/challenge-world-boss.svg" width="48%" alt="「最後の一撃は誰のもの？」を開く"></a>
   <br>
   <a href="https://ysj101.github.io/kumuzu/challenges/private-database/"><img src="docs/readme/challenge-private-database.svg" width="48%" alt="注文データベースをインターネットから隠すお題を開く"></a>
   <a href="https://ysj101.github.io/kumuzu/challenges/reservation/"><img src="docs/readme/challenge-reservation.svg" width="48%" alt="限定100個の商品の予約販売を開く"></a>
 </p>
 
 - **[注文配送](https://ysj101.github.io/kumuzu/challenges/orders/)**　SNSとSQSで、配送と監査の両方に注文を届けるには？
-- **[世界ボス戦](https://ysj101.github.io/kumuzu/challenges/world-boss/)**　攻撃が重なったとき、最後の一撃をどうやって一人に決める？ [設計画面から試す](https://ysj101.github.io/kumuzu/challenges/world-boss/design/)
+- **[最後の一撃は誰のもの？](https://ysj101.github.io/kumuzu/challenges/world-boss/design/)**　残りHPが1のボスに、2人が同時に攻撃したら？ [対戦例を見る](https://ysj101.github.io/kumuzu/challenges/world-boss/)
 - **[注文DBの保護](https://ysj101.github.io/kumuzu/challenges/private-database/)**　Webサーバーからだけデータベースに接続できるようにするには？
 - **[限定100個の予約](https://ysj101.github.io/kumuzu/challenges/reservation/)**　残り1個に2人が申し込んだら？ 先着と抽選で購入権の決め方を比べよう。
 
@@ -91,7 +91,7 @@ pnpm dev
 
 ### 課題の依存関係
 
-課題固有のコードは `src/web/<課題ID>/`、`src/domain/<課題ID>/`、`src/runner/<課題ID>/` に置きます。注文配送は `orders`、世界ボス戦は `worldBoss`、注文データベースをインターネットから隠すお題は `privateDatabase`、予約販売は `reservation` です。同じ課題の別層と共通部品を参照できます。複数の課題で使う処理は各層の直下に切り出します。画面の共通ディレクトリは `web/design`、`web/runtime`、`web/terminal` です。
+課題固有のコードは `src/web/<課題ID>/`、`src/domain/<課題ID>/`、`src/runner/<課題ID>/` に置きます。注文配送は `orders`、「最後の一撃は誰のもの？」は `worldBoss`、注文データベースをインターネットから隠すお題は `privateDatabase`、予約販売は `reservation` です。同じ課題の別層と共通部品を参照できます。複数の課題で使う処理は各層の直下に切り出します。画面の共通ディレクトリは `web/design`、`web/runtime`、`web/terminal` です。
 
 `pnpm lint` とCIで [課題の境界](scripts/challengeBoundaries.js) を検査します。新しい課題のディレクトリも自動で対象になります。別課題の実装を直接参照したり、共通部品から課題を再公開したりするとエラーになります。課題の登録は `domain/catalog.ts`、画面の切り替えは `web/App.tsx`、APIの登録は `runner/app.ts` に集約します。
 

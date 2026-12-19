@@ -119,7 +119,7 @@ const visitBothChallenges = async (context: BrowserContext, label: string): Prom
     await page.getByRole("button", { name: /注文を配送担当に知らせる/ }).click();
     await page.getByRole("region", { name: "結果を調べる" }).waitFor();
     await page.getByRole("button", { name: "お題を選び直す" }).click();
-    await page.getByRole("button", { name: /世界ボス戦/ }).click();
+    await page.getByRole("button", { name: /最後の一撃は誰のもの？/ }).click();
     await page.getByRole("button", { name: "対戦例を見る" }).click();
     for (const name of [
       "攻撃を1件送る",

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { challengePaths, pathOf, screenAt } from "../src/web/challengePaths.ts";
 
-test("収録お題と世界ボス戦の各画面を配信先の下で一意に開ける", () => {
+test("収録お題と「最後の一撃は誰のもの？」の各画面を配信先の下で一意に開ける", () => {
   assert.equal(new Set(challengePaths).size, challengePaths.length);
   for (const base of ["/", "/kumuzu/"]) {
     for (const path of challengePaths) {

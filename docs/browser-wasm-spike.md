@@ -1,4 +1,4 @@
-# ブラウザだけで注文配送と世界ボス戦を試せるか
+# ブラウザだけで注文配送と「最後の一撃は誰のもの？」を試せるか
 
 > 以下は移行前の記録。現行の手順は [AWS Emulator のブラウザ版](aws-wasm.md) を参照。現在は `pnpm test:wasm` と `pnpm test:integration` で共通の試験を実行する。
 
@@ -63,7 +63,7 @@ docker run --rm --entrypoint cat kumuzu-aws-emulator /usr/bin/aws-emulator | hea
 
 ## SDK と互換性
 
-[src/runner/emulatorGateway.ts](../src/runner/emulatorGateway.ts) と [emulatorWorldBossStore.ts](../src/runner/worldBoss/emulatorWorldBossStore.ts) が全発行箇所。scripts 配下は起動管理や検証で既存処理を使い、独自の SDK コマンドはない。既存の [世界ボス戦の事前調査](world-boss-emulator-verification.md) にある単独の UpdateItem は現行 runner では使わない。[probe.ts](../verify/browser-aws/probe.ts) の合格は記載した入力での結果を指す。
+[src/runner/emulatorGateway.ts](../src/runner/emulatorGateway.ts) と [emulatorWorldBossStore.ts](../src/runner/worldBoss/emulatorWorldBossStore.ts) が全発行箇所。scripts 配下は起動管理や検証で既存処理を使い、独自の SDK コマンドはない。既存の [「最後の一撃は誰のもの？」の事前調査](world-boss-emulator-verification.md) にある単独の UpdateItem は現行 runner では使わない。[probe.ts](../verify/browser-aws/probe.ts) の合格は記載した入力での結果を指す。
 
 | サービス・コマンド | 現行の入力・意味 | Chromium の確認結果 |
 |---|---|---|
@@ -106,11 +106,11 @@ docker run --rm --entrypoint cat kumuzu-aws-emulator /usr/bin/aws-emulator | hea
 2. **実行部**。main.ts の @hono/node-server、import.meta.dirname、node:path、node:crypto、node:timers/promises を Node 側に閉じ込める。ブラウザは crypto.randomUUID、Date、キャンセル可能な setTimeout を注入。app.ts、runManager.ts、emulatorUnreachableError.ts も node:path を含む location.ts から定数を読むので endpoint と再試行案内を環境別にする。Docker の health.ts は node:https、Buffer、CA ファイルを使い、emulatorConnection.ts は fs で起動ごとの CA と認証情報を読み、固定ループバック、us-east-1、試行 1 回、接続 2 秒・要求 10 秒。これらと scripts/emulator.ts の child_process はブラウザに持ち込まない。
 3. **実行状態**。タブ単位の runner が履歴・registry・観測・実験手順を保持し、専用 Web Worker 一つに Moto 3 サービスを同居させる。SDK の共通操作をクライアント生成と切り離し、handler から要求 ID 付きで Worker へ渡す。ブラウザでの実 AWS やローカル runner への自動切替は行わない。Worker 喪失時は未解決要求を失敗させ、復旧時は新しい世代に分離する。
 4. **注文配送**。provisioning/applyDesign はノード作成、ポリシー、購読、不要購読解除の順。runs/executeRun は入力・受信直前にも再反映し、失敗時は送らず履歴に構成と失敗を残す。注文受信は削除を伴う。[PoC 受け入れ](poc-acceptance.md) と同様に受付後も受信までは未確認とする。
-5. **世界ボス戦**。固定テーブル kumuzu-world-boss は runId で区切る。experimentRig は手順と直前の観測番号を保持し、holdGate が同時解放、procedureRunner が観測待ちを扱う（既定 10 秒、observationWaiters のタイマーを解除）。asyncPath は実行別キューを作り、tallyWorker は順に確定し成功後に削除、読めない本文は破棄、確定失敗は再配送、受信失敗は 1 秒後に再試行。同期 WSGI の長い受信は同じ Worker の送信・停止も塞ぐ。待ち時間 0 の SDK 受信を JS で期限まで間隔を空けて繰り返し、中断時は未受信分だけ止める。受信済みの確定・削除を待って止める。
+5. **「最後の一撃は誰のもの？」**。固定テーブル kumuzu-world-boss は runId で区切る。experimentRig は手順と直前の観測番号を保持し、holdGate が同時解放、procedureRunner が観測待ちを扱う（既定 10 秒、observationWaiters のタイマーを解除）。asyncPath は実行別キューを作り、tallyWorker は順に確定し成功後に削除、読めない本文は破棄、確定失敗は再配送、受信失敗は 1 秒後に再試行。同期 WSGI の長い受信は同じ Worker の送信・停止も塞ぐ。待ち時間 0 の SDK 受信を JS で期限まで間隔を空けて繰り返し、中断時は未受信分だけ止める。受信済みの確定・削除を待って止める。
 6. **通知と比較**。notificationDelivery は確定状態の変化を端末ごとに観測し、保留中は notificationHold が後で解放する。これは runner 内処理で SNS を使わない。古い版で表示を巻き戻さない。rerun は再現可否と環境を確認してから元の実行を終了し、新 ID に手順を流す。終了時にワーカー、キュー、DB 項目を片付け、比較用の観測を保持する。
 
 ## 検証範囲
 
 [verify-kumuzu](../.cursor/skills/verify-kumuzu/SKILL.md) を両モードで実行。標準名の Docker コンテナは既に別作業で使用中で、現 worktree の証明書が無く通常の start は失敗した。既存コンテナを維持し、作業ツリー内の一時コピーでポート 9397 と専用名だけを変えた。同版イメージで pnpm emulator:start、pnpm dev を通し、購読・受付と未確認・注文 ID 受信の 3 枚を docker-1797116205698 に、Moto 画面を moto-1797116322372 に保存した。検証専用コンテナと開発サーバは停止済み。
 
-次の比較基準は [世界ボス戦仕様 §5](world-boss.md)、[受け入れ記録](world-boss-acceptance.md)、test/integration の acceptance（E1・E2・同期 E3・E5・証明書欠落で代替した E6）、async_path（E3）、notification（E4）、rerun、sync_attack、experiment、emulator_store および test/world_boss_store_contract.ts。ブラウザ E6 は Worker 障害を使う。[人による試遊](world-boss-playtest.md) と今回の自動確認は別に扱う。
+次の比較基準は [「最後の一撃は誰のもの？」仕様 §5](world-boss.md)、[受け入れ記録](world-boss-acceptance.md)、test/integration の acceptance（E1・E2・同期 E3・E5・証明書欠落で代替した E6）、async_path（E3）、notification（E4）、rerun、sync_attack、experiment、emulator_store および test/world_boss_store_contract.ts。ブラウザ E6 は Worker 障害を使う。[人による試遊](world-boss-playtest.md) と今回の自動確認は別に扱う。
