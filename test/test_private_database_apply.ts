@@ -334,6 +334,28 @@ test("同じ構成を二度反映しても、リソースは増えず、同じ I
   assert.deepEqual(second.steps, []);
 });
 
+test("ゲートウェイが外から消されても、反映し直すと新しいゲートウェイへ経路を付け替えて揃う", async () => {
+  const applied = createMemoryPrivateNetwork();
+  await applyConfiguration(applied, PRIVATE_DATABASE_CONFIGURATION);
+  const network = createMemoryPrivateNetwork(
+    null,
+    { ...applied.state(), internetGateways: [] },
+    100,
+  );
+
+  const result = await applyConfiguration(network, PRIVATE_DATABASE_CONFIGURATION);
+
+  assert.deepEqual(
+    result.steps.map(({ outcome }) => outcome),
+    ["done", "done", "done"],
+  );
+  assert.match(
+    result.steps.at(-1)?.description ?? "",
+    /前の igw-\S+ からインターネットゲートウェイへ付け替える/,
+  );
+  assertMirrors(network.state(), PRIVATE_DATABASE_CONFIGURATION, "付け替えたあと");
+});
+
 test("EC2 を別のサブネットへ移すと、前のインスタンスの ID を入れ替えとして返す", async () => {
   const network = createMemoryPrivateNetwork();
   const before = await applyConfiguration(network, PRIVATE_DATABASE_CONFIGURATION);

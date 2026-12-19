@@ -3,6 +3,7 @@ import {
   AttachInternetGatewayCommand,
   CreateInternetGatewayCommand,
   CreateRouteCommand,
+  ReplaceRouteCommand,
   CreateRouteTableCommand,
   CreateSubnetCommand,
   CreateVpcCommand,
@@ -224,6 +225,15 @@ const operations = (client: EC2Client): PrivateNetwork => ({
       }),
     );
   },
+  replaceInternetRoute: async (routeTableResourceId, internetGatewayResourceId) => {
+    await client.send(
+      new ReplaceRouteCommand({
+        RouteTableId: routeTableResourceId,
+        DestinationCidrBlock: INTERNET_CIDR_BLOCK,
+        GatewayId: internetGatewayResourceId,
+      }),
+    );
+  },
   associateRouteTable: async (routeTableResourceId, subnetResourceId) => {
     await client.send(
       new AssociateRouteTableCommand({
@@ -297,6 +307,10 @@ export const createSdkPrivateNetwork = ({
       run((network) => network.createRouteTable(vpcElementId, vpcResourceId)),
     addInternetRoute: (routeTableResourceId, internetGatewayResourceId) =>
       run((network) => network.addInternetRoute(routeTableResourceId, internetGatewayResourceId)),
+    replaceInternetRoute: (routeTableResourceId, internetGatewayResourceId) =>
+      run((network) =>
+        network.replaceInternetRoute(routeTableResourceId, internetGatewayResourceId),
+      ),
     associateRouteTable: (routeTableResourceId, subnetResourceId) =>
       run((network) => network.associateRouteTable(routeTableResourceId, subnetResourceId)),
     disassociateRouteTable: (associationId) =>

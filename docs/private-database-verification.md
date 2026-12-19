@@ -47,6 +47,8 @@ EC2 の試験だけを流すときは `node --test test/moto/test_moto_ec2.ts` �
 | `CreateInternetGateway` → `AttachInternetGateway` | 成功。`DescribeInternetGateways` の `Attachments` にその VPC が入る | 同じ | あり |
 | `CreateRouteTable` | 成功。VPC の範囲を `local` へ送る経路を最初から持つ | 同じ | あり |
 | `CreateRoute`（`0.0.0.0/0` → インターネットゲートウェイ） | 成功 | 同じ | あり |
+| 消えたゲートウェイへの `0.0.0.0/0` が残る経路表への `CreateRoute` | `RouteAlreadyExists` で断られる | 同じ | あり（#187 の反映の試験） |
+| `ReplaceRoute`（`0.0.0.0/0` の送り先を新しいゲートウェイへ） | 成功。経路は `active` | 成功。`blackhole` だった経路が `active` になる | あり（#187 の反映の試験） |
 | `AssociateRouteTable` | 成功。`AssociationId` が返る | 同じ | あり |
 | `DescribeRouteTables`（`association.subnet-id` で絞る） | 関連付けたサブネットでは、その経路表（`local` と `0.0.0.0/0` → インターネットゲートウェイ）を返す。関連付けていないサブネットでは空 | 同じ | あり |
 | `DescribeRouteTables`（`vpc-id` で絞る） | メイン経路表（`Main` が真、サブネットの関連付けなし、`local` の経路だけ）と、作った経路表を返す | 同じ | あり（#135 の読み戻しの試験） |
