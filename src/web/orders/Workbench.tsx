@@ -1,3 +1,5 @@
+import { assessOrders } from "../../domain/orders/assessment.ts";
+import { AssessmentPanel } from "../AssessmentPanel.tsx";
 import { useState } from "react";
 import type { Challenge } from "../../domain/challenge.ts";
 import { EMPTY_DESIGN, type Design } from "../../domain/orders/design.ts";
@@ -66,6 +68,7 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
           </label>
         ))}
       </fieldset>
+      <AssessmentPanel assessments={assessOrders(design, history.records, roles)} />
       <div className="workbench-columns" data-guide={step}>
         {step ? (
           <OrderGuide step={step} onChangeStep={requirements.onChangeStep} />
