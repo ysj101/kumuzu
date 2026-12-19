@@ -52,7 +52,8 @@ test("予約販売で方式の提示前に初案を記録し、遅延した決�
 test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい実行で追加要件を達成する", async () => {
   await inBrowser("reservation-assessment-retry", async (scene) => {
     const { page } = scene;
-    await openInBrowserMode(scene, "/challenges/reservation/");
+    await openInBrowserMode(scene);
+    await page.getByRole("button", { name: /限定100個/ }).click();
     const click = (name: string | RegExp) =>
       page.getByRole("button", { name, exact: typeof name === "string" }).click({ timeout: 8000 });
     await page.getByRole("textbox").fill("同じ設計で比較する");
