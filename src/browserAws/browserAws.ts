@@ -1,10 +1,9 @@
-import { useWasm } from "./engine.ts";
 import type { OpenDatabase } from "../runner/reservation/routes.ts";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { SNSClient } from "@aws-sdk/client-sns";
 import { SQSClient } from "@aws-sdk/client-sqs";
 import type { EmulatorHealth } from "../emulator/health.ts";
-import { BROWSER_MOTO_BACKEND } from "../runner/awsBackend.ts";
+import { BROWSER_WASM_BACKEND } from "../runner/awsBackend.ts";
 import type { MessagingGateway } from "../runner/messagingGateway.ts";
 import type { PrivateNetwork } from "../runner/privateDatabase/privateNetwork.ts";
 import { createSdkGateway } from "../runner/sdkGateway.ts";
@@ -12,7 +11,6 @@ import { createSdkWorldBossStore } from "../runner/worldBoss/sdkWorldBossStore.t
 import type { WorldBossStore } from "../runner/worldBoss/worldBossStore.ts";
 import { STARTUP_STAGE_LABEL } from "./awsWorkerProtocol.ts";
 import type { AwsWorkerClient, AwsWorkerState } from "./awsWorkerClient.ts";
-import { createPermissionAwareGateway } from "./permissionAwareGateway.ts";
 import { createPollingReceiveGateway } from "./pollingReceiveGateway.ts";
 import { browserAwsClientConfig, type SendToAws } from "./sdkRequestHandler.ts";
 
@@ -35,18 +33,17 @@ export const healthOfWorkerState = (state: AwsWorkerState): EmulatorHealth => {
   return { reachable: false, reason: state.status === "failed" ? state.reason : "止まっています" };
 };
 
-// 一つの Worker（その中の Moto）の上の窓口。許可と購読の記録はその Moto のもので、作り直した Moto には持ち込まない
 const gatewayOnWorker = (client: AwsWorkerClient, checkHealth: BrowserAws["checkHealth"]) => {
   const send: SendToAws = (service, request, signal) => client.send(service, request, signal);
   const gateway = createSdkGateway({
     checkHealth,
-    backend: BROWSER_MOTO_BACKEND,
+    backend: BROWSER_WASM_BACKEND,
     openClients: async () => ({
       sqs: new SQSClient(browserAwsClientConfig("sqs", send)),
       sns: new SNSClient(browserAwsClientConfig("sns", send)),
     }),
   });
-  return createPollingReceiveGateway(useWasm ? gateway : createPermissionAwareGateway(gateway));
+  return createPollingReceiveGateway(gateway);
 };
 
 // 依頼のたびに、そのときの Worker の窓口へ渡す
@@ -109,7 +106,7 @@ const loadPrivateNetwork = async (
     await import("../runner/privateDatabase/sdkPrivateNetwork.ts");
   return createSdkPrivateNetwork({
     checkHealth,
-    backend: BROWSER_MOTO_BACKEND,
+    backend: BROWSER_WASM_BACKEND,
     clientConfig: async () => browserAwsClientConfig("ec2", send),
   });
 };
@@ -139,7 +136,7 @@ export const createBrowserAws = (
     gateway: followingWorker(gatewayOf),
     store: createSdkWorldBossStore({
       checkHealth,
-      backend: BROWSER_MOTO_BACKEND,
+      backend: BROWSER_WASM_BACKEND,
       openClient: async () => new DynamoDBClient(browserAwsClientConfig("dynamodb", send)),
       pause,
     }),

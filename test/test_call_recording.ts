@@ -53,18 +53,18 @@ test("応答が来なかった呼び出しは、その理由を記録して、�
   const controller = new AbortController();
   const failing = client.send("sns", PUBLISH);
   const aborting = client.send("sns", PUBLISH, controller.signal);
-  worker.events.receive({ type: "requestFailed", requestId: 1, reason: "Moto が例外を投げました" });
+  worker.events.receive({ type: "requestFailed", requestId: 1, reason: "Wasm が例外を投げました" });
   controller.abort();
   worker.events.crash("メモリ不足");
   const afterCrash = client.send("sns", PUBLISH);
 
-  await assert.rejects(failing, { message: "Moto が例外を投げました" });
+  await assert.rejects(failing, { message: "Wasm が例外を投げました" });
   await assert.rejects(aborting, { name: "AbortError" });
   await assert.rejects(afterCrash, { message: "異常終了しました: メモリ不足" });
   assert.deepEqual(
     recorded.map((activity) => (activity.kind === "call" ? activity.outcome : activity.kind)),
     [
-      { kind: "unanswered", reason: "Moto が例外を投げました" },
+      { kind: "unanswered", reason: "Wasm が例外を投げました" },
       { kind: "unanswered", reason: "依頼を取り消しました" },
       { kind: "unanswered", reason: "異常終了しました: メモリ不足" },
     ],

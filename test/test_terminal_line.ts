@@ -16,16 +16,16 @@ test("時刻は手元の時間帯で、時・分・秒を 2 桁、ミリ秒を 3
   cases.forEach(([at, expected]) => assert.equal(formatClockWithMilliseconds(at), expected));
 });
 
-test("起動の流れの行は moto の印で、文と調子をそのまま出す", () => {
+test("起動の流れの行は wasm の印で、文と調子をそのまま出す", () => {
   assert.deepEqual(
     terminalLineOf({
       kind: "lifecycle",
-      text: "Moto を初期化中",
+      text: "AWS Emulator を初期化中",
       tone: "info",
       id: 1,
       at: localTime(6, 58, 1, 234),
     }),
-    { time: "06:58:01.234", tag: "moto", text: "Moto を初期化中", tone: "info" },
+    { time: "06:58:01.234", tag: "wasm", text: "AWS Emulator を初期化中", tone: "info" },
   );
 });
 

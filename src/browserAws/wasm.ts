@@ -1,5 +1,10 @@
 import { ConsoleStdout, File, OpenFile, WASI } from "@bjorn3/browser_wasi_shim";
-import { createCachingFetch, distributionCacheName, sha256Hex } from "./distributionCache.ts";
+import {
+  createCachingFetch,
+  distributionCacheName,
+  staleCacheNames,
+  sha256Hex,
+} from "./distributionCache.ts";
 import type { StartupStage } from "./awsWorkerProtocol.ts";
 
 export const startWasm = async (stage: (stage: StartupStage) => void) => {
@@ -20,9 +25,17 @@ export const startWasm = async (stage: (stage: StartupStage) => void) => {
   });
   const bytes = await (await cachingFetch(url)).arrayBuffer();
   stage("startingWasm");
+  const dispatch = await instantiateEmulator(bytes);
+  // 起動が成功してから、自分の旧版だけを掃除する。削除の失敗で起動を妨げない。
+  try {
+    const stale = staleCacheNames(await caches.keys(), distributionVersion);
+    await Promise.all(stale.map((name) => caches.delete(name)));
+  } catch (error) {
+    console.warn("旧版のキャッシュを削除できませんでした", error);
+  }
   return {
     distribution: { distributionVersion, ...report },
-    dispatch: await instantiateEmulator(bytes),
+    dispatch,
   };
 };
 

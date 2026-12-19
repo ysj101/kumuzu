@@ -37,54 +37,11 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  browser:
-    env:
-      VITE_BROWSER_AWS: moto
-    name: ブラウザ内の実行環境（Moto・Chromium・静的サイト）
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: pnpm/action-setup@v6.1.1
-        with:
-          version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # 配布物は一覧（版・ハッシュ）が同じなら同じものなので、一覧の内容でキャッシュする
-      - uses: actions/cache@v6.1.0
-        with:
-          path: public/browser-aws
-          key: browser-aws-${{ hashFiles('src/browserAws/distribution/manifest.json') }}
-      - run: pnpm browser-aws:vendor
-      - uses: astral-sh/setup-uv@v10.4.2
-        with:
-          version: "0.14.0"
-          enable-cache: false
-      - run: pnpm browser-aws:check-uv
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:moto
-      - run: pnpm test:browser
-      - run: pnpm exec vite build --mode static --base /kumuzu/
-      - run: pnpm test:static
-      # 失敗した場面の画面（.verify-evidence/browser-tests-*、static-site-*）を、PR のチェックから開けるようにする
-      - uses: actions/upload-artifact@v7.0.2
-        if: failure()
-        with:
-          name: failure-screens
-          path: .verify-evidence/
-          # .verify-evidence は「.」で始まるので、指定しないと隠しファイルとして除かれる
-          include-hidden-files: true
-          retention-days: 14
-
   wasm:
     name: AWS Emulator WASM・4題・静的サイト
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      VITE_BROWSER_AWS: wasm
       CARGO_BUILD_JOBS: 2
     steps:
       - uses: actions/checkout@v7.0.1
@@ -107,7 +64,16 @@ jobs:
       - if: steps.emulator.outputs.cache-hit != 'true'
         run: pnpm wasm:build
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:moto
+      - run: pnpm test:wasm
       - run: pnpm test:browser
       - run: pnpm build:static --base /kumuzu/
       - run: pnpm test:static
+      # 失敗した場面の画面（.verify-evidence/browser-tests-*、static-site-*）を、PR のチェックから開けるようにする
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure()
+        with:
+          name: failure-screens
+          path: .verify-evidence/
+          # .verify-evidence は「.」で始まるので、指定しないと隠しファイルとして除かれる
+          include-hidden-files: true
+          retention-days: 14

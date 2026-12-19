@@ -1,4 +1,4 @@
-import { stopMoto } from "../../../../test/browser/stopMoto.ts";
+import { stopWasm } from "../../../../test/browser/stopWasm.ts";
 import { mkdir } from "node:fs/promises";
 import { chromium, type Locator, type Page } from "playwright";
 
@@ -94,7 +94,7 @@ async function dockerDown(page: Page) {
   await capture(page, "docker-down");
 }
 
-// Moto を専用 Worker で起動し、起動中に画面を操作し、検査と破棄・開き直しを流す
+// AWS Emulator WASM を専用 Worker で起動し、起動中に画面を操作し、検査と破棄・開き直しを流す
 async function awsWorker(page: Page) {
   const toAws: string[] = [];
   const hosts = new Map<string, number>();
@@ -129,19 +129,19 @@ async function awsWorker(page: Page) {
   console.log("amazonaws.com への通信 0 件");
 }
 
-// 配布物を取得して起動したあと、キャッシュの wheel を壊して開き直し、取り直して起動できることを見る
+// 配布物を取得して起動したあと、キャッシュの WASM を壊して開き直し、取り直して起動できることを見る
 async function distributionCache(page: Page) {
   const distribution = async () =>
     JSON.parse((await page.locator("body").getAttribute("data-distribution")) ?? "null");
   await page.goto("http://127.0.0.1:5173/verify/browser-aws/");
   await page.waitForSelector("body[data-distribution]", { timeout: 180000 });
   console.log("初回: " + JSON.stringify(await distribution()));
-  await page.getByRole("button", { name: /キャッシュの wheel を壊して開き直す/ }).click();
+  await page.getByRole("button", { name: /キャッシュの WASM を壊して開き直す/ }).click();
   await page.waitForSelector("body[data-distribution]", { timeout: 180000 });
   await capture(page, "distribution-refetched");
   const after = await distribution();
   console.log("壊した後: " + JSON.stringify(after));
-  if (after.refetched !== 1 || after.fetched !== 1) throw Error("壊れた wheel を取り直していない");
+  if (after.refetched !== 1 || after.fetched !== 1) throw Error("壊れた WASM を取り直していない");
   const cacheNames = await page.evaluate(() => caches.keys());
   console.log("キャッシュ: " + cacheNames.join(", "));
 }
@@ -563,7 +563,7 @@ async function browserE6(page: Page) {
   await page.waitForTimeout(1500);
   const before = await historyText();
 
-  await stopMoto(page);
+  await stopWasm(page);
   await environment.getByRole("button", { name: "再試行" }).waitFor();
   await terminal("アオイ").getByRole("button", { name: "攻撃する" }).click();
   await page.locator(".trouble").first().waitFor();

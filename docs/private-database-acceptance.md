@@ -1,5 +1,7 @@
 # 注文データベースを隠すお題の受け入れ確認
 
+> 以下は移行前の記録。現行の手順は [AWS Emulator のブラウザ版](aws-wasm.md) を参照。現在は `pnpm test:wasm` と `pnpm test:integration` で共通の試験を実行する。
+
 Issue #135 の受け入れ手順を、静的配信版で通した記録。`pnpm build:static --base /kumuzu/` で作った `dist` を、`pnpm test:static` と同じく `/kumuzu/` の下で配り、ヘッドレスの Chromium から操作した。実行環境はブラウザ内の Moto（配布物 `pyodide-0.29.3-moto-5.2.7-r1`）。確認日は 2026-12-19。
 
 同じ手順は `pnpm test:static`（`test/static/test_static_site.ts`）で繰り返せる。各場面の画面は `.verify-evidence/static-site-<時刻>/` に残る（コミットしない）。

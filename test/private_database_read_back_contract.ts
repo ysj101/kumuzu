@@ -103,11 +103,9 @@ const instanceStateOf = async (client: EC2Client, instanceId: string) => {
 };
 
 // 読み戻しを、二つの実行環境の EC2 に同じ試験で通す。答え合わせは、読み戻しを通さない直接の問い合わせで行う
-// detachedRouteState は、送り先のゲートウェイを外した経路の状態。AWS Emulator は blackhole、Moto は active のまま返す
 export const describePrivateDatabaseReadBackContract = (
   implementation: string,
   clientConfig: () => Promise<EC2ClientConfig>,
-  detachedRouteState: "active" | "blackhole",
 ): void => {
   const contract = (
     name: string,
@@ -266,9 +264,9 @@ export const describePrivateDatabaseReadBackContract = (
       try {
         const result = await readBack(privateOnly);
 
-        assert.deepEqual(await internetRouteStatesOf(client, mainTableId), [detachedRouteState]);
+        assert.deepEqual(await internetRouteStatesOf(client, mainTableId), ["blackhole"]);
         assert.deepEqual(locatedIn(result, s.database.id).internetRoute, {
-          state: detachedRouteState,
+          state: "blackhole",
           internetGatewayResourceId: internetGatewayId,
         });
       } finally {

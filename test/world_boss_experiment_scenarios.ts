@@ -45,7 +45,7 @@ const E2_EXPECTED_FACTS = observedFactsOf(E2_REFERENCE_SYNC_LOG);
 const winnerOf = (confirmed: ConfirmedSnapshot): string | undefined =>
   confirmed.boss.lastHit?.winnerPlayerId;
 
-// 同じ手順と期待値を、本物の保存先（AWS Emulator、ブラウザ内の Moto）に通す
+// 同じ手順と期待値を、本物の保存先（AWS Emulator、ブラウザ内の Wasm）に通す
 export const describeExperimentScenarios = (
   implementation: string,
   createDependencies: () => WorldBossDependencies,

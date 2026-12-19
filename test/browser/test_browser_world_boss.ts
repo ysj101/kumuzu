@@ -1,4 +1,4 @@
-import { stopMoto } from "./stopMoto.ts";
+import { stopWasm } from "./stopWasm.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { z } from "zod";
@@ -185,7 +185,7 @@ test("E6：AWS を止めると攻撃は失敗して成功を作らず、起こ�
     await view.button("アオイへの通知を保留").click();
     await view.press("ren");
     assert.equal(await scene.page.getByRole("button", { name: /AWS を止める/ }).count(), 0);
-    await stopMoto(scene.page);
+    await stopWasm(scene.page);
     await notice.getByRole("button", { name: "再試行" }).waitFor();
     await view.press("aoi");
     await scene.page.locator(".trouble[data-category=disconnected]").waitFor();

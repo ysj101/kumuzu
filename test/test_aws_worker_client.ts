@@ -19,15 +19,13 @@ test("起動段階と準備完了を順に知らせる", () => {
   const { client, states, events } = fakeAwsWorker();
 
   assert.deepEqual(client.state(), { status: "starting", stage: null });
-  events.receive({ type: "stage", stage: "loadingPython" });
-  events.receive({ type: "stage", stage: "installingPackages" });
-  events.receive({ type: "stage", stage: "startingMoto" });
+  events.receive({ type: "stage", stage: "loadingWasm" });
+  events.receive({ type: "stage", stage: "startingWasm" });
   events.receive(READY);
 
   assert.deepEqual(states, [
-    { status: "starting", stage: "loadingPython" },
-    { status: "starting", stage: "installingPackages" },
-    { status: "starting", stage: "startingMoto" },
+    { status: "starting", stage: "loadingWasm" },
+    { status: "starting", stage: "startingWasm" },
     { status: "ready", distribution: DISTRIBUTION },
   ]);
   assert.deepEqual(client.state(), { status: "ready", distribution: DISTRIBUTION });
@@ -93,9 +91,9 @@ test("異常終了と起動失敗は、応答待ちの依頼をその理由で�
 
   const failedStart = fakeAwsWorker();
   const queued = failedStart.client.send("sqs", REQUEST);
-  failedStart.events.receive({ type: "startFailed", reason: "wheel を取得できません" });
+  failedStart.events.receive({ type: "startFailed", reason: "WASM を取得できません" });
 
-  await assert.rejects(queued, { message: "起動できませんでした: wheel を取得できません" });
+  await assert.rejects(queued, { message: "起動できませんでした: WASM を取得できません" });
   await assert.rejects(failedStart.client.send("sqs", REQUEST), /起動できませんでした/);
   assert.equal(failedStart.sent.length, 1);
 });

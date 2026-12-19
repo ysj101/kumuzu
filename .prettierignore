@@ -3,6 +3,4 @@ pnpm-lock.yaml
 .kumuzu/
 .worktrees/
 *.md
-src/browserAws/distribution/pyodide-lock.json
-src/browserAws/distribution/manifest.json
 public/browser-aws/

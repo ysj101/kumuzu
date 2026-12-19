@@ -17,6 +17,25 @@ AWSアカウントの登録やインストールは不要です。「お題を�
 <details>
 <summary>開発者向けの起動手順と資料</summary>
 
+### ブラウザ内で実行する
+
+公開サイトでは [AWS Emulator](https://github.com/aws/aws-emulator) をブラウザ向けに変更し、専用 Worker で実行します。状態はタブを再読み込みすると消えます。
+
+開発には Node.js 26 以上、pnpm 10.30.2 と [WASM のビルド環境](docs/aws-wasm.md) を用意します。初回の静的ビルドで Rust と WASI SDK を取得します。Docker や Python のセットアップは不要です。
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build:static --base /kumuzu/
+pnpm exec playwright install chromium
+pnpm test:wasm
+pnpm test:browser
+pnpm test:static
+```
+
+開発サーバーでは配布物を作成後に `pnpm dev:web` を起動し、[ブラウザモード](http://127.0.0.1:5173/?mode=browser) を開きます。
+
+### Docker で実行する
+
 Node.js 26以上、pnpm、Dockerが必要です。[mise](https://mise.jdx.dev/) を使う場合は、`mise.toml` を確認してから `mise trust` と `mise install` を実行してください。
 
 ```bash

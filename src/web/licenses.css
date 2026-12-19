@@ -31,35 +31,7 @@
 .licenses li + li {
   margin-top: 8px;
 }
-.distribution-table {
-  margin-top: 16px;
-  border-collapse: collapse;
-  table-layout: fixed;
-  width: 100%;
-}
-.distribution-table th,
-.distribution-table td {
-  padding: 8px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-}
-.distribution-table th {
-  background: var(--surface);
-}
-.distribution-table th:first-child {
-  width: 34%;
-}
-.distribution-table th:nth-child(2) {
-  width: 22%;
-}
 @media (max-width: 520px) {
-  .distribution-table {
-    font-size: 12px;
-  }
-  .distribution-table th,
-  .distribution-table td {
-    padding: 8px 3px;
-  }
   .licenses .wordmark {
     font-size: 20px;
   }

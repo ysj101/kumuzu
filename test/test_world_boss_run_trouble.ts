@@ -29,11 +29,11 @@ test("ブラウザ内の実行環境では、届かない相手をブラウザ�
   assert.deepEqual(
     troubleOfFailure(
       { status: "emulatorUnreachable", reason: "止まっています", retryCommand: "画面の「再試行」" },
-      "ブラウザ内の AWS（Moto）",
+      "ブラウザ内の AWS（AWS Emulator WASM）",
     ),
     {
       category: "disconnected",
-      message: "ブラウザ内の AWS（Moto） に接続できません（止まっています）",
+      message: "ブラウザ内の AWS（AWS Emulator WASM） に接続できません（止まっています）",
       command: "画面の「再試行」",
     },
   );

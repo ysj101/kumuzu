@@ -60,7 +60,7 @@ const countsOf = async (client: EC2Client, s: Scenario) => {
   };
 };
 
-// Moto は、網の口で起動したインスタンスの SecurityGroups を空で返し、網の口の Groups にだけ返す
+// インスタンスにグループがない場合は、ネットワークインターフェースの所属も確認する
 const securityGroupIdsOf = (instance: Instance): string[] => [
   ...new Set(
     [

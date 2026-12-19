@@ -1,4 +1,4 @@
-import { stopMoto } from "./stopMoto.ts";
+import { stopWasm } from "./stopWasm.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Locator, Page } from "playwright";
@@ -16,9 +16,8 @@ const RESTART_TIMEOUT_MS = 180_000;
 const APPLY_TIMEOUT_MS = 60_000;
 const POLLING_OBSERVED_MS = 2_000;
 const MIN_MERGED_RECEIVES = 3;
-const wasm = process.env.VITE_BROWSER_AWS === "wasm";
-const engine = wasm ? "AWS Emulator WASM" : "Moto";
-const FIRST_START_LINES = wasm ? 4 : 5;
+const engine = "AWS Emulator WASM";
+const FIRST_START_LINES = 4;
 const withoutDistribution = (text: string): string => text.replace(/（配布物.*$/, "");
 
 const terminalTexts = (page: Page): Promise<string[]> =>
@@ -27,7 +26,7 @@ const terminalTexts = (page: Page): Promise<string[]> =>
     .locator(".terminal-text")
     .allInnerTexts();
 
-test("ターミナルを開くと Moto の起動の段階が順に並び、止めると停止、再試行で起動し直しの行が続く", async () => {
+test("ターミナルを開くと Wasm の起動の段階が順に並び、止めると停止、再試行で起動し直しの行が続く", async () => {
   await inBrowser("terminal", async (scene) => {
     const { page } = scene;
     await openInBrowserMode(scene);
@@ -36,9 +35,8 @@ test("ターミナルを開くと Moto の起動の段階が順に並び、止�
 
     assert.deepEqual((await terminalTexts(page)).map(withoutDistribution), [
       "起動を始めています",
-      ...(wasm
-        ? ["AWS Emulator の WASM を取得・検証中", "AWS Emulator を初期化中"]
-        : ["Python（Pyodide）を起動中", "Moto と依存を導入中", "Moto を初期化中"]),
+      "AWS Emulator の WASM を取得・検証中",
+      "AWS Emulator を初期化中",
       "準備できました",
     ]);
     assert.match(
@@ -50,7 +48,7 @@ test("ターミナルを開くと Moto の起動の段階が順に並び、止�
     assert.equal(await page.getByRole("button", { name: /AWS を止める/ }).count(), 0);
     assert.equal(await page.locator(".topbar").getByText(`ブラウザ内（${engine}）`).count(), 0);
     await terminal.getByRole("heading", { name: `ターミナル：ブラウザ内（${engine}）` }).waitFor();
-    await stopMoto(page);
+    await stopWasm(page);
     await page.getByRole("alert").getByRole("button", { name: "再試行" }).click();
     await terminal.getByText("準備できました").nth(1).waitFor({ timeout: RESTART_TIMEOUT_MS });
 
@@ -60,9 +58,8 @@ test("ターミナルを開くと Moto の起動の段階が順に並び、止�
         "ブラウザ内の AWS を止めました",
         "再試行：古い Worker を捨て、新しい Worker で起動し直します",
         "起動を始めています",
-        ...(wasm
-          ? ["AWS Emulator の WASM を取得・検証中", "AWS Emulator を初期化中"]
-          : ["Python（Pyodide）を起動中", "Moto と依存を導入中", "Moto を初期化中"]),
+        "AWS Emulator の WASM を取得・検証中",
+        "AWS Emulator を初期化中",
         "準備できました",
       ],
     );

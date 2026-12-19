@@ -23,7 +23,7 @@
   <body>
     <h1>ブラウザ内の AWS（Worker）の確認</h1>
     <p>
-      Moto（SQS・SNS・DynamoDB）を専用の Web Worker で起動し、AWS SDK の送信を要求 ID 付きで渡す。
+      Wasm（SQS・SNS・DynamoDB）を専用の Web Worker で起動し、AWS SDK の送信を要求 ID 付きで渡す。
     </p>
     <p>
       状態：<strong id="state">起動前</strong>
@@ -32,7 +32,7 @@
     <p>
       <button type="button" id="probe" disabled>検査を流す</button>
       <button type="button" id="reopen" disabled>キューを残して破棄し、開き直す</button>
-      <button type="button" id="corrupt" disabled>キャッシュの wheel を壊して開き直す</button>
+      <button type="button" id="corrupt" disabled>キャッシュの WASM を壊して開き直す</button>
       <button type="button" id="revoke" disabled>許可の取り消しと再許可を試す</button>
     </p>
     <p>配布物：<span id="distribution">未取得</span></p>

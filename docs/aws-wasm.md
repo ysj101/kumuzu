@@ -10,14 +10,13 @@ Node 26、pnpm 10.30.2、git、rustup、curl、shasum、tar、CMake とホスト
 pnpm install --frozen-lockfile
 pnpm wasm:build
 pnpm exec playwright install chromium
-export VITE_BROWSER_AWS=wasm
-pnpm test:moto
+pnpm test:wasm
 pnpm test:browser
-pnpm exec vite build --mode static --base /kumuzu/
+pnpm build:static --base /kumuzu/
 pnpm test:static
 ```
 
-検証版では VITE_BROWSER_AWS=wasm を設定して開発サーバーを起動する。実行環境はブラウザ内を選ぶ。起動に失敗しても自動切り替えは行わない。Worker ごとにインメモリの状態を作り、再試行で破棄する。
+開発サーバーは配布物の生成後に `pnpm dev:web` で起動する。実行環境はブラウザ内を選ぶ。起動に失敗しても自動切り替えは行わない。Worker ごとにインメモリの状態を作り、再試行で破棄する。
 
 ## 移植範囲
 
