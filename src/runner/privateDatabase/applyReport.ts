@@ -71,6 +71,8 @@ export const describeStep = (
       return `VPC${label(step.vpcId)}に、インターネットへの経路表を作る`;
     case "addInternetRoute":
       return `VPC${label(step.vpcId)}の経路表に、0.0.0.0/0 からインターネットゲートウェイへの経路を足す`;
+    case "replaceInternetRoute":
+      return `VPC${label(step.vpcId)}の経路表の 0.0.0.0/0 の送り先を、前の ${step.previousInternetGatewayResourceId} からインターネットゲートウェイへ付け替える`;
     case "associateRouteTable":
       return `サブネット${label(step.subnetId)}に、インターネットへの経路表を関連付ける`;
     case "runInstance":

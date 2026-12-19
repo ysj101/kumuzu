@@ -81,6 +81,10 @@ export type PrivateNetwork = {
     routeTableResourceId: string,
     internetGatewayResourceId: string,
   ) => Promise<void>;
+  replaceInternetRoute: (
+    routeTableResourceId: string,
+    internetGatewayResourceId: string,
+  ) => Promise<void>;
   associateRouteTable: (routeTableResourceId: string, subnetResourceId: string) => Promise<void>;
   disassociateRouteTable: (associationId: string) => Promise<void>;
   // 終了しきるまで待つ

@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import {
   CreateSubnetCommand,
+  DeleteInternetGatewayCommand,
   DeleteSubnetCommand,
   DescribeInstancesCommand,
   DescribeInternetGatewaysCommand,
   DescribeRouteTablesCommand,
   DescribeSubnetsCommand,
   DescribeVpcsCommand,
+  DetachInternetGatewayCommand,
   type EC2Client,
   type EC2ClientConfig,
 } from "@aws-sdk/client-ec2";
@@ -70,6 +72,26 @@ const internetRoutesOf = async (client: EC2Client, subnetResourceId: string) => 
       ({ GatewayId }) => GatewayId,
     ),
   );
+};
+
+const internetRouteStatesOf = async (client: EC2Client, subnetResourceId: string) => {
+  const { RouteTables = [] } = await client.send(
+    new DescribeRouteTablesCommand({
+      Filters: [filter("association.subnet-id", subnetResourceId)],
+    }),
+  );
+  return RouteTables.flatMap(({ Routes = [] }) =>
+    Routes.filter(({ DestinationCidrBlock }) => DestinationCidrBlock === INTERNET_CIDR_BLOCK).map(
+      ({ GatewayId, State }) => ({ gatewayId: GatewayId, state: State }),
+    ),
+  );
+};
+
+const internetGatewayIdsOf = async (client: EC2Client, s: Scenario) => {
+  const { InternetGateways = [] } = await client.send(
+    new DescribeInternetGatewaysCommand(byElements([s.vpc.id])),
+  );
+  return InternetGateways.map(({ InternetGatewayId }) => InternetGatewayId);
 };
 
 const assertAllAvailable = (result: PrivateDatabaseApplyResult): void => {
@@ -189,6 +211,34 @@ export const describePrivateDatabaseApplyContract = (
       assertAllAvailable(again);
       assert.deepEqual(await internetRoutesOf(client, publicSubnetId), [gatewayId]);
       assert.equal((await countsOf(client, s)).internetGateways, 1);
+    },
+  );
+
+  contract(
+    "kumuzu のゲートウェイを外から外して消しても、反映し直すと新しいゲートウェイへ経路を付け替えて揃う",
+    async (apply, client, s) => {
+      const before = await apply(fullConfiguration(s));
+      const vpcId = resourceIdIn(before, s.vpc.id);
+      const [removedGatewayId] = await internetGatewayIdsOf(client, s);
+      assert.ok(removedGatewayId !== undefined);
+      await client.send(
+        new DetachInternetGatewayCommand({ InternetGatewayId: removedGatewayId, VpcId: vpcId }),
+      );
+      await client.send(new DeleteInternetGatewayCommand({ InternetGatewayId: removedGatewayId }));
+
+      const after = await apply(fullConfiguration(s));
+
+      assertAllAvailable(after);
+      assert.ok(
+        after.steps.every(({ outcome }) => outcome === "done"),
+        JSON.stringify(after.steps),
+      );
+      const [gatewayId] = await internetGatewayIdsOf(client, s);
+      assert.notEqual(gatewayId, removedGatewayId);
+      assert.deepEqual(
+        await internetRouteStatesOf(client, resourceIdIn(after, s.publicSubnet.id)),
+        [{ gatewayId, state: "active" }],
+      );
     },
   );
 

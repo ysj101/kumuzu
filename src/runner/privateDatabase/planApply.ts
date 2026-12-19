@@ -30,6 +30,7 @@ export type ApplyStep =
   | { action: "attachInternetGateway"; vpcId: string }
   | { action: "createRouteTable"; vpcId: string }
   | { action: "addInternetRoute"; vpcId: string }
+  | { action: "replaceInternetRoute"; vpcId: string; previousInternetGatewayResourceId: string }
   | { action: "associateRouteTable"; subnetId: string; vpcId: string }
   | { action: "runInstance"; instanceId: string; subnetId: string };
 
@@ -175,11 +176,17 @@ const internetAccessSteps = (vpc: Vpc, matched: Matched): ApplyStep[] => {
     internetGateway !== undefined &&
     routeTable !== undefined &&
     routeTable.internetGatewayResourceIds.includes(internetGateway.resourceId);
+  // 消えたゲートウェイへの経路が残っていると、経路を足す手順は RouteAlreadyExists で断られる
+  const [previousInternetGatewayResourceId] = routeTable?.internetGatewayResourceIds ?? [];
+  const routeStep: ApplyStep =
+    previousInternetGatewayResourceId === undefined
+      ? { action: "addInternetRoute", vpcId: vpc.id }
+      : { action: "replaceInternetRoute", vpcId: vpc.id, previousInternetGatewayResourceId };
   const steps: [boolean, ApplyStep][] = [
     [internetGateway === undefined, { action: "createInternetGateway", vpcId: vpc.id }],
     [!attached, { action: "attachInternetGateway", vpcId: vpc.id }],
     [routeTable === undefined, { action: "createRouteTable", vpcId: vpc.id }],
-    [!routed, { action: "addInternetRoute", vpcId: vpc.id }],
+    [!routed, routeStep],
   ];
   return steps.flatMap(([needed, step]) => (needed ? [step] : []));
 };

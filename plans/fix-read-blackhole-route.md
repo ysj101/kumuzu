@@ -11,7 +11,7 @@
 - **経路を状態つきで読む。** `RouteTableReading` は `0.0.0.0/0` の経路ごとに、送り先と状態（`active` か `blackhole`）を持つ。`State` が `blackhole` のときだけ `blackhole` とし、それ以外は今までどおり `active` とする
 - **結果の型で三つを分ける。** `internetRoute` は `active`・`blackhole`・`absent` のどれか。`blackhole` にも送り先の ID を残し、根拠に示す
 - **画面は `active` だけを「あり」とする。** `blackhole` は「なし」とし、根拠に「0.0.0.0/0 → `igw-…` はあるが、状態は blackhole（送り先のゲートウェイが VPC に付いていない）」と出す
-- 反映が読む `ObservedRouteTable` は変えない。反映で `blackhole` の経路を直すことは範囲外
+- 反映が読む `ObservedRouteTable` は変えない。反映で `blackhole` の経路を直すことは範囲外。kumuzu の経路表の経路は #187 で直した（[fix-replace-stale-route.md](fix-replace-stale-route.md)）
 
 ## 型
 

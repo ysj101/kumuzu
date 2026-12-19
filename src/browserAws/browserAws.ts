@@ -90,6 +90,7 @@ const loadedOnFirstUse = (load: () => Promise<PrivateNetwork>): PrivateNetwork =
     attachInternetGateway: forward((network) => network.attachInternetGateway),
     createRouteTable: forward((network) => network.createRouteTable),
     addInternetRoute: forward((network) => network.addInternetRoute),
+    replaceInternetRoute: forward((network) => network.replaceInternetRoute),
     associateRouteTable: forward((network) => network.associateRouteTable),
     disassociateRouteTable: forward((network) => network.disassociateRouteTable),
     terminateInstance: forward((network) => network.terminateInstance),

@@ -80,6 +80,11 @@ const perform = async (
         need("routeTable", step.vpcId),
         need("internetGateway", step.vpcId),
       );
+    case "replaceInternetRoute":
+      return network.replaceInternetRoute(
+        need("routeTable", step.vpcId),
+        need("internetGateway", step.vpcId),
+      );
     case "associateRouteTable":
       return network.associateRouteTable(
         need("routeTable", step.vpcId),

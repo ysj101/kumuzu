@@ -200,6 +200,20 @@ test("作っただけで付けていないゲートウェイは付け、経路�
   ]);
 });
 
+test("消えたゲートウェイへの経路が残る経路表は、経路を足さずに送り先を付け替える", () => {
+  const observed: ObservedNetwork = { ...APPLIED, internetGateways: [] };
+
+  assert.deepEqual(stepsOf(PRIVATE_DATABASE_CONFIGURATION, observed), [
+    { action: "createInternetGateway", vpcId: MAIN_VPC.id },
+    { action: "attachInternetGateway", vpcId: MAIN_VPC.id },
+    {
+      action: "replaceInternetRoute",
+      vpcId: MAIN_VPC.id,
+      previousInternetGatewayResourceId: "igw-main",
+    },
+  ]);
+});
+
 test("インターネットへの切り替えを外したサブネットからは、経路表の関連付けだけを外す", () => {
   assert.deepEqual(stepsOf(replacing({ ...PUBLIC_SUBNET, routesToInternet: false }), APPLIED), [
     {

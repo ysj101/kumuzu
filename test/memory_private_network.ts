@@ -160,6 +160,21 @@ const operationsOn = (state: MemoryNetworkState, issueId: (prefix: string) => st
     }
     routeTable.internetGatewayResourceIds.push(internetGatewayResourceId);
   },
+  replaceInternetRoute: async (routeTableResourceId: string, internetGatewayResourceId: string) => {
+    const routeTable = found(state.routeTables, routeTableResourceId, "InvalidRouteTableID");
+    const gateway = found(state.internetGateways, internetGatewayResourceId, "InvalidGateway");
+    if (!gateway.attachedVpcResourceIds.includes(routeTable.vpcResourceId)) {
+      throw awsError("InvalidParameterValue", "経路表とゲートウェイの VPC が違います");
+    }
+    if (routeTable.internetGatewayResourceIds.length === 0) {
+      throw awsError("InvalidRoute.NotFound", "0.0.0.0/0 の経路がありません");
+    }
+    routeTable.internetGatewayResourceIds.splice(
+      0,
+      routeTable.internetGatewayResourceIds.length,
+      internetGatewayResourceId,
+    );
+  },
   associateRouteTable: async (routeTableResourceId: string, subnetResourceId: string) => {
     const routeTable = found(state.routeTables, routeTableResourceId, "InvalidRouteTableID");
     const subnet = found(state.subnets, subnetResourceId, "InvalidSubnetID.NotFound");
@@ -258,6 +273,10 @@ export const createMemoryPrivateNetwork = (
     addInternetRoute: (routeTableResourceId, internetGatewayResourceId) =>
       changing("addInternetRoute", () =>
         operations.addInternetRoute(routeTableResourceId, internetGatewayResourceId),
+      ),
+    replaceInternetRoute: (routeTableResourceId, internetGatewayResourceId) =>
+      changing("replaceInternetRoute", () =>
+        operations.replaceInternetRoute(routeTableResourceId, internetGatewayResourceId),
       ),
     associateRouteTable: (routeTableResourceId, subnetResourceId) =>
       changing("associateRouteTable", () =>
