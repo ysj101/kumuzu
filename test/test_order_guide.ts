@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { guideStep } from "../src/web/orders/guideProgress.ts";
+import type { DesignApplication } from "../src/web/orders/design/useAppliedDesign.ts";
+import { FAN_OUT_DESIGN, ORDERS_TOPIC, SHIPPING_QUEUE, AUDIT_QUEUE } from "./design_fixtures.ts";
+import { acceptedInput, completedReceive, failedInput } from "./run_record_fixtures.ts";
+import type { RunRecord } from "../src/domain/orders/runRecord.ts";
+
+const application: DesignApplication = {
+  configurationKey: "current",
+  retry: () => {},
+  applied: {
+    configurationKey: "current",
+    outcome: {
+      applied: true,
+      result: {
+        nodes: {},
+        connections: { conn0001: { status: "available", subscriptionArn: "arn:subscription" } },
+      },
+    },
+  },
+};
+const step = (...records: RunRecord[]) => guideStep(FAN_OUT_DESIGN, records, application, null);
+test("キューへの直接送信・失敗・別経路からの同じ本文ではガイドを完了しない", () => {
+  const input = acceptedInput("1", ORDERS_TOPIC);
+  assert.equal(step(acceptedInput("2", SHIPPING_QUEUE)), "publish");
+  assert.equal(step(failedInput("3", ORDERS_TOPIC)), "publish");
+  assert.equal(step(input, completedReceive("4", SHIPPING_QUEUE, [])), "receive");
+  const received = completedReceive("5", SHIPPING_QUEUE, [input.payload]);
+  assert.equal(step(input, received), "receive");
+  assert.ok(received.outcome.status === "received");
+  const message = received.outcome.messages[0];
+  assert.ok(message);
+  message.deliveredBy = { topicArn: "arn:orders", publishedMessageId: "message-1" };
+  assert.equal(
+    step(input, { ...received, target: { ...received.target, nodeId: AUDIT_QUEUE.id } }),
+    "receive",
+  );
+  assert.equal(step(input, acceptedInput("6", ORDERS_TOPIC), received), "receive");
+  assert.equal(step(input, received), "complete");
+});

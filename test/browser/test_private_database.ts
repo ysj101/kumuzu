@@ -166,6 +166,58 @@ test("置いた構成をブラウザ内の Moto へ反映すると要素が利�
   });
 });
 
+const VPC_GROWTH: Point = { x: 200, y: 120 };
+const FAR_TOP_LEFT: Point = { x: 0, y: 0 };
+const KEYBOARD_STEP_PX = 16;
+
+const sizeOf = ({ width, height }: Box): Point => ({
+  x: Math.round(width),
+  y: Math.round(height),
+});
+
+test("枠の角で大きさを変えられ、中身より小さくも、所属先より大きくもならない", async () => {
+  await inBrowser("private-database-resize", async ({ page, origin }) => {
+    const { area, palette, canvas } = await openAreaCanvas(page, origin);
+    await dragTo(page, palette("VPC"), pointIn(await boxOf(canvas), 0.4, 0.3));
+    const vpc = area.getByRole("region", { name: "VPC vpc-1" });
+    await dragTo(page, palette("サブネット"), pointIn(await boxOf(vpc), 0.25, 0.6));
+    const subnet = area.getByRole("region", { name: "サブネット subnet-1" });
+    await dragTo(page, palette("EC2 インスタンス"), pointIn(await boxOf(subnet), 0.5, 0.6));
+    const server = area.getByRole("article", { name: "EC2 インスタンス server-1" });
+    const vpcHandle = area.getByRole("button", { name: "VPC vpc-1 の大きさを変える" });
+    const subnetHandle = area.getByRole("button", { name: "サブネット subnet-1 の大きさを変える" });
+
+    const beforeGrowth = await Promise.all([vpc, subnet, server].map(boxOf));
+    const corner = pointIn(await boxOf(vpcHandle), 0.5, 0.5);
+    await dragTo(page, vpcHandle, { x: corner.x + VPC_GROWTH.x, y: corner.y + VPC_GROWTH.y });
+    const [vpcBefore, ...contentsBefore] = beforeGrowth;
+    assert.ok(vpcBefore);
+    const vpcSize = sizeOf(await boxOf(vpc));
+    assert.deepEqual(vpcSize, {
+      x: sizeOf(vpcBefore).x + VPC_GROWTH.x,
+      y: sizeOf(vpcBefore).y + VPC_GROWTH.y,
+    });
+    assert.deepEqual(await Promise.all([subnet, server].map(boxOf)), contentsBefore);
+    await area.getByText("VPC 1 / サブネット 1 / EC2 インスタンス 1").waitFor();
+
+    const subnetBefore = await boxOf(subnet);
+    await dragTo(page, subnetHandle, FAR_TOP_LEFT);
+    const shrunk = await boxOf(subnet);
+    assert.ok(shrunk.width < subnetBefore.width, "サブネットが小さくなっていません");
+    assert.ok(isInside(await boxOf(server), shrunk), "中身より小さくなりました");
+    await subnetHandle.press("ArrowLeft");
+    await subnetHandle.press("ArrowUp");
+    assert.deepEqual(await boxOf(subnet), shrunk);
+    await subnetHandle.press("ArrowRight");
+    assert.equal(sizeOf(await boxOf(subnet)).x, sizeOf(shrunk).x + KEYBOARD_STEP_PX);
+
+    const viewport = await boxOf(area.locator(".canvas-scroll"));
+    await dragTo(page, subnetHandle, pointIn(viewport, 1, 1));
+    assert.ok(isInside(await boxOf(subnet), await boxOf(vpc)), "所属先の外へ広がりました");
+    assert.equal(await area.getByRole("alert").count(), 0);
+  });
+});
+
 test("お題の一覧には出さず、注文配送と世界ボス戦の画面は今までどおり開ける", async () => {
   await inBrowser("private-database-picker", async ({ page, origin }) => {
     await page.goto(origin + "/?mode=browser");

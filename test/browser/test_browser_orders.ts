@@ -106,3 +106,44 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     assert.match(auditAfterRemoving, /メッセージは無かった/);
   });
 });
+
+test("初回ガイドでSNSからSQSへ届け、受信後は同じ構成でガイドなしの追加要件に進む", async () => {
+  await inBrowser("orders-guide", async (scene) => {
+    const { page, origin } = scene;
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openInBrowserMode(scene);
+    const orders = ordersPage(page);
+    await orders.button("ガイドで注文を届ける").click();
+    assert.equal(page.url(), origin + "/challenges/orders/guide/?mode=browser");
+    const destination = page.getByRole("button", { name: /ここに配置/ });
+    await destination.click();
+    await orders.button("SQS キュー").click();
+    const topic = page.getByRole("article", { name: /SNS トピック orders/ });
+    const shipping = page.getByRole("article", { name: /SQS キュー shipping/ });
+    const publish = orders.button("トピックへ発行");
+    assert.equal(await publish.isEnabled(), false);
+    await topic.getByRole("button", { name: "つなぐ" }).click();
+    await shipping.getByRole("button", { name: "ここへつなぐ" }).click();
+    await publish.click({ timeout: APPLY_TIMEOUT_MS });
+    const receive = orders.button("受信して調べる");
+    await page.getByRole("heading", { name: "配送担当はもう受け取った？" }).waitFor();
+    assert.equal(await orders.observationOf("shipping"), "unobserved");
+    const next = orders.button(/実際にやってみよう/);
+    assert.equal(await next.count(), 0);
+    await receive.click();
+    await next.waitFor();
+    assert.match(await page.getByRole("region", { name: "結果を調べる" }).innerText(), /A-001/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+    await next.click();
+    await page.getByRole("heading", { name: "追加要件" }).waitFor();
+    assert.equal(page.url(), origin + "/challenges/orders/follow-up/?mode=browser");
+    assert.equal(await page.locator("[data-guide], [data-highlight], .guide-placement").count(), 0);
+    assert.equal(await orders.observationOf("shipping"), "observed");
+    await page.setViewportSize({ width: 1280, height: 812 });
+    const audit = await orders.add("SQS キュー", "audit");
+    await orders.connect(topic, audit, 2);
+    await orders.publish("A-002");
+    assert.match(await orders.receive("shipping"), /A-002/);
+    assert.match(await orders.receive("audit"), /A-002/);
+  });
+});

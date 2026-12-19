@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import { pathOf, screenAt, type Screen as Opened } from "./challengePaths.ts";
 import { ChallengePicker } from "./ChallengePicker.tsx";
 import { AwsTerminal } from "./terminal/AwsTerminal.tsx";
+import { ordersChallenge } from "../domain/catalog.ts";
 import { Workbench } from "./orders/Workbench.tsx";
 import { PrivateDatabaseWorkbench } from "./privateDatabase/PrivateDatabaseWorkbench.tsx";
 import { WorldBossWorkbench } from "./worldBoss/WorldBossWorkbench.tsx";
@@ -28,14 +29,22 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
   return opened.screen === "picker" ? (
     <ChallengePicker
       onOpen={(challenge) => onOpen({ screen: "design", challenge, followUp: false })}
+      onStartGuide={() => onOpen({ screen: "ordersGuide" })}
       onOpenWorldBoss={() => onOpen({ screen: "worldBoss", advanced: false })}
     />
   ) : (
     <Workbench
-      challenge={opened.challenge}
+      challenge={opened.screen === "ordersGuide" ? ordersChallenge : opened.challenge}
+      guided={opened.screen === "ordersGuide"}
       onLeave={leave}
-      followUp={opened.followUp}
-      onChangeStep={(followUp) => onOpen({ ...opened, followUp })}
+      followUp={opened.screen === "design" && opened.followUp}
+      onChangeStep={(followUp) =>
+        onOpen({
+          screen: "design",
+          challenge: opened.screen === "ordersGuide" ? ordersChallenge : opened.challenge,
+          followUp,
+        })
+      }
     />
   );
 };

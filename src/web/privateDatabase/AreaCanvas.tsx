@@ -21,6 +21,7 @@ import {
   placeElement,
   removeElement,
   renameElement,
+  resizeFrameBy,
   setRoutesToInternet,
   withDescendants,
   type PlacementEdit,
@@ -55,10 +56,20 @@ const deltaOf = ({ start, pointer }: AreaDrag): Point => ({
   y: pointer.y - start.y,
 });
 
-const attemptOf = (configuration: Configuration, drag: AreaDrag, newId: string): PlacementEdit =>
-  drag.subject.action === "place"
-    ? placeElement(configuration, newId, drag.subject.kind, drag.pointer)
-    : moveElement(configuration, drag.subject.id, deltaOf(drag), drag.pointer);
+const attemptOf = (configuration: Configuration, drag: AreaDrag, newId: string): PlacementEdit => {
+  const { subject } = drag;
+  switch (subject.action) {
+    case "place":
+      return placeElement(configuration, newId, subject.kind, drag.pointer);
+    case "move":
+      return moveElement(configuration, subject.id, deltaOf(drag), drag.pointer);
+    case "resize":
+      return {
+        placed: true,
+        configuration: resizeFrameBy(configuration, subject.id, deltaOf(drag)),
+      };
+  }
+};
 
 type DropPreview = { targetId: string | null; refused: boolean };
 const NO_PREVIEW: DropPreview = { targetId: null, refused: false };
@@ -108,7 +119,12 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
   const moving = draggedId === null ? NOTHING_MOVING : withDescendants(configuration, draggedId);
   const offsetOf = (id: string): Point => (drag && moving.has(id) ? deltaOf(drag) : NO_OFFSET);
   const preview = dropPreviewOf(configuration, drag);
-  const size = canvasSizeOf(configuration);
+  // 大きさを変えている間は、離したときの大きさで描く
+  const shown =
+    drag?.subject.action === "resize"
+      ? resizeFrameBy(configuration, drag.subject.id, deltaOf(drag))
+      : configuration;
+  const size = canvasSizeOf(shown);
 
   const placeNew = (kind: ElementKind, point: Point) =>
     apply(placeElement(configuration, newElementId(), kind, point));
@@ -127,11 +143,8 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
       ? () => placeNew(placingKind, dropPointFor(configuration, placingKind, frame))
       : null;
   // 中身を上に描くので、VPC、サブネット、EC2 の順に並べる
-  const frames: Frame[] = [
-    ...configuration.elements.filter(isVpc),
-    ...configuration.elements.filter(isSubnet),
-  ];
-  const instances = configuration.elements.filter(isEc2Instance);
+  const frames: Frame[] = [...shown.elements.filter(isVpc), ...shown.elements.filter(isSubnet)];
+  const instances = shown.elements.filter(isEc2Instance);
   const statusOf = (element: Configuration["elements"][number]) =>
     elementStatusOf(application.applied, configuration, element);
 
@@ -140,7 +153,9 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
       <div className="canvas-heading">
         <CanvasTitle />
         {configuration.elements.length > 0 && (
-          <span className="drag-hint">見出しをドラッグして、枠やカードを動かします</span>
+          <span className="drag-hint">
+            見出しをドラッグして動かし、枠の右下の角で大きさを変えます
+          </span>
         )}
         <span>{summaryOf(configuration)}</span>
       </div>
@@ -180,6 +195,8 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
               status={statusOf(frame)}
               offset={offsetOf(frame.id)}
               dragHandlers={handlersFor({ action: "move", id: frame.id })}
+              resizeHandlers={handlersFor({ action: "resize", id: frame.id })}
+              onResize={(delta) => onChange(resizeFrameBy(configuration, frame.id, delta))}
               dropTarget={preview.targetId === frame.id}
               dragging={moving.has(frame.id)}
               refused={draggedId === frame.id && preview.refused}

@@ -173,6 +173,7 @@
 :where(.private-database-workbench) .area-actions button {
   padding: 2px var(--space-2);
   font-size: 12px;
+  white-space: nowrap;
 }
 
 :where(.private-database-workbench) .instance-card {
@@ -304,4 +305,26 @@
   display: inline-block;
   min-width: 4em;
   font-weight: 700;
+}
+
+:where(.private-database-workbench) .resize-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 0 var(--radius) 0;
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    var(--muted) 45% 55%,
+    transparent 55% 70%,
+    var(--muted) 70% 80%,
+    transparent 80%
+  );
+  cursor: nwse-resize;
+  touch-action: none;
+  user-select: none;
 }
