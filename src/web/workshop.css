@@ -344,3 +344,81 @@
     justify-content: center;
   }
 }
+
+.catalog-page .catalog {
+  max-width: 1120px;
+  margin-top: clamp(8px, 2vh, 28px);
+}
+
+.catalog-page h1 {
+  font-size: clamp(26px, 3vw, 40px);
+  font-weight: 900;
+  outline: none;
+}
+
+.catalog-page .challenge-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.catalog-page .challenge-row {
+  height: 100%;
+  padding: clamp(16px, 2vw, 30px);
+  align-content: start;
+  gap: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 5px var(--ink);
+}
+
+.catalog-page .challenge-row-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  font-size: clamp(18px, 1.6vw, 23px);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.catalog-page .challenge-row:enabled .challenge-row-title::after {
+  content: "→" / "";
+  background: var(--integration);
+  color: white;
+  border-radius: 50%;
+  flex: 0 0 32px;
+  line-height: 32px;
+  text-align: center;
+}
+
+.catalog-page .challenge-row:enabled:is(:hover, :focus-visible) {
+  border-color: var(--integration);
+  box-shadow: 0 5px var(--integration);
+}
+
+.catalog-page .challenge-row:enabled:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px var(--integration);
+}
+
+@media (max-width: 760px) {
+  .catalog-page .home-header {
+    height: 64px;
+  }
+
+  .catalog-page .challenge-row {
+    padding: 12px;
+    gap: 6px;
+    line-height: 1.55;
+  }
+
+  .catalog-page .challenge-row-title {
+    font-size: 17px;
+  }
+
+  .catalog-page .challenge-list {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
