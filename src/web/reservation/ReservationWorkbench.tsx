@@ -36,12 +36,12 @@ function RecordBook({ run }: { run: Run }) {
       </p>
       <div aria-live="polite">
         <p className="sale-count">
-          確定 {confirmed}　確保中 {held}　残り {available}
+          確定 {confirmed} 確保中 {held} 残り {available}
         </p>
         <div className="sale-buyers">
           {buyers.map((b) => (
             <span key={b}>
-              {b}-01　<strong>{current[b]}</strong>
+              {b}-01 <strong>{current[b]}</strong>
             </span>
           ))}
         </div>
@@ -65,7 +65,7 @@ function RecordBook({ run }: { run: Run }) {
                   {history.length - i}. {actions[step.action]}
                   <small>{step.note}</small>
                   <small>
-                    A　{step.A} ／ B　{step.B}
+                    A {step.A} ／ B {step.B}
                   </small>
                 </td>
                 <td>{counts.confirmed}</td>
@@ -134,7 +134,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
         <button onClick={onLeave}>お題を選び直す</button>
       </header>
       <h1>{challenge.title}</h1>
-      <p>{challenge.goal} 販売上限は100個です。</p>
+      <p>{challenge.goal}</p>
       <div className="sale-grid">
         <section className="sale-work">
           {!design ? (
@@ -166,7 +166,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
                   <h2>設計に近い動きを選ぶ</h2>
                   <p className="sale-note">{design}</p>
                   <p>
-                    同じ残り1個に A → B
+                    残り1個に A → B
                     の順で申し込みます。記入した構成は比較用のメモです。実験では次のどちらかを使います。
                   </p>
                   <div className="sale-buttons">

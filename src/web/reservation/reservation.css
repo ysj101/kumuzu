@@ -126,3 +126,7 @@
   color: var(--muted);
   font-size: 12px;
 }
+
+.sale-work > button + p {
+  margin-top: 12px;
+}
