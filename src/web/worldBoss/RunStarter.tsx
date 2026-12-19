@@ -46,7 +46,9 @@ const ProblemList = ({ problems }: { problems: ConfigurationProblem[] }) => {
               type="button"
               className="quiet"
               onClick={() => {
-                const card = document.getElementById(`boss-card-${problem.nodeId}`);
+                const card =
+                  document.getElementById(`boss-card-${problem.nodeId}`) ??
+                  document.getElementById(`boss-part-${problem.nodeId}`);
                 card?.focus({ preventScroll: true });
                 card?.scrollIntoView({ block: "center", inline: "center" });
               }}
