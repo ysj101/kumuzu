@@ -1,7 +1,9 @@
+import dynamoDbIconUrl from "./icons/Arch_Amazon-DynamoDB_48.svg";
 import snsTopicIconUrl from "./icons/Arch_Amazon-Simple-Notification-Service_48.svg";
 import sqsQueueIconUrl from "./icons/Arch_Amazon-Simple-Queue-Service_48.svg";
 
 const SERVICE_ICON_URL = {
+  dynamoDbTable: dynamoDbIconUrl,
   sqsQueue: sqsQueueIconUrl,
   snsTopic: snsTopicIconUrl,
 };

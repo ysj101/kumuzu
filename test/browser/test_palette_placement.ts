@@ -76,6 +76,11 @@ test("世界ボス戦でもスクロールした構成図にDynamoDBを配置で
       .dragTo(viewport, { targetPosition: { x: 610, y: 270 } });
     const card = area.getByRole("article", { name: "DynamoDB テーブル boss-table-1", exact: true });
     await card.waitFor();
+    const icon = area.getByRole("button", { name: "DynamoDB テーブル" }).locator("img");
+    const glyph = card.locator("img");
+    await glyph.evaluate((img: HTMLImageElement) => img.decode());
+    assert.equal(await glyph.getAttribute("src"), await icon.getAttribute("src"));
+    assert.equal(await glyph.getAttribute("draggable"), "false");
     const placed = await bounds(card);
     assert.ok(Math.abs(placed.x + placed.width / 2 - box.x - 610) < 1);
     assert.ok(Math.abs(placed.y + 95 - box.y - 270) < 1);
