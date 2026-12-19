@@ -5,17 +5,17 @@ type ComponentGlyphProps = { kind: ComponentKind; sizePx: number };
 
 // ローカル処理部品は AWS のサービスではないので、AWS のアイコンでは表さない
 export const ComponentGlyph = ({ kind, sizePx }: ComponentGlyphProps) => {
-  if (kind === "sqsQueue") {
-    return <ServiceGlyph kind="sqsQueue" sizePx={sizePx} />;
+  if (!isLocalComponentKind(kind)) {
+    return <ServiceGlyph kind={kind} sizePx={sizePx} />;
   }
   return (
     <span
       className="text-glyph"
-      data-origin={isLocalComponentKind(kind) ? "local" : "aws"}
+      data-origin="local"
       style={{ width: sizePx, height: sizePx }}
       aria-hidden="true"
     >
-      {isLocalComponentKind(kind) ? "教材" : "DB"}
+      教材
     </span>
   );
 };
