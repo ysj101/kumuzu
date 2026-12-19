@@ -12,9 +12,11 @@ export const retainOrderRoles = (
   selected: Partial<OrderRoles>,
 ): Partial<OrderRoles> => {
   const defaults = defaultOrderRoles(design);
+  const delivery =
+    selected.delivery === undefined ? (defaults.delivery ?? undefined) : selected.delivery;
+  const audit = selected.audit === undefined ? (defaults.audit ?? undefined) : selected.audit;
   return {
-    delivery:
-      selected.delivery === undefined ? (defaults.delivery ?? undefined) : selected.delivery,
-    audit: selected.audit === undefined ? (defaults.audit ?? undefined) : selected.audit,
+    ...(delivery === undefined ? {} : { delivery }),
+    ...(audit === undefined ? {} : { audit }),
   };
 };
