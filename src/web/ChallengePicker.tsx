@@ -29,7 +29,7 @@ type ChallengePickerProps = {
 
 type ChallengeRowProps = {
   title: string;
-  summary: string;
+  summary?: string;
   unsupported: string | null;
   onOpen: () => void;
 };
@@ -43,7 +43,7 @@ const ChallengeRow = ({ title, summary, unsupported, onOpen }: ChallengeRowProps
       onClick={onOpen}
     >
       <span className="challenge-row-title">{title}</span>
-      <span className="challenge-row-goal">{summary}</span>
+      {summary && <span className="challenge-row-goal">{summary}</span>}
       {unsupported !== null && <span className="challenge-row-unsupported">{unsupported}</span>}
     </button>
   </li>
@@ -158,7 +158,6 @@ export const ChallengePicker = ({
               <ChallengeRow
                 key={challenge.title}
                 title={challenge.title}
-                summary={challenge.goal}
                 unsupported={designUnsupported}
                 onOpen={() => onOpen(challenge)}
               />

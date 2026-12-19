@@ -45,7 +45,7 @@ test("狭い画面でデモを試してお題から設計画面に進める", as
     );
     assert.equal(await page.getByRole("button", { name: "自分の要件で始める" }).count(), 0);
     assert.equal(await page.getByRole("textbox", { name: "要件文を貼り付ける" }).count(), 0);
-    await page.getByRole("button", { name: /注文を配送担当/ }).click();
+    await page.getByRole("button", { name: "注文を配送担当に知らせる", exact: true }).click();
     await page.getByRole("button", { name: "お題を選び直す" }).waitFor();
     assert.equal(await page.evaluate(() => window.scrollY), 0);
     assert.equal(await page.locator(".app-content").evaluate((el) => el.scrollTop), 0);
