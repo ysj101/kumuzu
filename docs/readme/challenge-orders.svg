@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="360" height="220" viewBox="0 0 360 220" stroke-linecap="round" stroke-linejoin="round" role="img">
+  <title>注文配送</title>
+  <style>
+text { font-family: "Hiragino Sans","Yu Gothic","Noto Sans CJK JP",system-ui,sans-serif; }
+
+</style>
+  <defs>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="9" r="1.2" fill="#837d9e" opacity=".27"/>
+    </pattern>
+  </defs>
+  <rect x="3" y="8" width="354" height="208" rx="17" fill="#211e3b" stroke="#211e3b" stroke-width="3"/>
+  <rect x="3" y="3" width="354" height="208" rx="17" fill="#fff0bb" stroke="#211e3b" stroke-width="3"/>
+  <rect x="5" y="5" width="350" height="145" rx="15" fill="url(#dots)" stroke="none" stroke-width="3"/>
+  <path d="M46 76H68M34 90H61M51 104H73M150 80H194Q208 80 208 66V54Q208 42 222 42H256M194 80Q208 80 208 94V103Q208 115 220 115H256" fill="none" stroke="#5934d9" stroke-width="4"/>
+  <g transform="translate(116 78) scale(1.12) rotate(-8)">
+    <path d="M-45 -25L0 -46L45 -25V24L0 48L-45 24Z" fill="#ffcd43" stroke="#211e3b" stroke-width="3"/>
+    <path d="M-45 -25L0 -3L45 -25L0 -46Z" fill="#ffe8a1" stroke="#211e3b" stroke-width="3"/>
+    <path d="M0 -3V48L45 24V-25Z" fill="#ff9842" stroke="#211e3b" stroke-width="3"/>
+    <path d="M-26 -34L18 -12V6L28 1V-17L-16 -39Z" fill="#fffbef" stroke="#211e3b" stroke-width="2"/>
+    <path d="M-34 12L-15 22M-34 19L-23 25" fill="none" stroke="#211e3b" stroke-width="3"/>
+  </g>
+  <g transform="translate(276 43) scale(1.35) rotate(6)">
+    <rect x="-18" y="-12" width="36" height="24" rx="4" fill="#ffcd43" stroke="#211e3b" stroke-width="3"/>
+    <path d="M-16 -9L0 2L16 -9" fill="none" stroke="#211e3b" stroke-width="3"/>
+  </g>
+  <g transform="translate(276 114) scale(1.35) rotate(-6)">
+    <rect x="-18" y="-12" width="36" height="24" rx="4" fill="#ffcd43" stroke="#211e3b" stroke-width="3"/>
+    <path d="M-16 -9L0 2L16 -9" fill="none" stroke="#211e3b" stroke-width="3"/>
+  </g>
+  <g transform="translate(62 38) scale(0.8) rotate(0)">
+    <path d="M0 -15 Q2 -2 13 0 Q2 2 0 15 Q-2 2 -13 0 Q-2 -2 0 -15Z" fill="#ffcd43" stroke="#211e3b" stroke-width="3"/>
+  </g>
+  <g transform="translate(178 118) scale(0.65) rotate(0)">
+    <path d="M0 -15 Q2 -2 13 0 Q2 2 0 15 Q-2 2 -13 0 Q-2 -2 0 -15Z" fill="#59dabc" stroke="#211e3b" stroke-width="3"/>
+  </g>
+  <g transform="translate(316 78) scale(0.6) rotate(0)">
+    <path d="M0 -15 Q2 -2 13 0 Q2 2 0 15 Q-2 2 -13 0 Q-2 -2 0 -15Z" fill="#ff82ae" stroke="#211e3b" stroke-width="3"/>
+  </g>
+  <path d="M4 148H356V194Q356 211 340 211H20Q4 211 4 194Z" fill="white" stroke="#211e3b" stroke-width="3"/>
+  <text x="21" y="190" fill="#211e3b" font-size="29" font-weight="800" text-anchor="start">注文配送</text>
+  <circle cx="320" cy="179" r="19" fill="#5934d9" stroke="none" stroke-width="3"/>
+  <path d="M311 179H329L322 172M329 179L322 186" fill="none" stroke="white" stroke-width="3"/>
+</svg>

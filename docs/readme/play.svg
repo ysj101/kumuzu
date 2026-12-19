@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="36" height="36" viewBox="0 0 36 36" stroke-linecap="round" stroke-linejoin="round" role="img">
+  <title>play</title>
+  <style>
+text { font-family: "Hiragino Sans","Yu Gothic","Noto Sans CJK JP",system-ui,sans-serif; }
+
+</style>
+  <defs/>
+  <circle cx="18" cy="18" r="15" fill="#ffcd43" stroke="#211e3b" stroke-width="3"/>
+  <path d="M14 10L25 18L14 26Z" fill="#211e3b" stroke="#211e3b" stroke-width="3"/>
+</svg>
