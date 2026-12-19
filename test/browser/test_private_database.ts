@@ -17,6 +17,7 @@ import {
   placeWebAndDatabase,
   pointIn,
   publishWebAndConnectDatabase,
+  assertTrafficProgress,
   readBack,
   readBackPanelOf,
   serverFactIn,
@@ -294,7 +295,7 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
     const canvas = await openAreaCanvas(page, origin);
     const panel = readBackPanelOf(page);
     await panel.getByText(/通信は流さず、エミュレーターから読んだ/).waitFor();
-    await publishWebAndConnectDatabase(page, canvas);
+    const { web } = await publishWebAndConnectDatabase(page, canvas);
 
     const toWeb = await verdictIn(
       await checkReachability(panel, { from: "インターネット", to: "server-1", port: "HTTPS 443" }),
@@ -307,6 +308,7 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
     assert.match(toWeb.stages.join("\n"), /パブリック IP[\s\S]*パブリック IP があります/);
     assert.match(toWeb.stages.join("\n"), /許可[\s\S]*0\.0\.0\.0\/0 から TCP 443 を許可/);
 
+    await assertTrafficProgress(page, 1);
     const toDatabase = await verdictIn(
       await checkReachability(panel, {
         from: "インターネット",
@@ -321,6 +323,7 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
     assert.match(toDatabase.stages.join("\n"), /パブリック IP がありません/);
     assert.match(toDatabase.stages.join("\n"), /TCP 5432 を許可する規則がありません/);
 
+    await assertTrafficProgress(page, 2);
     const webToDatabase = await verdictIn(
       await checkReachability(panel, { from: "server-1", to: "server-2", port: "PostgreSQL 5432" }),
     );
@@ -330,9 +333,13 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
     assert.match(webToDatabase.stages.join("\n"), /同じ VPC[\s\S]*local の経路で届きます/);
     assert.match(webToDatabase.stages.join("\n"), /グループ sg-\S+ から TCP 5432 を許可/);
 
+    await assertTrafficProgress(page, 3);
     // 判断は、同じ結果に並ぶ所属と経路から決まる
     assert.equal((await serverFactIn(entryOf(panel, 3), "server-2")).route, "なし");
     assert.match((await entryOf(panel, 3).getAttribute("aria-label")) ?? "", /構成 1/);
+    await web.getByRole("checkbox", { name: "パブリック IP" }).uncheck();
+    await assertTrafficProgress(page, 0);
+    assert.deepEqual(await verdictIn(entryOf(panel, 3)), webToDatabase);
   });
 });
 

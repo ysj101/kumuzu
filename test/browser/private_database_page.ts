@@ -107,6 +107,20 @@ export const publishWebAndConnectDatabase = async (page: Page, canvas: AreaCanva
   return placed;
 };
 
+export const assertTrafficProgress = async (page: Page, completed: 0 | 1 | 2 | 3) => {
+  const panel = page.getByRole("region", { name: "要件ごとの達成状況" });
+  const titles = [
+    "インターネット → Web:443 に届く",
+    "インターネット → DB:5432 に届かない",
+    "Web → DB:5432 に届く",
+  ];
+  for (const [index, title] of titles.entries()) {
+    await panel
+      .getByText(`${title}：${index < completed ? "達成" : "未確認"}`, { exact: true })
+      .waitFor();
+  }
+};
+
 export const readBackPanelOf = (page: Page): Locator =>
   page.getByRole("region", { name: "所属と経路", exact: true });
 
