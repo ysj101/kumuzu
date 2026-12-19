@@ -1,3 +1,4 @@
+import type { OpenDatabase } from "./reservation/routes.ts";
 import type { Hono } from "hono";
 import type { EmulatorHealth } from "../emulator/health.ts";
 import { BROWSER_MOTO_BACKEND } from "./awsBackend.ts";
@@ -13,6 +14,7 @@ export type BrowserRunnerAws = {
   checkHealth: () => Promise<EmulatorHealth>;
   gateway: MessagingGateway;
   store: WorldBossStore;
+  openReservationDb?: OpenDatabase;
   privateNetwork: PrivateNetwork;
 };
 
@@ -20,12 +22,14 @@ export const browserRunnerHost = ({
   checkHealth,
   gateway,
   store,
+  openReservationDb,
   privateNetwork,
 }: BrowserRunnerAws): RunnerHost => ({
   backend: BROWSER_MOTO_BACKEND,
   checkHealth,
   gateway,
   store,
+  openReservationDb,
   privateNetwork,
   pause: pauseFor,
   issueRunId: () => crypto.randomUUID(),

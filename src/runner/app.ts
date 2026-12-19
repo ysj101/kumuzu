@@ -1,3 +1,5 @@
+import { apiPath } from "../domain/reservation/sale.ts";
+import { reservationRoutes, type OpenDatabase } from "./reservation/routes.ts";
 import { createOrderRoutes } from "./orders/routes.ts";
 import { Hono } from "hono";
 import type { EmulatorStatus } from "../domain/emulatorStatus.ts";
@@ -18,6 +20,7 @@ export type RunnerDependencies = {
   gateway: MessagingGateway;
   now: () => Date;
   worldBoss: WorldBossDependencies;
+  openReservationDb?: OpenDatabase;
   privateNetwork: PrivateNetwork;
 };
 
@@ -32,9 +35,11 @@ export const createRunnerApp = ({
   gateway,
   now,
   worldBoss,
+  openReservationDb,
   privateNetwork,
 }: RunnerDependencies): Hono => {
   const app = new Hono();
+  if (openReservationDb) app.route(apiPath, reservationRoutes(openReservationDb));
   app.route(WORLD_BOSS_API_BASE, createWorldBossRoutes(worldBoss));
   app.route(PRIVATE_DATABASE_API_BASE, createPrivateDatabaseRoutes(privateNetwork));
   app.get("/api/health", (context) => {

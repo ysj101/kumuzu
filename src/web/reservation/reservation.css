@@ -1,0 +1,132 @@
+.reservation {
+  max-width: 1120px;
+  margin: auto;
+  padding: 24px 4% 110px;
+  overflow-wrap: anywhere;
+}
+.reservation header,
+.sale-buyers,
+.sale-buttons {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.reservation h1 {
+  margin: 32px 0 6px;
+  font-size: clamp(22px, 3vw, 32px);
+}
+.reservation h2 {
+  font-size: 19px;
+  margin-bottom: 10px;
+}
+.reservation p + p,
+.sale-buttons,
+.reservation aside {
+  margin-block: 14px;
+}
+.sale-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(370px, 100%), 1fr));
+  gap: 22px;
+  align-items: start;
+  margin-block: 24px;
+}
+.sale-grid > section {
+  padding: clamp(16px, 2vw, 26px);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 3px 4px var(--ink);
+}
+.reservation textarea {
+  display: block;
+  width: 100%;
+  margin: 18px 0;
+  padding: 12px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  resize: vertical;
+}
+.reservation button:not(.wordmark) {
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  font-weight: bold;
+}
+.reservation button:not(.wordmark, .primary) {
+  background: white;
+}
+.reservation button:not(.wordmark):enabled:hover {
+  box-shadow: 2px 2px var(--ink);
+}
+.sale-buttons {
+  justify-content: start;
+}
+.sale-note {
+  white-space: pre-wrap;
+}
+.sale-grid .sale-intro {
+  background: #eae6ff;
+}
+.sale-stock {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 4px;
+  margin: 24px 0;
+}
+.sale-stock span {
+  aspect-ratio: 1;
+  background: var(--integration);
+  border-radius: 2px;
+}
+.sale-stock span:last-child {
+  background: white;
+  outline: 2px dashed var(--ink);
+}
+.sale-count,
+.reservation aside {
+  background: var(--paper);
+  padding: 12px;
+  border-left: 4px solid var(--unconfirmed);
+  font-weight: bold;
+}
+.reservation aside p {
+  font-weight: normal;
+}
+.sale-flow,
+.sale-buyers strong {
+  color: var(--observed);
+  font-weight: bold;
+}
+.sale-record table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sale-record caption {
+  text-align: left;
+  margin-top: 20px;
+  font-weight: bold;
+}
+.sale-record :is(th, td) {
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 2px;
+  white-space: nowrap;
+}
+.sale-record :is(th, td):first-child {
+  text-align: left;
+  white-space: normal;
+}
+.sale-record small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sale-work > button + p {
+  margin-top: 12px;
+}

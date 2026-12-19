@@ -1,4 +1,5 @@
 import {
+  reservationChallenge,
   BUILTIN_CHALLENGES,
   privateDatabaseChallenge,
   WORLD_BOSS_CHALLENGE,
@@ -22,6 +23,7 @@ type ChallengePickerProps = {
   onOpen: (challenge: Challenge) => void;
   onStartGuide: () => void;
   onOpenWorldBoss: () => void;
+  onOpenReservation: () => void;
   onOpenPrivateDatabase: () => void;
 };
 
@@ -50,6 +52,7 @@ const ChallengeRow = ({ title, summary, unsupported, onOpen }: ChallengeRowProps
 export const ChallengePicker = ({
   onOpen,
   onOpenWorldBoss,
+  onOpenReservation,
   onOpenPrivateDatabase,
   onStartGuide,
 }: ChallengePickerProps) => {
@@ -172,6 +175,12 @@ export const ChallengePicker = ({
               unsupported={privateDatabaseUnsupported}
               onOpen={onOpenPrivateDatabase}
             />
+            <ChallengeRow
+              title={reservationChallenge.title}
+              summary={reservationChallenge.goal}
+              unsupported={unsupportedReasonOf(mode, "reservation")}
+              onOpen={onOpenReservation}
+            />{" "}
           </ul>
         </section>
       </div>
