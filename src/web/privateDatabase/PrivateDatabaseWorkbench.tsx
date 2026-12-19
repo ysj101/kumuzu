@@ -26,7 +26,7 @@ const EMPTY_CONFIGURATION: PrivateDatabaseConfiguration = {
   internet: { position: { x: 16, y: 12 } },
 };
 const REQUIREMENT_NOTE =
-  "インターネットから Web、Web から DB へ矢印でつなぎます。読み戻した設定から判定し、実通信は流しません。";
+  "インターネットから Web、Web から DB へ矢印でつなぎます。役割が決まると、読み戻した設定で3つの通信条件を自動確認します。実通信は流しません。";
 
 export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) => {
   const [configuration, setConfiguration] = useState(EMPTY_CONFIGURATION);
@@ -37,7 +37,12 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
   const environment = useExecutionEnvironment();
   const environmentReady = environment.state === "ready";
   const application = useAppliedConfiguration(configuration, environmentReady);
-  const readBackHistory = useReadBackHistory();
+  const progress = applyProgressOf(application.applied, configuration);
+  const readBackHistory = useReadBackHistory(
+    configuration,
+    roles,
+    environmentReady && progress.state === "applied",
+  );
   return (
     <div className="workbench private-database-workbench">
       <WorkbenchHeader onLeave={onLeave} />
@@ -79,12 +84,18 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
           }}
         />
         <div>
-          <DatabaseRolePanel choices={choices} onChange={setSelectedRoles} />
+          <DatabaseRolePanel
+            choices={choices}
+            onChange={(next) => {
+              readBackHistory.invalidateAssessment();
+              setSelectedRoles(next);
+            }}
+          />
           <ReadBackPanel
             configuration={configuration}
             history={readBackHistory}
             environmentReady={environmentReady}
-            applying={applyProgressOf(application.applied, configuration).state === "applying"}
+            applying={progress.state === "applying"}
           />
         </div>
       </div>

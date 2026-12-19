@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PRIVATE_DATABASE_API_BASE } from "../../domain/privateDatabase/applyResult.ts";
 import type { PrivateDatabaseConfiguration } from "../../domain/privateDatabase/configuration.ts";
 import {
@@ -6,6 +6,9 @@ import {
   type ReachabilityQuery,
 } from "../../domain/privateDatabase/reachability.ts";
 import { privateDatabaseReadBackSchema } from "../../domain/privateDatabase/readBack.ts";
+import { databaseQueries } from "../../domain/privateDatabase/assessment.ts";
+import type { DatabaseRoles } from "../../domain/privateDatabase/roles.ts";
+import { resourceKeyOf } from "./applyStatus.ts";
 import { requestRunner } from "../runnerClient.ts";
 import { withReachability, withReadBack, type ReadBackRecord } from "./readBackHistory.ts";
 
@@ -26,7 +29,16 @@ export type ReadBackHistory = {
 };
 
 // 調べた結果は画面のメモリにだけ持つ。依頼が届かなかったときだけ画面のエラーにし、結果には残さない
-export const useReadBackHistory = (): ReadBackHistory => {
+export const useReadBackHistory = (
+  configuration: PrivateDatabaseConfiguration,
+  roles: DatabaseRoles,
+  ready: boolean,
+): ReadBackHistory => {
+  const running = useRef(false);
+  const checked = useRef<string | null>(null);
+  const queries = databaseQueries(roles);
+  const key =
+    ready && queries.length ? JSON.stringify([resourceKeyOf(configuration), queries]) : null;
   const [records, setRecords] = useState<ReadBackRecord[]>([]);
   const [assessmentStart, setAssessmentStart] = useState(0);
   const [pending, setPending] = useState<PendingRequest | null>(null);
@@ -37,6 +49,8 @@ export const useReadBackHistory = (): ReadBackHistory => {
       kind: PendingRequest,
       ask: () => Promise<(previous: ReadBackRecord[]) => ReadBackRecord[]>,
     ) => {
+      if (running.current) return;
+      running.current = true;
       setPending(kind);
       setRequestError(null);
       try {
@@ -45,41 +59,57 @@ export const useReadBackHistory = (): ReadBackHistory => {
         setAssessmentStart(records.length);
         setRequestError(error instanceof Error ? error.message : String(error));
       } finally {
+        running.current = false;
         setPending(null);
       }
     },
     [records.length],
   );
 
-  const readBack = useCallback(
-    (configuration: PrivateDatabaseConfiguration) =>
-      request("readBack", async () => {
-        const result = await requestRunner(
-          `${PRIVATE_DATABASE_API_BASE}/read-back`,
-          privateDatabaseReadBackSchema,
-          configuration,
-        );
-        return (previous) => withReadBack(previous, configuration, result);
-      }),
-    [request],
-  );
-
-  const checkReachability = useCallback(
-    (configuration: PrivateDatabaseConfiguration, query: ReachabilityQuery) =>
+  const check = useCallback(
+    (configuration: PrivateDatabaseConfiguration, queries: ReachabilityQuery[]) =>
       request("reachability", async () => {
         const result = await requestRunner(
           `${PRIVATE_DATABASE_API_BASE}/reachability`,
           privateDatabaseReachabilitySchema,
-          { configuration, queries: [query] },
+          { configuration, queries },
         );
         return (previous) => withReachability(previous, configuration, result);
       }),
     [request],
   );
 
+  // 手動の依頼と重なったときは完了を待つ。履歴の追加や図形の移動では再送しない。
+  useEffect(() => {
+    if (key === null) {
+      checked.current = null;
+      return;
+    }
+    if (pending !== null || running.current || checked.current === key) return;
+    checked.current = key;
+    void check(configuration, queries);
+  }, [key, pending, check, configuration, queries]);
+
+  const readBack = (current: PrivateDatabaseConfiguration) => {
+    if (queries.length) {
+      if (!running.current) checked.current = key;
+      return check(current, queries);
+    }
+    return request("readBack", async () => {
+      const result = await requestRunner(
+        `${PRIVATE_DATABASE_API_BASE}/read-back`,
+        privateDatabaseReadBackSchema,
+        current,
+      );
+      return (previous) => withReadBack(previous, current, result);
+    });
+  };
+
   // A pending response still belongs in the log, but not in the new assessment.
-  const invalidateAssessment = () =>
-    setAssessmentStart(records.length + (pending === null ? 0 : 1));
+  const invalidateAssessment = () => {
+    checked.current = null;
+    setAssessmentStart(records.length + (running.current ? 1 : 0));
+  };
   return {
     assessmentStart,
     invalidateAssessment,
@@ -87,6 +117,6 @@ export const useReadBackHistory = (): ReadBackHistory => {
     pending,
     requestError,
     readBack,
-    checkReachability,
+    checkReachability: (current, query) => check(current, [query]),
   };
 };

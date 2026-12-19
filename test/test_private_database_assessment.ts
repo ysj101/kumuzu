@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { ReachabilityVerdict } from "../src/domain/privateDatabase/reachability.ts";
-import { assessPrivateDatabase } from "../src/domain/privateDatabase/assessment.ts";
+import {
+  assessPrivateDatabase,
+  databaseQueries,
+} from "../src/domain/privateDatabase/assessment.ts";
 
 import { databaseRoleProblem, databaseChoices } from "../src/domain/privateDatabase/roles.ts";
 
@@ -378,4 +381,18 @@ test("#203 ignores other ports, directions and source IDs, including after reass
       (row) => row.status === "unobserved",
     ),
   );
+});
+
+test("両方の役割が確定したときだけ、外部からのDB接続を含む3組を照会する", () => {
+  for (const missing of [
+    { ...roles, webId: null },
+    { ...roles, databaseId: null },
+    { ...roles, webId: roles.databaseId },
+  ])
+    assert.deepEqual(databaseQueries(missing), []);
+  assert.deepEqual(databaseQueries(roles), [
+    { from: { kind: "internet" }, to: WEB_SERVER.id, port: 443 },
+    { from: { kind: "internet" }, to: DATABASE_SERVER.id, port: 5432 },
+    { from: { kind: "ec2Instance", id: WEB_SERVER.id }, to: DATABASE_SERVER.id, port: 5432 },
+  ]);
 });

@@ -18,6 +18,7 @@ import {
   pointIn,
   publishWebAndConnectDatabase,
   assertTrafficProgress,
+  assertAutomaticChecks,
   readBack,
   readBackPanelOf,
   serverFactIn,
@@ -307,13 +308,14 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
     const panel = readBackPanelOf(page);
     await panel.getByText(/通信は流さず、エミュレーターから読んだ/).waitFor();
     const { web } = await publishWebAndConnectDatabase(page, canvas);
+    await assertAutomaticChecks(page, panel);
 
     const roles = page.getByRole("region", { name: "Web と DB の役割" });
     assert.equal(await roles.locator("select").count(), 0);
     assert.match(await roles.innerText(), /server-1[\s\S]*server-2/);
     await panel.getByRole("button", { name: "ユーザー → server-1:443 を確認" }).click();
-    await entryOf(panel, 1).waitFor();
-    const toWeb = await verdictIn(entryOf(panel, 1));
+    await entryOf(panel, 2).waitFor();
+    const toWeb = await verdictIn(entryOf(panel, 2));
 
     assert.equal(toWeb.route, "インターネット → server-1:443");
     assert.equal(toWeb.status, "届く");
@@ -322,7 +324,6 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
     assert.match(toWeb.stages.join("\n"), /パブリック IP[\s\S]*パブリック IP があります/);
     assert.match(toWeb.stages.join("\n"), /許可[\s\S]*0\.0\.0\.0\/0 から TCP 443 を許可/);
 
-    await assertTrafficProgress(page, 1);
     const toDatabase = await verdictIn(
       await checkReachability(panel, {
         from: "インターネット",
@@ -337,7 +338,6 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
     assert.match(toDatabase.stages.join("\n"), /パブリック IP がありません/);
     assert.match(toDatabase.stages.join("\n"), /TCP 5432 を許可する規則がありません/);
 
-    await assertTrafficProgress(page, 2);
     const webToDatabase = await verdictIn(
       await checkReachability(panel, { from: "server-1", to: "server-2", port: "PostgreSQL 5432" }),
     );
@@ -347,13 +347,14 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
     assert.match(webToDatabase.stages.join("\n"), /同じ VPC[\s\S]*local の経路で届きます/);
     assert.match(webToDatabase.stages.join("\n"), /グループ sg-\S+ から TCP 5432 を許可/);
 
-    await assertTrafficProgress(page, 3);
+    await assertTrafficProgress(page, ["達成", "達成", "達成"]);
     // 判断は、同じ結果に並ぶ所属と経路から決まる
-    assert.equal((await serverFactIn(entryOf(panel, 3), "server-2")).route, "なし");
-    assert.match((await entryOf(panel, 3).getAttribute("aria-label")) ?? "", /構成 1/);
+    assert.equal((await serverFactIn(entryOf(panel, 4), "server-2")).route, "なし");
+    assert.match((await entryOf(panel, 4).getAttribute("aria-label")) ?? "", /構成 1/);
     await web.getByRole("checkbox", { name: "パブリック IP" }).uncheck();
-    await assertTrafficProgress(page, 0);
-    assert.deepEqual(await verdictIn(entryOf(panel, 3)), webToDatabase);
+    await entryOf(panel, 5).waitFor();
+    await assertTrafficProgress(page, ["未達成", "達成", "達成"]);
+    assert.deepEqual(await verdictIn(entryOf(panel, 4)), webToDatabase);
   });
 });
 
@@ -496,5 +497,49 @@ test("Web の複数候補から選び、選んだ接続を外すと残りの1台
     assert.match(await roles.innerText(), /server-2/);
     await drawArrow(page, internet, web, "HTTPS 443");
     assert.equal(await select.inputValue(), "");
+  });
+});
+
+test("別の VPC の DB は外部からも Web からも届かず、役割の選択変更で再確認する", async () => {
+  await inBrowser("database-auto-vpc", async ({ page, origin }) => {
+    const canvas = await openAreaCanvas(page, origin);
+    const { area, palette } = canvas;
+    const panel = readBackPanelOf(page);
+    const { web } = await publishWebAndConnectDatabase(page, canvas);
+    await assertTrafficProgress(page, ["達成", "達成", "達成"]);
+    await palette("VPC").press("Enter");
+    const other = area.getByRole("region", { name: "VPC vpc-2" });
+    await palette("サブネット").press("Enter");
+    await other.getByRole("button", { name: "ここに置く" }).click();
+    const subnet = area.getByRole("region", { name: "サブネット subnet-3" });
+    await palette("EC2 インスタンス").press("Enter");
+    await subnet.getByRole("button", { name: "ここに置く" }).click();
+    const remote = area.getByRole("article", { name: "EC2 インスタンス server-3" });
+    await web.getByRole("button", { name: "つなぐ" }).click();
+    await remote.getByRole("button", { name: "ここへつなぐ" }).click();
+    await page
+      .getByRole("form", { name: "矢印のポート" })
+      .getByRole("button", { name: "PostgreSQL 5432" })
+      .click();
+    const select = page.getByRole("combobox", { name: "DB の EC2" });
+    assert.equal(await select.inputValue(), "");
+    await assertTrafficProgress(page, ["未確認", "未確認", "未確認"]);
+    await select.selectOption({ index: 2 });
+    await assertTrafficProgress(page, ["達成", "達成", "未達成"]);
+    const latest = panel.locator(".read-back-entry").first();
+    assert.deepEqual(await latest.locator(".reachability-status").allInnerTexts(), [
+      "届く",
+      "届かない",
+      "届かない",
+    ]);
+    await select.selectOption({ index: 1 });
+    await assertTrafficProgress(page, ["達成", "達成", "達成"]);
+    assert.match(await latest.innerText(), /server-2:5432/);
+    await arrowOf(canvas, "server-1", "server-2")
+      .getByRole("button", { name: "矢印を外す" })
+      .click();
+    await assertTrafficProgress(page, ["達成", "達成", "未達成"]);
+    assert.equal(await select.count(), 0);
+    assert.match(await latest.innerText(), /server-3:5432/);
   });
 });

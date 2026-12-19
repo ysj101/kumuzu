@@ -138,7 +138,10 @@ const ReadBackEntry = ({ record, current }: { record: ReadBackRecord; current: b
     >
       <p className="read-back-entry-head">
         <span className="read-back-version">構成 {record.version}</span>
-        <span>{current ? "今の構成" : "前の構成"}</span>
+        <span>
+          {current ? "今の構成" : "前の構成"}
+          {record.verdicts.length === 3 ? "・3組の確認" : ""}
+        </span>
         <span className="read-back-order">{record.order} 回目</span>
       </p>
       {applyFailure !== null && (
@@ -146,9 +149,9 @@ const ReadBackEntry = ({ record, current }: { record: ReadBackRecord; current: b
       )}
       {record.verdicts.length > 0 && (
         <ul className="reachability-verdicts">
-          {record.verdicts.map((verdict) => {
+          {record.verdicts.map((verdict, index) => {
             const shown = shownVerdictOf(record.configuration, verdict);
-            return <VerdictView key={shown.route} shown={shown} />;
+            return <VerdictView key={index} shown={shown} />;
           })}
         </ul>
       )}
@@ -249,7 +252,9 @@ export const ReadBackPanel = ({
             {labelIn(configuration, to)}:{port} を確認
           </button>
         ))}
-        <p className="hint">矢印がない経路も、次の組み合わせで確認できます。</p>
+        <p className="hint">
+          Web と DB が決まると3組を自動確認します。ほかの組み合わせも個別に確認できます。
+        </p>
         <ReachabilityForm
           configuration={configuration}
           unavailable={unavailable}
