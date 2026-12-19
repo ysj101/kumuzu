@@ -5,7 +5,7 @@ import {
   WORLD_BOSS_CHALLENGE,
   WORLD_BOSS_SUMMARY,
 } from "../domain/catalog.ts";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Challenge } from "../domain/challenge.ts";
 import { useExecutionEnvironment } from "./useExecutionEnvironment.ts";
 import { ExecutionModePanel } from "./ExecutionModePanel.tsx";
@@ -20,6 +20,9 @@ const steps = [
   ["データを流す", "実行結果を見ながら、予想と違ったところを探します。"],
 ];
 type ChallengePickerProps = {
+  fullScreen: boolean;
+  onShowCatalog: () => void;
+  onHome: () => void;
   onOpen: (challenge: Challenge) => void;
   onStartGuide: () => void;
   onOpenWorldBoss: () => void;
@@ -50,6 +53,9 @@ const ChallengeRow = ({ title, summary, unsupported, onOpen }: ChallengeRowProps
 );
 
 export const ChallengePicker = ({
+  fullScreen,
+  onShowCatalog,
+  onHome,
   onOpen,
   onOpenWorldBoss,
   onOpenReservation,
@@ -69,6 +75,63 @@ export const ChallengePicker = ({
   const designUnsupported = unsupportedReasonOf(mode, "design");
   const worldBossUnsupported = unsupportedReasonOf(mode, "worldBoss");
   const privateDatabaseUnsupported = unsupportedReasonOf(mode, "privateDatabase");
+
+  useLayoutEffect(() => {
+    if (fullScreen) choices.current?.focus({ preventScroll: true });
+  }, [fullScreen]);
+
+  const list = (
+    <ul className="challenge-list">
+      {BUILTIN_CHALLENGES.map((challenge) => (
+        <ChallengeRow
+          key={challenge.title}
+          title={challenge.title}
+          summary={challenge.goal}
+          unsupported={designUnsupported}
+          onOpen={() => onOpen(challenge)}
+        />
+      ))}
+      <ChallengeRow
+        title={WORLD_BOSS_CHALLENGE.title}
+        summary={WORLD_BOSS_SUMMARY}
+        unsupported={worldBossUnsupported}
+        onOpen={onOpenWorldBoss}
+      />
+      <ChallengeRow
+        title={privateDatabaseChallenge.title}
+        summary={privateDatabaseChallenge.goal}
+        unsupported={privateDatabaseUnsupported}
+        onOpen={onOpenPrivateDatabase}
+      />
+      <ChallengeRow
+        title={reservationChallenge.title}
+        summary={reservationChallenge.goal}
+        unsupported={unsupportedReasonOf(mode, "reservation")}
+        onOpen={onOpenReservation}
+      />
+    </ul>
+  );
+  if (fullScreen) {
+    return (
+      <main className="picker catalog-page" data-runtime-state={environment.state}>
+        <header className="home-header">
+          <Brand onHome={onHome} />
+          <button type="button" className="quiet" onClick={onHome}>
+            ← トップへ
+          </button>
+        </header>
+        <div className="catalog">
+          <section aria-labelledby="builtin-heading">
+            <h1 id="builtin-heading" tabIndex={-1} ref={choices}>
+              収録お題
+            </h1>
+            {list}
+          </section>
+          <ExecutionModePanel environment={environment} />
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main ref={picker} className="picker" data-runtime-state={environment.state}>
@@ -97,7 +160,7 @@ export const ChallengePicker = ({
             <button className="start" onClick={onStartGuide} disabled={designUnsupported !== null}>
               ガイドで注文を届ける <span aria-hidden="true">→</span>
             </button>
-            <button onClick={() => choices.current?.focus()}>
+            <button onClick={onShowCatalog}>
               お題を選ぶ <span aria-hidden="true">→</span>
             </button>
           </div>
@@ -150,38 +213,8 @@ export const ChallengePicker = ({
         <ExecutionModePanel environment={environment} />
 
         <section aria-labelledby="builtin-heading">
-          <h2 id="builtin-heading" tabIndex={-1} ref={choices}>
-            収録お題
-          </h2>
-          <ul className="challenge-list">
-            {BUILTIN_CHALLENGES.map((challenge) => (
-              <ChallengeRow
-                key={challenge.title}
-                title={challenge.title}
-                summary={challenge.goal}
-                unsupported={designUnsupported}
-                onOpen={() => onOpen(challenge)}
-              />
-            ))}
-            <ChallengeRow
-              title={WORLD_BOSS_CHALLENGE.title}
-              summary={WORLD_BOSS_SUMMARY}
-              unsupported={worldBossUnsupported}
-              onOpen={onOpenWorldBoss}
-            />
-            <ChallengeRow
-              title={privateDatabaseChallenge.title}
-              summary={privateDatabaseChallenge.goal}
-              unsupported={privateDatabaseUnsupported}
-              onOpen={onOpenPrivateDatabase}
-            />
-            <ChallengeRow
-              title={reservationChallenge.title}
-              summary={reservationChallenge.goal}
-              unsupported={unsupportedReasonOf(mode, "reservation")}
-              onOpen={onOpenReservation}
-            />{" "}
-          </ul>
+          <h2 id="builtin-heading">収録お題</h2>
+          {list}
         </section>
       </div>
     </main>
