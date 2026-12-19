@@ -466,3 +466,24 @@ test("繰り返しは、終了まで一巡を続け、停止中は再開を待�
     "ended",
   ]);
 });
+
+test("集計Lambdaは同じバッチ内で確定に失敗した攻撃だけを再試行する", async () => {
+  const store = createMemoryWorldBossStore();
+  const experiment = await startedAsyncExperiment(3, {
+    overrides: {
+      store: { ...store, commitVerdict: failingOnce(store.commitVerdict, new Error("一時停止")) },
+    },
+  });
+  const { runId, dependencies, gateway, queueUrl } = experiment;
+  await receiveAttack(dependencies, runId, AOI_ATTACK);
+  await receiveAttack(dependencies, runId, REN_ATTACK);
+  assert.equal(await nextCycle(experiment), "troubled");
+  assert.equal(await confirmedHpOf(experiment), 2);
+  assert.deepEqual(await remainingBodiesOf(experiment), [
+    attackMessageBodyOf({ ...AOI_ATTACK, runId }),
+  ]);
+  gateway.expireVisibility(queueUrl);
+  assert.equal(await nextCycle(experiment), "processed");
+  assert.equal(await confirmedHpOf(experiment), 1);
+  assert.deepEqual(await remainingBodiesOf(experiment), []);
+});
