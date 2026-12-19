@@ -81,27 +81,37 @@ const ServerFactView = ({
     >
       <p className="read-back-server-head">
         <strong>{fact.label}</strong>
-        <code>{readBack.instanceResourceId}</code>
+        <span className="read-back-subnet">
+          {labelIn(configuration, readBack.subnet.elementId)}
+        </span>
       </p>
-      <dl className="read-back-facts">
-        <div>
-          <dt>所属サブネット</dt>
-          <dd className="read-back-subnet">
-            {labelIn(configuration, readBack.subnet.elementId)}{" "}
-            <code>{readBack.subnet.resourceId}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>0.0.0.0/0 → インターネットゲートウェイ</dt>
-          <dd className="read-back-route">{routed ? "あり" : "なし"}</dd>
-        </div>
-        <div>
-          <dt>根拠</dt>
-          <dd className="read-back-evidence">
-            <Evidence readBack={readBack} />
-          </dd>
-        </div>
-      </dl>
+      <p className="read-back-route-line">
+        インターネットへの経路{" "}
+        <strong className="read-back-route">{routed ? "あり" : "なし"}</strong>
+      </p>
+      <details className="read-back-details">
+        <summary>経路の根拠</summary>
+        <dl className="read-back-facts">
+          <div>
+            <dt>インスタンス</dt>
+            <dd>
+              <code>{readBack.instanceResourceId}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>所属サブネット</dt>
+            <dd>
+              <code>{readBack.subnet.resourceId}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>0.0.0.0/0 → インターネットゲートウェイ</dt>
+            <dd className="read-back-evidence">
+              <Evidence readBack={readBack} />
+            </dd>
+          </div>
+        </dl>
+      </details>
     </li>
   );
 };
@@ -117,14 +127,19 @@ const VerdictView = ({ shown }: { shown: ShownVerdict }) => (
       <span className="reachability-status">{shown.statusLabel}</span>
     </p>
     {shown.reason !== null && <p className="fact fact-failed">{shown.reason}</p>}
-    <ul className="reachability-stages">
-      {shown.stages.map(({ check, label, met, detail }) => (
-        <li key={check} data-met={met}>
-          <span className="reachability-stage">{label}</span>
-          <span className="reachability-stage-detail">{detail}</span>
-        </li>
-      ))}
-    </ul>
+    {shown.stages.length > 0 && (
+      <details className="read-back-details">
+        <summary>確認項目</summary>
+        <ul className="reachability-stages">
+          {shown.stages.map(({ check, label, met, detail }) => (
+            <li key={check} data-met={met}>
+              <span className="reachability-stage">{label}</span>
+              <span className="reachability-stage-detail">{detail}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    )}
   </li>
 );
 

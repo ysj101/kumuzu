@@ -172,11 +172,19 @@ export type ShownVerdictText = { route: string; status: string; stages: string[]
 // 結果の中の判断について、画面に出た組・届くかどうか・段ごとの根拠
 export const verdictIn = async (entry: Locator): Promise<ShownVerdictText> => {
   const verdict = entry.locator(".reachability-verdict");
+  const summary = verdict.locator("summary");
+  const detail = verdict.locator(".reachability-stages");
+  assert.equal(await detail.isVisible(), false);
+  assert.equal(await verdict.locator(".reachability-status").isVisible(), true);
+  await summary.click();
+  assert.equal(await detail.isVisible(), true);
   const [route, status, stages] = await Promise.all([
     verdict.locator(".reachability-route").innerText(),
     verdict.locator(".reachability-status").innerText(),
     verdict.locator(".reachability-stages li").allInnerTexts(),
   ]);
+  await summary.click();
+  assert.equal(await detail.isVisible(), false);
   return { route, status, stages };
 };
 
@@ -185,10 +193,18 @@ export type ShownServerFact = { subnet: string; route: string; evidence: string 
 // 結果の中の一台について、画面に出た所属サブネット・経路の有無・根拠
 export const serverFactIn = async (entry: Locator, server: string): Promise<ShownServerFact> => {
   const fact = entry.getByRole("listitem", { name: server, exact: true });
+  const summary = fact.locator("summary");
+  const detail = fact.locator(".read-back-evidence");
+  assert.equal(await detail.isVisible(), false);
+  assert.equal(await fact.locator(".read-back-route").isVisible(), true);
+  await summary.click();
+  assert.equal(await detail.isVisible(), true);
   const [subnet, route, evidence] = await Promise.all(
     [".read-back-subnet", ".read-back-route", ".read-back-evidence"].map((selector) =>
       fact.locator(selector).innerText(),
     ),
   );
+  await summary.click();
+  assert.equal(await detail.isVisible(), false);
   return { subnet: subnet ?? "", route: route ?? "", evidence: evidence ?? "" };
 };

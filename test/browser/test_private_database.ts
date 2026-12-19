@@ -218,10 +218,10 @@ test("調べると、経路を関連付けたサブネットの Web サーバー
 
     const web = await serverFactIn(first, "server-1");
     const privateDatabase = await serverFactIn(first, "server-2");
-    assert.match(web.subnet, /^subnet-1 subnet-/);
+    assert.equal(web.subnet, "subnet-1");
     assert.equal(web.route, "あり");
     assert.match(web.evidence, /関連付けた経路表 rtb-\S+ に、0\.0\.0\.0\/0 → igw-\S+ がある/);
-    assert.match(privateDatabase.subnet, /^subnet-2 subnet-/);
+    assert.equal(privateDatabase.subnet, "subnet-2");
     assert.equal(privateDatabase.route, "なし");
     assert.match(
       privateDatabase.evidence,
@@ -239,7 +239,7 @@ test("調べると、経路を関連付けたサブネットの Web サーバー
     const second = await readBack(panel);
 
     const movedDatabase = await serverFactIn(second, "server-2");
-    assert.match(movedDatabase.subnet, /^subnet-1 subnet-/);
+    assert.equal(movedDatabase.subnet, "subnet-1");
     assert.equal(movedDatabase.route, "あり");
     assert.equal(movedDatabase.evidence, web.evidence);
     assert.match((await second.getAttribute("aria-label")) ?? "", /構成 2/);
