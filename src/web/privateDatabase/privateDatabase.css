@@ -440,7 +440,22 @@
   font-size: 13px;
 }
 
-:where(.private-database-workbench) .read-back-server-head code,
+:where(.private-database-workbench) .read-back-subnet,
+:where(.private-database-workbench) .read-back-route-line,
+:where(.private-database-workbench) .read-back-details {
+  margin: 0;
+  font-size: 12px;
+}
+
+:where(.private-database-workbench) .read-back-details summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+:where(.private-database-workbench) .read-back-details[open] summary {
+  margin-bottom: var(--space-1);
+}
+
 :where(.private-database-workbench) .read-back-facts code {
   font-size: 11px;
   color: var(--muted);
@@ -580,8 +595,7 @@
 
 :where(.private-database-workbench) .reachability-stages li {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0 var(--space-2);
+  overflow-wrap: anywhere;
 }
 
 :where(.private-database-workbench) .reachability-stage {
