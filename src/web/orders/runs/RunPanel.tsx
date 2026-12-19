@@ -8,6 +8,7 @@ import type { RunHistoryState } from "./useRunHistory.ts";
 
 type RunPanelProps = {
   targetId: string | null;
+  pausedQueueId: string | null;
   children?: ReactNode;
   step?: GuideStep;
   history: RunHistoryState;
@@ -17,6 +18,7 @@ type RunPanelProps = {
 
 export const RunPanel = ({
   targetId,
+  pausedQueueId,
   design,
   sampleInput,
   step,
@@ -39,11 +41,14 @@ export const RunPanel = ({
         onSend={(nodeId, payload) => void history.sendInput(design, nodeId, payload)}
       />
       <QueueObservations
+        pausedQueueId={pausedQueueId}
         design={design}
         records={history.records}
         busy={history.busy || (!!step && step !== "receive")}
         highlight={step === "receive"}
-        onReceive={(nodeId) => void history.receiveFrom(design, nodeId)}
+        onReceive={(nodeId) => {
+          if (nodeId !== pausedQueueId) void history.receiveFrom(design, nodeId);
+        }}
       />
       {children}
       <RunHistoryList records={history.records} />

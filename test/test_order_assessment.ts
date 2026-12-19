@@ -68,11 +68,11 @@ test("orderId は空でない文字列を持つJSONが必要", () => {
     assert.equal(hasOrderId(payload), false);
   assert.equal(hasOrderId('{"orderId":"A"}'), true);
 });
-test("SNSの同じ発行を配送、監査の順で受信すると基本・追加が達成", () => {
+test("監査を停止せず同じ発行を順に受信しても基本だけ達成", () => {
   const sent = input();
   assert.deepEqual(assess([sent]), ["unobserved", "unobserved"]);
-  assert.deepEqual(assess([sent, receive(sent)]), ["achieved", "unobserved"]);
-  assert.deepEqual(assess([sent, receive(sent), receive(sent, true)]), ["achieved", "achieved"]);
+  assert.deepEqual(assess([sent, receive(sent)]), ["achieved", "unmet"]);
+  assert.deepEqual(assess([sent, receive(sent), receive(sent, true)]), ["achieved", "unmet"]);
   assert.deepEqual(assess([sent, receive(sent, true), receive(sent)]), ["achieved", "unmet"]);
 });
 test("SQS直接送信はメッセージIDと本文を照合し基本のみ達成", () => {
@@ -94,7 +94,7 @@ test("受信失敗は未確認、空や不一致は未達成、再受信で更�
   assert.equal(assess([sent, empty])[0], "unmet");
   assert.equal(assess([sent, receive(input("different"))])[0], "unmet");
   assert.equal(assess([sent, empty, receive(sent)])[0], "achieved");
-  assert.equal(assess([sent, receive(sent), empty])[0], "unmet");
+  assert.equal(assess([sent, receive(sent), empty])[0], "achieved");
 });
 test("最後の入力と本文・現在の購読経路だけを照合する", () => {
   const sent = input();
@@ -143,4 +143,52 @@ test("監査と同じIDでも基本要件だけは独立して判定する", () 
       assessOrders(FAN_OUT_DESIGN, records, { delivery, audit: null })[0]?.status,
       "unobserved",
     );
+});
+
+test("監査用のキュー追加は配送の証拠を消さず、別の配送経路では流用しない", () => {
+  const configuration = snapshot({
+    nodes: [ORDERS_TOPIC, SHIPPING_QUEUE],
+    connections: FAN_OUT_DESIGN.connections.slice(0, 1),
+  });
+  const sent = { ...input(), configuration };
+  const received = { ...receive(sent), configuration };
+  assert.deepEqual(assess([sent, received]), ["achieved", "unobserved"]);
+  assert.equal(assess([sent, received, input("next")])[0], "unobserved");
+  assert.notEqual(
+    assess([sent, received], {
+      ...FAN_OUT_DESIGN,
+      connections: FAN_OUT_DESIGN.connections.map((c) => ({ ...c, id: "new" })),
+    })[0],
+    "achieved",
+  );
+});
+test("停止中の発行・配送と再開後の監査だけを達成とし、後の空受信でも維持する", () => {
+  const sent = input();
+  const shipping = receive(sent);
+  const audit = receive(sent, true);
+  const roles = { delivery: SHIPPING_QUEUE.id, audit: AUDIT_QUEUE.id };
+  const records = [sent, shipping, audit];
+  const check = (
+    start: number,
+    end: number | null,
+    events: RunRecord[] = records,
+    queueId = roles.audit,
+  ) => assessOrders(FAN_OUT_DESIGN, events, roles, true, [{ queueId, start, end }])[1]?.status;
+  assert.equal(check(0, 2), "achieved");
+  assert.equal(check(0, null, [sent, shipping]), "unobserved");
+  assert.equal(check(0, 2, [sent, shipping]), "unobserved");
+  assert.equal(check(1, 2), "unmet");
+  assert.equal(check(0, 1), "unmet");
+  assert.equal(check(0, 3), "unmet");
+  assert.equal(check(0, 2, records, roles.delivery), "unmet");
+  assert.equal(check(0, 2, [sent, shipping, receive(input("other"), true)]), "unmet");
+  const empty: ReceiveRecord["outcome"] = {
+    status: "received",
+    effect: "removedFromQueue",
+    messages: [],
+  };
+  assert.equal(
+    check(0, 2, [...records, { ...shipping, outcome: empty }, { ...audit, outcome: empty }]),
+    "achieved",
+  );
 });

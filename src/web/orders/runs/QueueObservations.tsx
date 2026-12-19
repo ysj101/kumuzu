@@ -25,13 +25,14 @@ const ObservedFact = ({ observation }: { observation: QueueObservation }) => {
 
 type QueueRowProps = {
   node: DesignNode;
+  paused: boolean;
   observation: QueueObservation;
   busy: boolean;
   highlight?: boolean;
   onReceive: () => void;
 };
 
-const QueueRow = ({ node, observation, busy, highlight, onReceive }: QueueRowProps) => (
+const QueueRow = ({ node, observation, busy, highlight, onReceive, paused }: QueueRowProps) => (
   <li className="queue-row" data-node-id={node.id} data-observation={observation.state}>
     <div className="queue-row-head">
       <span className="queue-row-name">{node.label}</span>
@@ -39,10 +40,10 @@ const QueueRow = ({ node, observation, busy, highlight, onReceive }: QueueRowPro
         type="button"
         className="quiet"
         data-highlight={highlight || undefined}
-        disabled={busy}
+        disabled={busy || paused}
         onClick={onReceive}
       >
-        受信して調べる
+        {paused ? "監査の受信を停止中" : "受信して調べる"}
       </button>
     </div>
     <ObservedFact observation={observation} />
@@ -51,6 +52,7 @@ const QueueRow = ({ node, observation, busy, highlight, onReceive }: QueueRowPro
 
 type QueueObservationsProps = {
   design: Design;
+  pausedQueueId: string | null;
   records: RunRecord[];
   busy: boolean;
   highlight?: boolean;
@@ -59,6 +61,7 @@ type QueueObservationsProps = {
 
 export const QueueObservations = ({
   design,
+  pausedQueueId,
   records,
   busy,
   highlight,
@@ -80,6 +83,7 @@ export const QueueObservations = ({
             <QueueRow
               key={node.id}
               node={node}
+              paused={node.id === pausedQueueId}
               observation={queueObservationOf(records, node.id, design)}
               busy={busy}
               highlight={highlight}

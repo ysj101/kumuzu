@@ -63,11 +63,37 @@ const matchesOrder = (sent: InputRecord, received: ReceiveRecord, design: Design
   });
 };
 
+// 受信を停止・再開した時点の履歴件数。停止中の操作は [start, end) に入る。
+export type AuditPause = { queueId: string; start: number; end: number | null };
+
+// 配送と無関係な要素の追加は、既に観測した経路を変えない。
+const hasRoute = (snapshot: DesignSnapshot, design: Design, sent: InputRecord, queueId: string) => {
+  const source = sent.target.nodeId;
+  const unchanged = (id: string) =>
+    snapshot.nodes.some(
+      (node) =>
+        node.id === id &&
+        design.nodes.some(
+          (current) =>
+            current.id === id &&
+            current.kind === node.kind &&
+            current.label === node.label &&
+            resourceNameOf(current) === node.resourceName,
+        ),
+    );
+  if (!unchanged(source) || !unchanged(queueId)) return false;
+  if (sent.operation === "sendMessage") return source === queueId;
+  const connects = (line: { sourceNodeId: string; targetNodeId: string }) =>
+    line.sourceNodeId === source && line.targetNodeId === queueId;
+  return snapshot.connections.some(connects) && design.connections.some(connects);
+};
+
 export const assessOrders = (
   design: Design,
   records: readonly RunRecord[],
   roles: OrderRoles,
   followUp = false,
+  pauses: readonly AuditPause[] = [],
 ): Assessment[] => {
   const basic: Assessment = {
     id: "orders-basic",
@@ -78,18 +104,25 @@ export const assessOrders = (
   };
   const extra: Assessment = {
     id: "orders-audit",
-    title: "追加要件：配送の後に監査が同じ発行を受信",
+    title: "追加要件：監査停止中に配送、再開後に監査が受信",
     status: "unobserved",
-    reason: "配送と監査は別のキューで、配送、監査の順に SNS の同じ発行を受信します。",
-    nextAction: "SNS から発行し、配送、監査の順に受信する。",
+    reason: "別々のキューで同じ発行を受信する必要があります。",
+    nextAction:
+      "監査の受信を停止してから SNS へ発行し、配送で受信した後に監査を再開して受信してください。",
   };
   const result = followUp ? [basic, extra] : [basic];
   const isQueue = (id: string | null) =>
     design.nodes.some((n) => n.id === id && n.kind === "sqsQueue");
-  if (!isQueue(roles.delivery)) return result;
+  if (!roles.delivery || !isQueue(roles.delivery)) {
+    basic.reason = "配送先が決まっていません。";
+    basic.nextAction = "キューをつなぎ、候補が複数なら「配送」で受信先を選んでください。";
+    extra.reason = "配送先を決めると監査の候補が決まります。";
+    extra.nextAction = basic.nextAction;
+    return result;
+  }
   const index = records.findLastIndex((r) => r.kind === "input");
   const sent = records[index];
-  if (!sent || sent.kind !== "input" || !currentOrderConfiguration(sent.configuration, design))
+  if (!sent || sent.kind !== "input" || !hasRoute(sent.configuration, design, sent, roles.delivery))
     return result;
   if (!hasOrderId(sent.payload)) {
     basic.status = "unmet";
@@ -100,12 +133,20 @@ export const assessOrders = (
     basic.reason = "最後の送信は失敗しました。受信の証拠は未確認です。";
     return result;
   }
-  const latestReceive = (nodeId: string | null): ReceiveRecord | undefined =>
-    records
+  // 最新の受信結果は観察欄に残し、判定には今回の送信に一致した最初の受信を使う。
+  const evidence = (nodeId: string) => {
+    const attempts = records
       .slice(index + 1)
-      .findLast((r): r is ReceiveRecord => r.kind === "receive" && r.target.nodeId === nodeId);
-  const delivery = latestReceive(roles.delivery);
-  if (!delivery || !currentOrderConfiguration(delivery.configuration, design)) return result;
+      .filter(
+        (r): r is ReceiveRecord =>
+          r.kind === "receive" &&
+          r.target.nodeId === nodeId &&
+          hasRoute(r.configuration, design, sent, nodeId),
+      );
+    return attempts.find((r) => matchesOrder(sent, r, design)) ?? attempts.at(-1);
+  };
+  const delivery = evidence(roles.delivery);
+  if (!delivery) return result;
   if (delivery.outcome.status === "failed") {
     basic.reason = "配送キューの受信に失敗しました。再受信してください。";
     return result;
@@ -131,23 +172,35 @@ export const assessOrders = (
       "キューへの直接送信では監査への同時配送を確認できません。SNS から発行し直してください。";
     return result;
   }
-  const audit = latestReceive(roles.audit);
-  if (
-    !audit ||
-    !currentOrderConfiguration(audit.configuration, design) ||
-    audit.outcome.status === "failed"
-  )
+  if (!roles.audit || !hasRoute(sent.configuration, design, sent, roles.audit)) return result;
+  const audit = evidence(roles.audit);
+  const pause = pauses.find(
+    (p) => p.queueId === roles.audit && p.start <= index && (p.end === null || index < p.end),
+  );
+  if (!pause || (pause.end !== null && records.indexOf(delivery) >= pause.end)) {
+    extra.status = "unmet";
+    extra.reason = "発行から配送の受信まで、監査の受信を停止していた記録がありません。";
     return result;
-  extra.status =
+  }
+  if (pause.end === null) {
+    extra.reason = "監査の受信を停止中です。";
+    if (basic.status === "achieved")
+      extra.nextAction = "監査の受信を再開し、監査キューで受信してください。";
+    return result;
+  }
+  if (!audit || audit.outcome.status === "failed") {
+    extra.reason = "再開した監査キューの受信結果を確認できていません。";
+    extra.nextAction = "監査キューで受信してください。";
+    return result;
+  }
+  const achieved =
     basic.status === "achieved" &&
-    matchesOrder(sent, audit, design) &&
-    records.indexOf(delivery) < records.indexOf(audit)
-      ? "achieved"
-      : "unmet";
-  extra.reason =
-    extra.status === "achieved"
-      ? `受信 ${delivery.id}、${audit.id} の順に同じ発行 ID と本文を確認しました。`
-      : "配送、監査の順序、発行 ID または本文が一致しません。新規発行からやり直してください。";
-  if (extra.status === "achieved") delete extra.nextAction;
+    records.indexOf(audit) >= pause.end &&
+    matchesOrder(sent, audit, design);
+  extra.status = achieved ? "achieved" : "unmet";
+  extra.reason = achieved
+    ? `監査停止中の発行 ${sent.id} と配送の受信 ${delivery.id}、再開後の監査の受信 ${audit.id} で発行 ID と本文が一致しました。`
+    : "停止中の配送と再開後の監査で同じ発行を確認できませんでした。";
+  if (achieved) delete extra.nextAction;
   return result;
 };
