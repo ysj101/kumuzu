@@ -26,6 +26,7 @@ import {
   workerSwitched,
   E1_REFERENCE_SYNC_LOG,
   E2_REFERENCE_SYNC_LOG,
+  E3_REFERENCE_ASYNC_LOG,
 } from "./world_boss_fixtures.ts";
 
 const runOf = (
@@ -268,8 +269,22 @@ test("#211 E2 requires hold evidence, ordered Ren confirmation, then Aoi release
   assert.equal(statusOf("E2", raceLog("aoi")), "unmet");
 });
 
+test("#212 E3 final HP 2 alone does not prove paused HP 3 and resumed same hit", () => {
+  assert.equal(statusOf("E3", E3_REFERENCE_ASYNC_LOG, 3, "referenceAsync"), "achieved");
+  const noPausedRead = E3_REFERENCE_ASYNC_LOG.filter(
+    (e) =>
+      e.point !== "confirmedStateRead" || e.sequence === E3_REFERENCE_ASYNC_LOG.at(-1)?.sequence,
+  );
+  assert.equal(statusOf("E3", noPausedRead, 3, "referenceAsync"), "unobserved");
+  assert.equal(
+    statusOf("E3", without(E3_REFERENCE_ASYNC_LOG, "terminalReflected"), 3, "referenceAsync"),
+    "unmet",
+  );
+  assert.equal(statusOf("E3", E3_REFERENCE_ASYNC_LOG, 3), "out-of-scope");
+});
+
 test("each unmet or unobserved assessment provides a Japanese reason and next action", () => {
-  for (const kind of ["free", "queued", "race", "E1", "E2"] as const) {
+  for (const kind of ["free", "queued", "race", "E1", "E2", "E3"] as const) {
     const assessment = assessWorldBoss(runOf([], 1), null, kind);
     assert.ok(assessment.reason);
     assert.ok(assessment.nextAction);
