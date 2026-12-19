@@ -27,6 +27,7 @@ import {
   E1_REFERENCE_SYNC_LOG,
   E2_REFERENCE_SYNC_LOG,
   E3_REFERENCE_ASYNC_LOG,
+  E4_REFERENCE_NOTIFIED_LOG,
 } from "./world_boss_fixtures.ts";
 
 const runOf = (
@@ -283,8 +284,28 @@ test("#212 E3 final HP 2 alone does not prove paused HP 3 and resumed same hit",
   assert.equal(statusOf("E3", E3_REFERENCE_ASYNC_LOG, 3), "out-of-scope");
 });
 
+test("#213 E4 requires delay, release and before/after DB evidence", () => {
+  assert.equal(statusOf("E4", E4_REFERENCE_NOTIFIED_LOG, 1, "referenceNotified"), "achieved");
+  for (const point of [
+    "notificationHoldArmed",
+    "notificationHeld",
+    "notificationReleased",
+  ] as const)
+    assert.equal(
+      statusOf("E4", without(E4_REFERENCE_NOTIFIED_LOG, point), 1, "referenceNotified"),
+      "unobserved",
+    );
+  const beforeRelease = E4_REFERENCE_NOTIFIED_LOG.filter((e) => e.sequence <= 9);
+  assert.equal(statusOf("E4", beforeRelease, 1, "referenceNotified"), "unobserved");
+  const noBeforeRead = E4_REFERENCE_NOTIFIED_LOG.filter(
+    (e) => e.point !== "confirmedStateRead" || e.sequence === 13,
+  );
+  assert.equal(statusOf("E4", noBeforeRead, 1, "referenceNotified"), "unobserved");
+  assert.equal(statusOf("E4", E4_REFERENCE_NOTIFIED_LOG), "out-of-scope");
+});
+
 test("each unmet or unobserved assessment provides a Japanese reason and next action", () => {
-  for (const kind of ["free", "queued", "race", "E1", "E2", "E3"] as const) {
+  for (const kind of ["free", "queued", "race", "E1", "E2", "E3", "E4"] as const) {
     const assessment = assessWorldBoss(runOf([], 1), null, kind);
     assert.ok(assessment.reason);
     assert.ok(assessment.nextAction);

@@ -7,7 +7,7 @@ import type { WorldBossRun } from "./run.ts";
 import { executionOfRun } from "./stepApplicability.ts";
 import { terminalReadingOf } from "./terminalDisplayLog.ts";
 
-export type WorldBossAssessmentKind = "free" | "queued" | "race" | "E1" | "E2" | "E3";
+export type WorldBossAssessmentKind = "free" | "queued" | "race" | "E1" | "E2" | "E3" | "E4";
 export type AssessmentRecord = {
   observations: ObservationEvent[];
   executedSteps: ExperimentStep[];
@@ -20,6 +20,7 @@ export const WORLD_BOSS_CRITERIA: Record<WorldBossAssessmentKind, string> = {
   E1: "初期HP 3からアオイの攻撃1件だけが命中し、最新のDBと両端末がHP 2になる",
   E2: "HP 1でアオイの押下・受付前保留、レンの押下・決定打、アオイの解放・不成立をこの順に観察する",
   E3: "HP 3で集計停止中の受付済み・DB未確定を読み、再開後に同じ攻撃1件だけでHP 2になる",
+  E4: "通知保留中はアオイHP 1・レンとDBはHP 0、解放後は全てHP 0でレンの決定打が変わらない",
 };
 
 const winnerMatches = (snapshot: ConfirmedSnapshot): boolean => {
@@ -56,6 +57,12 @@ export const assessWorldBoss = (
       "out-of-scope",
       "同期構成では集計の停止・再開を適用できません。",
       "キューと集計ワーカーを通す構成で実行してください。",
+    );
+  if (kind === "E4" && execution.display.method !== "notification")
+    return result(
+      "out-of-scope",
+      "この実行は通知で表示を作る構成ではありません。",
+      "通知表示の参照構成でE4を実行してください。",
     );
   if (!record) return missing("この実行の観測記録を読み出していません。");
   const parsed = observationLogSchema.safeParse(record.observations);
@@ -310,5 +317,50 @@ export const assessWorldBoss = (
       "解放順序と唯一の決定打、それを参照する不成立を照合しました。",
     );
   }
-  return missing("必要な観測が不足しています。");
+  const hold = point("notificationHoldArmed");
+  const held = point("notificationHeld");
+  const release = point("notificationReleased");
+  if (!hold || !held || !release) return missing("通知の保留・滞留・解放の証拠が不足しています。");
+  const before = events.find(
+    (e) =>
+      e.point === "confirmedStateRead" &&
+      e.sequence > held.sequence &&
+      e.sequence < release.sequence &&
+      e.outcome.status === "observed",
+  );
+  if (
+    !before ||
+    before.point !== "confirmedStateRead" ||
+    before.outcome.status !== "observed" ||
+    read.sequence <= release.sequence
+  )
+    return missing("通知解放の前後それぞれのDB読出しが必要です。");
+  const priorTerminals = terminalsAt(before.sequence);
+  const ren = presses.find((e) => e.terminalPlayerId === "ren");
+  return (
+    displaysMatch(0) ??
+    finish(
+      hold.terminalPlayerId === "aoi" &&
+        held.terminalPlayerId === "aoi" &&
+        release.terminalPlayerId === "aoi" &&
+        !!ren &&
+        presses.length === 1 &&
+        hold.sequence < ren.sequence &&
+        ren.sequence < held.sequence &&
+        held.sequence < release.sequence &&
+        priorTerminals.every((t) => !t.failedRefresh) &&
+        priorTerminals[0]?.display.displayedHp === 1 &&
+        priorTerminals[1]?.display.displayedHp === 0 &&
+        priorTerminals[1]?.display.lastReceivedVersion ===
+          before.outcome.response.boss.stateVersion &&
+        winnerMatches(before.outcome.response) &&
+        winnerMatches(snapshot) &&
+        results.length === 1 &&
+        boss.lastHit?.winnerPlayerId === "ren" &&
+        boss.lastHit.decisiveAttackId === ren.attackId &&
+        before.outcome.response.boss.lastHit?.decisiveAttackId === boss.lastHit.decisiveAttackId &&
+        boss.stateVersion === before.outcome.response.boss.stateVersion,
+      "通知保留中の片側遅延と解放後のHP一致、レンの決定打の維持を照合しました。",
+    )
+  );
 };
