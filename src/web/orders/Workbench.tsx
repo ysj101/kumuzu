@@ -63,7 +63,12 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
   };
   const assessments = assessOrders(design, records, roles, requirements.followUp, pauses);
   const [source, setSource] = useState<string | null>(null);
-  const step = guided ? guideStep(design, records, application, source, targetId) : undefined;
+  const [requirementsRead, setRequirementsRead] = useState(false);
+  const step = !guided
+    ? undefined
+    : requirementsRead
+      ? guideStep(design, records, application, source, targetId)
+      : "requirements";
   return (
     <div className="workbench orders-workbench">
       <WorkbenchHeader onLeave={onLeave} />
@@ -71,7 +76,12 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
 
       <div className="workbench-columns" data-guide={step}>
         {step ? (
-          <OrderGuide step={step} onChangeStep={requirements.onChangeStep} />
+          <OrderGuide
+            step={step}
+            challenge={requirements.challenge}
+            onRead={() => setRequirementsRead(true)}
+            onChangeStep={requirements.onChangeStep}
+          />
         ) : (
           <RequirementPanel {...requirements} note={REQUIREMENT_NOTE}>
             <AssessmentPanel assessments={assessments} />

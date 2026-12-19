@@ -179,7 +179,7 @@ test("PCでは画面を高くしてもガイド欄は伸びず、構成図が広
   await inBrowser("orders-guide-height", async ({ page, origin }) => {
     await page.goto(origin + "/challenges/orders/guide/?mode=browser");
     const guide = page.locator(".order-guide");
-    await guide.waitFor();
+    await guide.getByRole("button", { name: /次へ/ }).click();
     const measure = async (height: number) => {
       await page.setViewportSize({ width: 1440, height });
       return {
@@ -202,6 +202,13 @@ test("初回ガイドでSNSからSQSへ届け、受信後は同じ構成でガ�
     const orders = ordersPage(page);
     await orders.button("初めての人はここから").click();
     assert.equal(page.url(), origin + "/challenges/orders/guide/?mode=browser");
+    const guide = page.locator(".order-guide");
+    await guide.getByRole("heading", { name: "要件を読む" }).waitFor();
+    assert.equal(await guide.locator("strong").textContent(), "1 / 7");
+    assert.equal(await guide.getByRole("listitem").count(), 2);
+    await guide.getByRole("button", { name: /次へ/ }).click();
+    await guide.getByRole("heading", { name: "注文の発信元を置こう" }).waitFor();
+    assert.equal(await guide.locator("strong").textContent(), "2 / 7");
     const destination = page.getByRole("button", { name: /ここに配置/ });
     await destination.click();
     await page.locator(".request-source button").click();
