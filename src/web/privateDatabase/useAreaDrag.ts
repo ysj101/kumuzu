@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import type { Point } from "../design/geometry.ts";
-import type { ElementKind } from "./placement.ts";
+import type { PaletteKind } from "./placement.ts";
 
 export type DragSubject =
-  | { action: "place"; kind: ElementKind }
+  | { action: "place"; kind: PaletteKind }
   | { action: "move"; id: string }
   | { action: "resize"; id: string };
 

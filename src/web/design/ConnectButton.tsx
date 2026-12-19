@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import type { ConnectingRole } from "./connectingRole.ts";
-import type { Point } from "./geometry.ts";
+import { edgePointOf, type Point } from "./geometry.ts";
 import { useCanvasDrag, type Gesture } from "./useCanvasDrag.ts";
 
 const targetAt = ({ canvas, source }: Gesture, { x, y }: Point) => {
@@ -9,15 +9,8 @@ const targetAt = ({ canvas, source }: Gesture, { x, y }: Point) => {
   return card && canvas.contains(card) && card !== source ? card : null;
 };
 
-// 中心から相手へ引いた直線と枠の交点。仮線をカードの文字に重ねない。
-const edgeOf = (box: DOMRect, toward: Point): Point => {
-  const x = box.left + box.width / 2;
-  const y = box.top + box.height / 2;
-  const dx = toward.x - x;
-  const dy = toward.y - y;
-  const scale = Math.max(1, (Math.abs(dx) * 2) / box.width, (Math.abs(dy) * 2) / box.height);
-  return { x: x + dx / scale, y: y + dy / scale };
-};
+const edgeOf = (box: DOMRect, toward: Point): Point =>
+  edgePointOf({ x: box.left, y: box.top, width: box.width, height: box.height }, toward);
 
 const previewOf = (drag: Gesture) => {
   const { canvas, source, pointer } = drag;

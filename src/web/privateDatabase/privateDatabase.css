@@ -6,6 +6,7 @@
   --subnet-public: #2f7a12;
   --subnet-private: #1a6aa6;
   --compute: #c25400;
+  --internet: #44546f;
 }
 
 :where(.private-database-workbench) .area-glyph {
@@ -483,4 +484,114 @@
 
 :where(.private-database-workbench) .read-back-evidence {
   line-height: 1.6;
+}
+
+/* 矢印：インターネットの印と EC2 から EC2 へ、許可するポートを添えて引く */
+
+:where(.private-database-workbench) .area-glyph[data-kind="internet"] {
+  border: 2px solid var(--internet);
+  border-radius: 999px;
+  color: var(--internet);
+  font: 700 11px/1 var(--font-data);
+}
+
+:where(.private-database-workbench) .area-glyph[data-kind="internet"]::after {
+  content: "WWW";
+}
+
+:where(.private-database-workbench) .internet-mark {
+  align-content: start;
+  border-color: var(--internet);
+  background: var(--surface);
+}
+
+:where(.private-database-workbench) .internet-mark .node-handle {
+  color: var(--internet);
+  white-space: nowrap;
+}
+
+:where(.private-database-workbench) .instance-facts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+:where(.private-database-workbench) .public-ip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:where(.private-database-workbench) .instance-card .area-actions {
+  flex-wrap: wrap;
+}
+
+/* 矢印は枠とカードの上に描く。線の端はカードの縁で止まるので、文字には重ならない */
+:where(.private-database-workbench) .connection-layer {
+  z-index: 1;
+}
+
+/* 札は線の中ほどに重ねる。下にずらすと、近づけた相手のカードに重なって読めなくなる */
+:where(.private-database-workbench) .connection-label.arrow-label {
+  z-index: 2;
+  margin-top: 0;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+
+:where(.private-database-workbench) .arrow-port {
+  font-family: var(--font-data);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+:where(.private-database-workbench) .connection-label.arrow-label button {
+  padding: 0 var(--space-2);
+  white-space: nowrap;
+}
+
+:where(.private-database-workbench) .port-picker {
+  margin: var(--space-3) var(--space-4) 0;
+  padding: var(--space-2) var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  border: 1px solid var(--integration);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+:where(.private-database-workbench) .port-picker p {
+  margin: 0;
+}
+
+:where(.private-database-workbench) :is(.port-choices, .port-entry) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+:where(.private-database-workbench) .port-entry label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 700;
+}
+
+:where(.private-database-workbench) .port-entry input {
+  width: 7em;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--font-data);
 }

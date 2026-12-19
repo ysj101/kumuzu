@@ -6,35 +6,49 @@ import {
   type PrivateDatabaseConfiguration,
 } from "../../domain/privateDatabase/configuration.ts";
 import { CanvasTitle } from "../design/CanvasHeading.tsx";
+import { connectingRoleOf } from "../design/connectingRole.ts";
+import { ConnectionArrowMarker } from "../design/ConnectionArrow.tsx";
 import type { Point } from "../design/geometry.ts";
 import type { Bounds } from "../design/innermostFrame.ts";
 import { newElementId } from "../design/newElementId.ts";
 import { canvasSizeOf, centeredAt, sizeOf } from "./areaLayout.ts";
 import { ApplyProgressNotice } from "./ApplyStatusViews.tsx";
 import { applyProgressOf, elementStatusOf } from "./applyStatus.ts";
+import { arrowBoxesOf, ConnectionLabel, ConnectionStroke } from "./AreaConnection.tsx";
 import { AreaFrame } from "./AreaFrame.tsx";
 import { AreaPalette } from "./AreaPalette.tsx";
 import {
+  arrowEndsOf,
+  connectElements,
   dropPointFor,
   moveElement,
   parentIdOf,
   placeElement,
+  removeConnection,
   removeElement,
+  removeInternet,
   renameElement,
   resizeFrameBy,
+  setPublicIp,
   setRoutesToInternet,
   withDescendants,
   type PlacementEdit,
 } from "./configurationEditing.ts";
 import { InstanceCard } from "./InstanceCard.tsx";
+import { InternetMark } from "./InternetMark.tsx";
 import {
   ELEMENT_KIND_LABEL,
   ELEMENT_KINDS,
+  INTERNET_MARK_ID,
+  isChildKind,
+  PALETTE_KIND_LABEL,
   PARENT_KIND,
   type AreaFrame as Frame,
   type ChildKind,
-  type ElementKind,
+  type PaletteKind,
 } from "./placement.ts";
+import { portFromText } from "./port.ts";
+import { PortPicker } from "./PortPicker.tsx";
 import { useAreaDrag, type AreaDrag } from "./useAreaDrag.ts";
 import type { ConfigurationApplication } from "./useAppliedConfiguration.ts";
 
@@ -87,10 +101,13 @@ const dropPreviewOf = (configuration: Configuration, drag: AreaDrag | null): Dro
 const boxStyle = ({ x, y, width, height }: Bounds) => ({ left: x, top: y, width, height });
 
 const summaryOf = (configuration: Configuration): string =>
-  ELEMENT_KINDS.map(
-    (kind) =>
-      `${ELEMENT_KIND_LABEL[kind]} ${configuration.elements.filter((e) => e.kind === kind).length}`,
-  ).join(" / ");
+  [
+    ...ELEMENT_KINDS.map(
+      (kind) =>
+        `${ELEMENT_KIND_LABEL[kind]} ${configuration.elements.filter((e) => e.kind === kind).length}`,
+    ),
+    `矢印 ${configuration.connections.length}`,
+  ].join(" / ");
 
 const AreaEmptyCanvas = () => (
   <div className="canvas-empty area-empty">
@@ -107,6 +124,8 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
   const canvas = useRef<HTMLDivElement>(null);
   const [placingKind, setPlacingKind] = useState<ChildKind | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [connectingFrom, setConnectingFrom] = useState<string | null>(null);
+  const [pendingArrow, setPendingArrow] = useState<{ from: string; to: string } | null>(null);
   const apply = (edit: PlacementEdit) => {
     setPlacingKind(null);
     setRefusal(edit.placed ? null : edit.reason);
@@ -126,10 +145,10 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
       : configuration;
   const size = canvasSizeOf(shown);
 
-  const placeNew = (kind: ElementKind, point: Point) =>
+  const placeNew = (kind: PaletteKind, point: Point) =>
     apply(placeElement(configuration, newElementId(), kind, point));
-  const choose = (kind: ElementKind) => {
-    if (kind === "vpc") {
+  const choose = (kind: PaletteKind) => {
+    if (!isChildKind(kind)) {
       placeNew(kind, dropPointFor(configuration, kind, null));
     } else if (configuration.elements.some((element) => element.kind === PARENT_KIND[kind])) {
       setRefusal(null);
@@ -142,11 +161,57 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
     placingKind !== null && PARENT_KIND[placingKind] === frame.kind
       ? () => placeNew(placingKind, dropPointFor(configuration, placingKind, frame))
       : null;
+
+  // 送り先が決まったら、ポートを選んでから矢印を引く。断るものは選ぶ前に断る
+  const aimAt = (toNodeId: string, fromNodeId = connectingFrom) => {
+    if (fromNodeId === null) return;
+    setConnectingFrom(null);
+    const ends = arrowEndsOf(configuration, fromNodeId, toNodeId);
+    setRefusal(ends.placed ? null : ends.reason);
+    setPendingArrow(ends.placed ? { from: fromNodeId, to: toNodeId } : null);
+  };
+  const choosePort = (text: string) => {
+    if (pendingArrow === null) return;
+    const choice = portFromText(text);
+    if (!choice.placed) {
+      setRefusal(choice.reason);
+      return;
+    }
+    const edit = connectElements(
+      configuration,
+      newElementId(),
+      pendingArrow.from,
+      pendingArrow.to,
+      choice.port,
+    );
+    if (edit.placed) setPendingArrow(null);
+    apply(edit);
+  };
+  const forget = () => {
+    setConnectingFrom(null);
+    setPendingArrow(null);
+  };
+  const connectActionsFor = (nodeId: string) => ({
+    connectingRole: connectingRoleOf(connectingFrom, nodeId),
+    onStartConnecting: () => {
+      setRefusal(null);
+      setPendingArrow(null);
+      setConnectingFrom(nodeId);
+    },
+    onConnectHere: () => aimAt(nodeId),
+    onDropConnection: (target: string) => aimAt(target, nodeId),
+  });
+  const labelOf = (nodeId: string): string =>
+    nodeId === INTERNET_MARK_ID
+      ? PALETTE_KIND_LABEL.internet
+      : (configuration.elements.find(({ id }) => id === nodeId)?.label ?? "");
+
   // 中身を上に描くので、VPC、サブネット、EC2 の順に並べる
   const frames: Frame[] = [...shown.elements.filter(isVpc), ...shown.elements.filter(isSubnet)];
   const instances = shown.elements.filter(isEc2Instance);
   const statusOf = (element: Configuration["elements"][number]) =>
     elementStatusOf(application.applied, configuration, element);
+  const boxOf = arrowBoxesOf(shown, offsetOf);
 
   return (
     <section className="design-area" aria-label="構成">
@@ -168,6 +233,22 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
         onCancelPlacing={() => setPlacingKind(null)}
       />
       <div className="area-notices">
+        {connectingFrom !== null && (
+          <p className="connecting-hint" role="status">
+            矢印の先にする EC2 インスタンスの「ここへつなぐ」を押してください。
+            <button type="button" className="quiet" onClick={forget}>
+              やめる
+            </button>
+          </p>
+        )}
+        {pendingArrow !== null && (
+          <PortPicker
+            fromLabel={labelOf(pendingArrow.from)}
+            toLabel={labelOf(pendingArrow.to)}
+            onChoose={choosePort}
+            onCancel={forget}
+          />
+        )}
         {refusal !== null && (
           <p className="refusal" role="alert">
             <span>置けません：{refusal}</span>
@@ -202,12 +283,29 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
               refused={draggedId === frame.id && preview.refused}
               onPlaceHere={placeHereFor(frame)}
               onRename={(label) => onChange(renameElement(configuration, frame.id, label))}
-              onRemove={() => onChange(removeElement(configuration, frame.id))}
+              onRemove={() => {
+                forget();
+                onChange(removeElement(configuration, frame.id));
+              }}
               onRoutesToInternetChange={(routes) =>
                 onChange(setRoutesToInternet(configuration, frame.id, routes))
               }
             />
           ))}
+          {shown.internet !== null && (
+            <InternetMark
+              internet={shown.internet}
+              offset={offsetOf(INTERNET_MARK_ID)}
+              dragHandlers={handlersFor({ action: "move", id: INTERNET_MARK_ID })}
+              dragging={moving.has(INTERNET_MARK_ID)}
+              refused={draggedId === INTERNET_MARK_ID && preview.refused}
+              onRemove={() => {
+                forget();
+                onChange(removeInternet(configuration));
+              }}
+              {...connectActionsFor(INTERNET_MARK_ID)}
+            />
+          )}
           {instances.map((instance) => (
             <InstanceCard
               key={instance.id}
@@ -218,7 +316,34 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
               dragging={moving.has(instance.id)}
               refused={draggedId === instance.id && preview.refused}
               onRename={(label) => onChange(renameElement(configuration, instance.id, label))}
-              onRemove={() => onChange(removeElement(configuration, instance.id))}
+              onPublicIpChange={(publicIp) =>
+                onChange(setPublicIp(configuration, instance.id, publicIp))
+              }
+              onRemove={() => {
+                forget();
+                onChange(removeElement(configuration, instance.id));
+              }}
+              {...connectActionsFor(instance.id)}
+            />
+          ))}
+          <svg
+            className="connection-layer"
+            width={size.width}
+            height={size.height}
+            aria-hidden="true"
+          >
+            <ConnectionArrowMarker />
+            {shown.connections.map((connection) => (
+              <ConnectionStroke key={connection.id} boxOf={boxOf} connection={connection} />
+            ))}
+          </svg>
+          {shown.connections.map((connection) => (
+            <ConnectionLabel
+              key={connection.id}
+              boxOf={boxOf}
+              connection={connection}
+              configuration={shown}
+              onRemove={() => onChange(removeConnection(configuration, connection.id))}
             />
           ))}
           {drag?.subject.action === "place" && (
@@ -229,7 +354,7 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
               aria-hidden="true"
               style={boxStyle(centeredAt(drag.pointer, sizeOf(drag.subject.kind)))}
             >
-              {ELEMENT_KIND_LABEL[drag.subject.kind]}
+              {PALETTE_KIND_LABEL[drag.subject.kind]}
             </div>
           )}
         </div>

@@ -17,6 +17,19 @@ export const ELEMENT_KIND_LABEL: Record<ElementKind, string> = {
   ec2Instance: "EC2 インスタンス",
 };
 
+// インターネットの印は要素ではないので ID を持たない。矢印の端として指すために、構成図の中だけで使う。
+// 要素の ID は英小文字と数字だけなので、この ID とは重ならない
+export const INTERNET_MARK_ID = "internet-mark";
+
+export type PaletteKind = ElementKind | "internet";
+
+export const PALETTE_KINDS: PaletteKind[] = [...ELEMENT_KINDS, "internet"];
+
+export const PALETTE_KIND_LABEL: Record<PaletteKind, string> = {
+  ...ELEMENT_KIND_LABEL,
+  internet: "インターネット",
+};
+
 export type Refusal = { placed: false; reason: string };
 export type Placement<Parent> = { placed: true; parent: Parent } | Refusal;
 
@@ -28,13 +41,23 @@ export const PARENT_KIND: Record<ChildKind, AreaFrame["kind"]> = {
   ec2Instance: "subnet",
 };
 
+export const isChildKind = (kind: PaletteKind): kind is ChildKind => kind in PARENT_KIND;
+
 export const isAreaFrame = (element: ConfigurationElement): element is AreaFrame =>
   element.kind !== "ec2Instance";
 
+const outsideFramesAt = (
+  frames: readonly AreaFrame[],
+  point: Point,
+  reason: string,
+): Placement<null> =>
+  innermostFrameAt(frames, point) === undefined ? { placed: true, parent: null } : refused(reason);
+
 export const vpcPlacementAt = (frames: readonly AreaFrame[], point: Point): Placement<null> =>
-  innermostFrameAt(frames, point) === undefined
-    ? { placed: true, parent: null }
-    : refused("VPC はほかの VPC の外に置きます");
+  outsideFramesAt(frames, point, "VPC はほかの VPC の外に置きます");
+
+export const internetPlacementAt = (frames: readonly AreaFrame[], point: Point): Placement<null> =>
+  outsideFramesAt(frames, point, "インターネットは VPC の外に置きます");
 
 export const subnetPlacementAt = (frames: readonly AreaFrame[], point: Point): Placement<Vpc> => {
   const frame = innermostFrameAt(frames, point);
