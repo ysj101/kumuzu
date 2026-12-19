@@ -6,6 +6,7 @@ import { terminalNotificationStatusesOf } from "../../domain/worldBoss/notificat
 import { playerIdSchema, type PlayerId } from "../../domain/worldBoss/player.ts";
 import { executionOfRun } from "../../domain/worldBoss/stepApplicability.ts";
 import { terminalReadingOf } from "../../domain/worldBoss/terminalDisplayLog.ts";
+import { WorldBossAssessments } from "./WorldBossAssessments.tsx";
 import { ExperimentGuide } from "./ExperimentGuide.tsx";
 import { AttackOrders, ObservationHistory } from "./ObservationHistory.tsx";
 import { ObservationPanel } from "./ObservationPanel.tsx";
@@ -116,9 +117,13 @@ const ReadMatch = ({ active, match, record }: ReadMatchProps) => {
 };
 
 // 一局の操作と観察。端末の表示も確定状態も、実行部から読み出した観測記録だけから作る
-export const MatchBoard = ({ active, match }: MatchBoardProps) =>
-  active.record === null ? (
-    <UnreadRecord match={match} />
-  ) : (
-    <ReadMatch active={active} match={match} record={active.record} />
-  );
+export const MatchBoard = ({ active, match }: MatchBoardProps) => (
+  <>
+    <WorldBossAssessments run={active.run} record={active.record} />
+    {active.record === null ? (
+      <UnreadRecord match={match} />
+    ) : (
+      <ReadMatch active={active} match={match} record={active.record} />
+    )}
+  </>
+);
