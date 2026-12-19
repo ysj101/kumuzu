@@ -49,7 +49,7 @@ const callText = ({ operation, target, outcome, durationMs, count }: AwsCallEntr
 export const terminalLineOf = (entry: AwsActivityEntry): TerminalLine => {
   const time = formatClockWithMilliseconds(entry.at);
   if (entry.kind === "lifecycle") {
-    return { time, tag: "moto", text: entry.text, tone: entry.tone };
+    return { time, tag: "wasm", text: entry.text, tone: entry.tone };
   }
   return { time, tag: entry.service, text: callText(entry), tone: toneOf(entry.outcome) };
 };

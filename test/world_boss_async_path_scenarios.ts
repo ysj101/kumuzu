@@ -34,7 +34,7 @@ const MILLISECONDS_PER_SECOND = 1000;
 const REDELIVERY_WAIT_LIMIT_MS =
   ATTACK_QUEUE_VISIBILITY_TIMEOUT_SECONDS * MILLISECONDS_PER_SECOND * 2;
 
-// 本物の SQS と保存先（AWS Emulator、ブラウザ内の Moto）を、実行部と同じ組み立てで渡す
+// 本物の SQS と保存先（AWS Emulator、ブラウザ内の Wasm）を、実行部と同じ組み立てで渡す
 export type AsyncPathSetup = {
   dependencies: (overrides?: Partial<WorldBossDependencies>) => WorldBossDependencies;
   gateway: () => MessagingGateway;

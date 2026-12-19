@@ -10,7 +10,7 @@ export const LOCAL_EMULATOR_BACKEND: AwsBackend = {
   retryCommand: EMULATOR_START_COMMAND,
 };
 
-export const BROWSER_MOTO_BACKEND: AwsBackend = {
+export const BROWSER_WASM_BACKEND: AwsBackend = {
   label: `ブラウザ内の AWS（${browserEngine}）`,
   endpoint: `ブラウザ内（${browserEngine}）`,
   retryCommand: "画面の「再試行」",

@@ -57,9 +57,9 @@ test("Worker の状態を、画面の状態と実行部の到達性に写す", (
       health: { reachable: false, reason: "準備中です（起動を始めています）" },
     },
     {
-      state: { status: "starting", stage: "startingMoto" },
-      environment: { state: "preparing", stage: "Moto を初期化中" },
-      health: { reachable: false, reason: "準備中です（Moto を初期化中）" },
+      state: { status: "starting", stage: "startingWasm" },
+      environment: { state: "preparing", stage: "AWS Emulator を初期化中" },
+      health: { reachable: false, reason: "準備中です（AWS Emulator を初期化中）" },
     },
     {
       state: { status: "ready", distribution: DISTRIBUTION },
@@ -70,7 +70,7 @@ test("Worker の状態を、画面の状態と実行部の到達性に写す", (
       state: { status: "failed", reason: "起動できませんでした: 404" },
       environment: {
         state: "unavailable",
-        reason: "ブラウザ内の AWS（Moto）を使えません（起動できませんでした: 404）。",
+        reason: "ブラウザ内の AWS（AWS Emulator WASM）を使えません（起動できませんでした: 404）。",
         recovery: { kind: "retry" },
       },
       health: { reachable: false, reason: "起動できませんでした: 404" },
@@ -79,7 +79,7 @@ test("Worker の状態を、画面の状態と実行部の到達性に写す", (
       state: { status: "terminated" },
       environment: {
         state: "unavailable",
-        reason: "ブラウザ内の AWS（Moto）が止まっています。",
+        reason: "ブラウザ内の AWS（AWS Emulator WASM）が止まっています。",
         recovery: { kind: "retry" },
       },
       health: { reachable: false, reason: "止まっています" },

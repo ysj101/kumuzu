@@ -7,7 +7,7 @@ import { createBrowserRunnerApp, pauseFor } from "../../runner/browserRunner.ts"
 import type { Runtime } from "./runtime.ts";
 import { environmentOfWorkerState } from "./workerEnvironment.ts";
 
-// 実行部とブラウザ内の AWS（Moto の Worker）をタブの中で動かす。ネットワークやローカル実行部には送らない
+// 実行部とブラウザ内の AWS（Wasm の Worker）をタブの中で動かす。ネットワークやローカル実行部には送らない
 export const createBrowserRuntime = (
   startWorker: () => AwsWorkerClient = startAwsWorker,
   activity: ActivityLog = createActivityLog(() => Date.now()),

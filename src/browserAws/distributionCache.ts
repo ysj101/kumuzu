@@ -1,5 +1,3 @@
-import type { DistributionManifest } from "./distribution/manifestSchema.ts";
-
 const CACHE_NAME_PREFIX = "kumuzu-browser-aws-";
 
 export const distributionCacheName = (distributionVersion: string): string =>
@@ -10,18 +8,6 @@ export const staleCacheNames = (cacheNames: string[], distributionVersion: strin
   cacheNames.filter(
     (name) =>
       name.startsWith(CACHE_NAME_PREFIX) && name !== distributionCacheName(distributionVersion),
-  );
-
-// 配布物の URL ごとの SHA-256。一覧に無い URL は対象外
-export const expectedDigestsOf = (
-  manifest: DistributionManifest,
-  distributionUrl: string,
-): Map<string, string> =>
-  new Map(
-    [...manifest.core, manifest.lockFile, ...manifest.packages].map(({ fileName, sha256 }) => [
-      new URL(fileName, distributionUrl).href,
-      sha256,
-    ]),
   );
 
 export type CacheLike = {

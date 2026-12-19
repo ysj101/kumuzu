@@ -1,6 +1,6 @@
 ---
 name: verify-kumuzu
-description: kumuzu の注文配送を Docker 版の画面から検証し、ブラウザ内 Moto の API 互換性と起動時間を Playwright で記録する。注文配送 UI、runner、エミュレーター境界、ブラウザ内の実行環境の変更確認に使う。
+description: kumuzu の注文配送を Docker 版の画面から検証し、ブラウザ内 AWS Emulator WASM の API 互換性と起動時間を Playwright で記録する。注文配送 UI、runner、エミュレーター境界、ブラウザ内の実行環境の変更確認に使う。
 ---
 
 リポジトリ直下で実行する。[操作別の確認点](features/README.md) から対象を選ぶ。
@@ -18,7 +18,7 @@ pnpm dev
 ブラウザ版は配布物を用意する。すでに pnpm dev が起動中なら dev:web の追加起動は不要。
 
 ```sh
-pnpm browser-aws:vendor
+pnpm wasm:build
 pnpm dev:web
 ```
 
@@ -34,7 +34,7 @@ pnpm dev:web
 node .cursor/skills/verify-kumuzu/scripts/drive.ts docker
 node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-runner   # pnpm dev:web だけを起動して実行
 node .cursor/skills/verify-kumuzu/scripts/drive.ts docker-down      # エミュレーターに届かない実行部で実行
-node .cursor/skills/verify-kumuzu/scripts/drive.ts aws-worker       # pnpm browser-aws:vendor と pnpm dev:web のあとで実行
+node .cursor/skills/verify-kumuzu/scripts/drive.ts aws-worker       # pnpm wasm:build と pnpm dev:web のあとで実行
 node .cursor/skills/verify-kumuzu/scripts/drive.ts distribution-cache
 node .cursor/skills/verify-kumuzu/scripts/drive.ts mode-entry       # pnpm dev とエミュレーターを起動して実行
 node .cursor/skills/verify-kumuzu/scripts/drive.ts revoke
@@ -48,7 +48,7 @@ node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-e6
 pnpm browser-aws:measure                                           # 初回と再訪を各 3 回
 ```
 
-必要な行だけ実行する。Moto の API 検査と再起動の確認には aws-worker を使う。
+必要な行だけ実行する。AWS Emulator WASM の API 検査と再起動の確認には aws-worker を使う。
 
 ## Evidence
 

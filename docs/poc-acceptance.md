@@ -13,7 +13,7 @@ spec.md §5 の 6 場面を、`pnpm emulator:start` と `pnpm dev` で起動し�
 
 ## ブラウザ内の実行環境での確認
 
-同じ流れを、ローカル実行部と Docker のエミュレーターを使わずに、ブラウザ内の実行環境（`?mode=browser`。実行部と Moto をタブの中で動かす）で確かめた。操作は `node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-orders`（`pnpm browser-aws:vendor` と `pnpm dev:web` のあと）。同じ流れを `pnpm test:browser`（`test/browser/test_browser_orders.ts`）で繰り返せる。
+同じ流れを、ローカル実行部と Docker のエミュレーターを使わずに、ブラウザ内の実行環境（`?mode=browser`。実行部と AWS Emulator WASM をタブの中で動かす）で確かめた。操作は `node .cursor/skills/verify-kumuzu/scripts/drive.ts browser-orders`（`pnpm browser-aws:vendor` と `pnpm dev:web` のあと）。同じ流れを `pnpm test:browser`（`test/browser/test_browser_orders.ts`）で繰り返せる。
 
 | 確認場面 | 観察した結果 |
 |---|---|
@@ -22,7 +22,7 @@ spec.md §5 の 6 場面を、`pnpm emulator:start` と `pnpm dev` で起動し�
 | 線を外す | orders → audit の線を外して発行すると、shipping には届き、audit は「メッセージは無かった」 |
 | 外への通信 | 一連の操作のあいだ、`/api`・8787・開発サーバー以外のホストへの要求は無かった |
 
-ブラウザ内では、構成・リソース・履歴はタブのメモリにだけあり、再読み込みで消える（[仕様](../spec.md) §9）。Moto は許可を取り消しても届ける差分があり、ブラウザ内の窓口が許可と購読を分けて扱って補っている（同 §9）。
+ブラウザ内では、構成・リソース・履歴はタブのメモリにだけあり、再読み込みで消える（[仕様](../spec.md) §9）。許可を取り消すと購読を残したまま通知が止まる。
 
 ## 確認できていないこと
 

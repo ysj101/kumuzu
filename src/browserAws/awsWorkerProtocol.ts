@@ -3,19 +3,10 @@ import { z } from "zod";
 export const awsServiceSchema = z.enum(["sqs", "sns", "dynamodb", "ec2"]);
 export type AwsService = z.infer<typeof awsServiceSchema>;
 
-export const startupStageSchema = z.enum([
-  "loadingPython",
-  "installingPackages",
-  "startingMoto",
-  "loadingWasm",
-  "startingWasm",
-]);
+export const startupStageSchema = z.enum(["loadingWasm", "startingWasm"]);
 export type StartupStage = z.infer<typeof startupStageSchema>;
 
 export const STARTUP_STAGE_LABEL: Record<StartupStage, string> = {
-  loadingPython: "Python（Pyodide）を起動中",
-  installingPackages: "Moto と依存を導入中",
-  startingMoto: "Moto を初期化中",
   loadingWasm: "AWS Emulator の WASM を取得・検証中",
   startingWasm: "AWS Emulator を初期化中",
 };

@@ -4,8 +4,6 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { preview, type PreviewServer } from "vite";
-import manifestJson from "../../src/browserAws/distribution/manifest.json" with { type: "json" };
-import { distributionManifestSchema } from "../../src/browserAws/distribution/manifestSchema.ts";
 import {
   boxOf,
   checkReachability,
@@ -33,12 +31,8 @@ const evidenceDirectory = path.join(
   ".verify-evidence",
   `static-site-${Date.now()}`,
 );
-const wasm = process.env.VITE_BROWSER_AWS !== "moto";
-const manifest = distributionManifestSchema.parse(manifestJson);
-const distribution = wasm
-  ? `${BASE}browser-aws/`
-  : `${BASE}browser-aws/${manifest.distributionVersion}/`;
 
+const distribution = BASE + "browser-aws/";
 const state: { server: PreviewServer | null; browser: Browser | null; origin: string } = {
   server: null,
   browser: null,
@@ -76,28 +70,18 @@ const contentTypeOf = async (pathName: string): Promise<string> => {
   return response.headers.get("content-type") ?? "";
 };
 
-test("サブパスの下で、ページ・Worker・WASM・標準ライブラリ・lock・wheel が正しい種類で配られる", async () => {
+test("サブパスの下で、ページ・Worker・WASM が正しい種類で配られる", async () => {
   const assets = await readdir(path.join(distDirectory, "assets"));
   const worker = assets.find((name) => name.startsWith("awsWorker-") && name.endsWith(".js"));
   assert.ok(worker, "Worker のファイルがビルドに無い");
-  const wheel = manifest.packages.find(({ fileName }) => fileName.endsWith(".whl"))?.fileName;
-  assert.ok(wheel);
+  const digest = (await readFile(".kumuzu/wasm.sha256", "utf8")).trim();
 
   const expected: [string, RegExp][] = [
+    [distribution + digest + ".wasm", /^application\/wasm/],
     [`${BASE}favicon.svg`, /^image\/svg\+xml/],
     [BASE, /^text\/html/],
     [`${BASE}assets/${worker}`, /^(text|application)\/javascript/],
-    [`${distribution}pyodide.asm.js`, /^(text|application)\/javascript/],
-    [`${distribution}pyodide.asm.wasm`, /^application\/wasm/],
-    [`${distribution}python_stdlib.zip`, /^application\/(zip|octet-stream)/],
-    [`${distribution}pyodide-lock.json`, /^application\/json/],
-    // wheel は Worker がバイト列として読みハッシュで照らすので、種類は問わない。HTML に差し替わっていないことだけ見る
-    [`${distribution}${wheel}`, /^(?!text\/html)/],
   ];
-  if (wasm) {
-    const digest = (await readFile(".kumuzu/wasm.sha256", "utf8")).trim();
-    expected.splice(3, expected.length, [distribution + digest + ".wasm", /^application\/wasm/]);
-  }
   for (const [pathName, type] of expected) {
     assert.match(await contentTypeOf(pathName), type, pathName);
   }
@@ -114,10 +98,7 @@ const visitBothChallenges = async (context: BrowserContext, label: string): Prom
   const distributionTransfers: string[] = [];
   const page: Page = await context.newPage();
   page.context().on("request", (request) => {
-    if (
-      isOutsideOf(new URL(request.url())) ||
-      (wasm && /pyodide|python_stdlib|\.whl/i.test(request.url()))
-    ) {
+    if (isOutsideOf(new URL(request.url())) || /pyodide|python_stdlib|\.whl/i.test(request.url())) {
       outside.push(request.url());
     }
   });
@@ -133,7 +114,7 @@ const visitBothChallenges = async (context: BrowserContext, label: string): Prom
     await page.locator('main[data-runtime-state="ready"]').waitFor({ timeout: READY_TIMEOUT_MS });
     assert.equal(await page.getByRole("region", { name: "実行環境" }).count(), 0);
     assert.equal(await page.getByRole("button", { name: /に切り替える/ }).count(), 0);
-    assert.equal(await page.locator(".distribution-table").count(), 0);
+
     await page.getByRole("button", { name: /注文を配送担当に知らせる/ }).click();
     await page.getByRole("region", { name: "結果を調べる" }).waitFor();
     await page.getByRole("button", { name: "お題を選び直す" }).click();
@@ -235,10 +216,7 @@ test("専用ページで配布物と原文を確認でき、AWS実行環境を�
   try {
     await page.goto(state.origin + BASE + "licenses.html");
     await page.getByRole("heading", { name: "ライセンス", exact: true }).waitFor();
-    assert.equal(
-      await page.locator(".distribution-table tbody tr").count(),
-      wasm ? 0 : manifest.packages.length,
-    );
+
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       true,
@@ -248,9 +226,7 @@ test("専用ページで配布物と原文を確認でき、AWS実行環境を�
       false,
     );
     for (const [label, expected] of [
-      wasm
-        ? ["AWS Emulator・Rust", "AWS Emulator 813af480"]
-        : ["Python", manifest.distributionVersion],
+      ["AWS Emulator・Rust", "AWS Emulator 813af480"],
       ["JavaScript", "## react -"],
     ] as const) {
       const href = await page
@@ -261,11 +237,7 @@ test("専用ページで配布物と原文を確認でき、AWS実行環境を�
       assert.ok(response.ok);
       const text = await response.text();
       assert.ok(text.includes(expected));
-      if (label === "Python") {
-        for (const pkg of manifest.packages)
-          assert.ok(text.includes("## " + pkg.name + " " + pkg.version + " (" + pkg.license + ")"));
-        assert.match(text, /boto3-.*dist-info\/NOTICE/);
-      }
+      if (label === "JavaScript") assert.ok(text.includes("@bjorn3/browser_wasi_shim (MIT)"));
     }
     await page.getByRole("link", { name: /トップに戻る/ }).click();
     await page.locator("main.picker").waitFor();

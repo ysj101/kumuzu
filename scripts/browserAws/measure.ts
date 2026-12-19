@@ -1,23 +1,15 @@
 // 確認ページ（/verify/browser-aws/）を、新しいブラウザ文脈での初回と、同じ文脈での再訪とで、各 3 回開いて測る。
 // 使い方: pnpm dev:web を起動してから node scripts/browserAws/measure.ts [確認ページの URL]
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium, type BrowserContext, type Request } from "playwright";
-import manifestJson from "../../src/browserAws/distribution/manifest.json" with { type: "json" };
-import { distributionManifestSchema } from "../../src/browserAws/distribution/manifestSchema.ts";
 
 const ROUNDS = 3;
 const READY_TIMEOUT_MS = 180_000;
-const LARGE_PACKAGES = ["botocore", "moto"];
 const BYTES_PER_MB = 1_000_000;
 
 const pageUrl = process.argv[2] ?? "http://127.0.0.1:5173/verify/browser-aws/";
-const manifest = distributionManifestSchema.parse(manifestJson);
-const largeFiles = [
-  ...manifest.packages
-    .filter(({ name }) => LARGE_PACKAGES.includes(name))
-    .map(({ fileName }) => fileName),
-  "pyodide.asm.wasm",
-];
+const digest = (await readFile(".kumuzu/wasm.sha256", "utf8")).trim();
+const largeFiles = [digest + ".wasm"];
 const evidenceDirectory = `.verify-evidence/measure-distribution-${Date.now()}`;
 
 type Visit = {
@@ -87,7 +79,7 @@ try {
     await context.close();
   }
   const result = {
-    distributionVersion: manifest.distributionVersion,
+    distributionVersion: digest,
     cold: summary(cold),
     warm: summary(warm),
   };

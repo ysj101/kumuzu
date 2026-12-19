@@ -26,15 +26,15 @@ import { recordingCalls } from "../../src/browserAws/callRecording.ts";
 import { browserAwsClientConfig } from "../../src/browserAws/sdkRequestHandler.ts";
 import { terminalLineOf } from "../../src/web/terminal/terminalLine.ts";
 import { DISTRIBUTION } from "../fake_aws_worker.ts";
-import { sendToMoto } from "./node_moto.ts";
+import { sendToWasm } from "./node_wasm.ts";
 
-// Worker の代わりに、届いた依頼を Node の中の Moto へ渡して答える
-const motoWorkerClient = () =>
+// Worker の代わりに、届いた依頼を Node の中の Wasm へ渡して答える
+const wasmWorkerClient = () =>
   createAwsWorkerClient(({ receive }) => {
     queueMicrotask(() => receive({ type: "ready", distribution: DISTRIBUTION }));
     return {
       send: (message) =>
-        void sendToMoto(message.service, message.request).then((response) =>
+        void sendToWasm(message.service, message.request).then((response) =>
           receive({ type: "response", requestId: message.requestId, response }),
         ),
       terminate: () => undefined,
@@ -43,10 +43,10 @@ const motoWorkerClient = () =>
 
 const ignoreFailure = (sending: Promise<unknown>) => sending.catch(() => undefined);
 
-test("Moto の実際の応答から、ターミナルに操作名・対象・結果を出す", async () => {
+test("Wasm の実際の応答から、ターミナルに操作名・対象・結果を出す", async () => {
   const recorded: AwsActivity[] = [];
   const client = recordingCalls(
-    motoWorkerClient(),
+    wasmWorkerClient(),
     (activity) => recorded.push(activity),
     () => 0,
   );
@@ -80,7 +80,7 @@ test("Moto の実際の応答から、ターミナルに操作名・対象・結
       BillingMode: "PAY_PER_REQUEST",
     }),
   );
-  const probe = new DynamoDBClient(browserAwsClientConfig("dynamodb", sendToMoto));
+  const probe = new DynamoDBClient(browserAwsClientConfig("dynamodb", sendToWasm));
   await waitUntilTableActive({
     tableName: "boss",
     readStatus: async () =>

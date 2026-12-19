@@ -1,6 +1,6 @@
-# ブラウザ内 Moto
+# ブラウザ内 AWS Emulator WASM
 
-`pnpm browser-aws:vendor` と `pnpm dev:web` のあと、別端末で以下を実行する。
+`pnpm wasm:build` と `pnpm dev:web` のあと、別端末で以下を実行する。
 
 ```sh
 node .cursor/skills/verify-kumuzu/scripts/drive.ts aws-worker

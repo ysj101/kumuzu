@@ -29,7 +29,7 @@ const finishedAnalysis = async (client: EC2Client, analysisId: string) => {
   throw new Error(`到達性の分析が終わりませんでした: ${analysisId}`);
 };
 
-// Reachability Analyzer は AWS Emulator にしかない（Moto は持たない）。分析のパスと分析は後始末で消す
+// Docker 版で答え合わせに使った分析のパスと分析を後始末で消す
 export const analyzePath = async (
   client: EC2Client,
   source: string,

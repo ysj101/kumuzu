@@ -44,7 +44,7 @@ const TerminalScreen = ({ activity }: { activity: ActivityLog }) => {
   );
 };
 
-// タブの中の Moto の動きを、画面下のターミナルで見せる。AWS の模倣がタブの外にある実行環境では出さない
+// タブの中の Wasm の動きを、画面下のターミナルで見せる。AWS の模倣がタブの外にある実行環境では出さない
 export const AwsTerminal = ({
   open,
   onOpenChange,

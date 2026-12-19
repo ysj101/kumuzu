@@ -1,5 +1,7 @@
 # URL から試せる kumuzu の Issue 計画
 
+> 以下は移行前の記録。現行の手順は [AWS Emulator のブラウザ版](aws-wasm.md) を参照。現在は `pnpm test:wasm` と `pnpm test:integration` で共通の試験を実行する。
+
 以下の連番は GitHub Issue の B01〜B17（#48〜#64）に対応する。GitHub で [既存のクローズ済み Issue](https://github.com/ysj101/kumuzu/issues?q=is%3Aissue%20is%3Aclosed) を照合した。#1〜#33 のうち Issue は #1〜#10、#21、#23〜#33。基盤・注文配送・アイコン・世界ボス戦 T01〜T11 の既存成果を使い、各項目ではブラウザ実行に必要な差分を扱う。
 
 静的サイトではブラウザを既定にし、ローカル起動では従来の Docker を既定とする案。早期の動作確認には開発用のモード指定と検証ページを使う。依存欄は直前に必要な成果物の番号だけを示す。

@@ -43,7 +43,7 @@ export type NotificationSetup = {
   gateway: () => MessagingGateway;
 };
 
-// 同じ手順と期待値を、本物の SQS と保存先（AWS Emulator、ブラウザ内の Moto）に通す
+// 同じ手順と期待値を、本物の SQS と保存先（AWS Emulator、ブラウザ内の Wasm）に通す
 export const describeNotificationScenarios = (
   implementation: string,
   setup: NotificationSetup,

@@ -1,4 +1,3 @@
-import { useWasm } from "../../src/browserAws/engine.ts";
 import { z } from "zod";
 import {
   CreateQueueCommand,
@@ -13,8 +12,6 @@ import {
   type AwsWorkerClient,
   type AwsWorkerState,
 } from "../../src/browserAws/awsWorkerClient.ts";
-import manifestJson from "../../src/browserAws/distribution/manifest.json";
-import { distributionManifestSchema } from "../../src/browserAws/distribution/manifestSchema.ts";
 import { distributionCacheName } from "../../src/browserAws/distributionCache.ts";
 import { createBrowserAws } from "../../src/browserAws/browserAws.ts";
 import { browserAwsClientConfig } from "../../src/browserAws/sdkRequestHandler.ts";
@@ -23,8 +20,6 @@ import type { QueueRef } from "../../src/runner/messagingGateway.ts";
 
 const LEFTOVER_QUEUE = "kumuzu-leftover";
 const notificationSchema = z.object({ Message: z.string() });
-const CORRUPTED_PACKAGE = "botocore";
-const manifest = distributionManifestSchema.parse(manifestJson);
 
 const element = (id: string): HTMLElement => {
   const found = document.getElementById(id);
@@ -136,19 +131,13 @@ const reopen = async (): Promise<void> => {
   document.body.dataset.reopen = JSON.stringify({ queues: queueUrls.length, lookup });
 };
 
-// 同じオリジンのページから、Worker が使う版のキャッシュにある wheel を書き換えてから開き直す
+// 同じオリジンのページから、Worker が使う版のキャッシュにある WASM を書き換えてから開き直す
 const corruptAndReopen = async (): Promise<void> => {
-  const target = manifest.packages.find(({ name }) => name === CORRUPTED_PACKAGE);
-  if (target === undefined) {
-    throw new Error(`${CORRUPTED_PACKAGE} が配布物の一覧にありません`);
-  }
   const state = current.client.state();
   if (state.status !== "ready") throw new Error("起動前です");
   const cache = await caches.open(distributionCacheName(state.distribution.distributionVersion));
   const url = new URL(
-    useWasm
-      ? import.meta.env.BASE_URL + "browser-aws/" + import.meta.env.VITE_WASM_DIGEST + ".wasm"
-      : `${import.meta.env.BASE_URL}browser-aws/${manifest.distributionVersion}/${target.fileName}`,
+    import.meta.env.BASE_URL + "browser-aws/" + import.meta.env.VITE_WASM_DIGEST + ".wasm",
     window.location.href,
   ).href;
   await cache.put(url, new Response("壊れた中身"));

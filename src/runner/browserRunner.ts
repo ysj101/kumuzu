@@ -1,7 +1,7 @@
 import type { OpenDatabase } from "./reservation/routes.ts";
 import type { Hono } from "hono";
 import type { EmulatorHealth } from "../emulator/health.ts";
-import { BROWSER_MOTO_BACKEND } from "./awsBackend.ts";
+import { BROWSER_WASM_BACKEND } from "./awsBackend.ts";
 import { composeRunnerApp, type RunnerHost } from "./composeRunner.ts";
 import type { MessagingGateway } from "./messagingGateway.ts";
 import type { PrivateNetwork } from "./privateDatabase/privateNetwork.ts";
@@ -25,7 +25,7 @@ export const browserRunnerHost = ({
   openReservationDb,
   privateNetwork,
 }: BrowserRunnerAws): RunnerHost => ({
-  backend: BROWSER_MOTO_BACKEND,
+  backend: BROWSER_WASM_BACKEND,
   checkHealth,
   gateway,
   store,
@@ -36,6 +36,6 @@ export const browserRunnerHost = ({
   now: () => new Date(),
 });
 
-// タブの中で動く実行部。AWS への届け方は、ブラウザ内の AWS（Moto）を渡す
+// タブの中で動く実行部。AWS への届け方は、ブラウザ内の AWS（AWS Emulator WASM）を渡す
 export const createBrowserRunnerApp = (aws: BrowserRunnerAws): Hono =>
   composeRunnerApp(browserRunnerHost(aws));

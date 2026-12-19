@@ -33,45 +33,41 @@ const act = async (page: Page, challenge: string) => {
   }
 };
 
-test(
-  "4題を直接開いてWASM取得失敗から再試行し、操作後に再読み込みできる",
-  { skip: process.env.VITE_BROWSER_AWS === "moto" },
-  async () => {
-    const base = process.env.KUMUZU_STATIC_BASE ?? "/kumuzu/";
-    const server = process.env.KUMUZU_PUBLIC_URL
-      ? undefined
-      : await preview({ base, preview: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
-    const root = process.env.KUMUZU_PUBLIC_URL ?? server?.resolvedUrls?.local[0];
-    assert.ok(root);
-    const browser = await chromium.launch({ executablePath: process.env.CHROME });
-    try {
-      for (const challenge of ["orders", "reservation", "world-boss", "private-database"]) {
-        const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
-        const unwanted: string[] = [];
-        page.context().on("request", (req) => {
-          const url = new URL(req.url());
-          if (
-            url.origin !== new URL(root).origin ||
-            /pyodide|python_stdlib|\.whl/i.test(url.pathname)
-          )
-            unwanted.push(url.href);
-        });
-        await page.context().route("**/*.wasm", (route) => route.abort(), { times: 1 });
-        await page.goto(new URL("challenges/" + challenge + "/", root).href);
-        await page.getByRole("button", { name: "再試行", exact: true }).first().click();
-        const notice = page.locator(".environment-notice");
-        await notice.waitFor({ state: "hidden", timeout: 90000 });
-        await act(page, challenge);
-        await page.reload();
-        await page.waitForLoadState("networkidle");
-        await notice.waitFor({ state: "hidden", timeout: 90000 });
-        await act(page, challenge);
-        assert.deepEqual(unwanted, []);
-        await page.close();
-      }
-    } finally {
-      await browser.close();
-      await server?.close();
+test("4題を直接開いてWASM取得失敗から再試行し、操作後に再読み込みできる", async () => {
+  const base = process.env.KUMUZU_STATIC_BASE ?? "/kumuzu/";
+  const server = process.env.KUMUZU_PUBLIC_URL
+    ? undefined
+    : await preview({ base, preview: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
+  const root = process.env.KUMUZU_PUBLIC_URL ?? server?.resolvedUrls?.local[0];
+  assert.ok(root);
+  const browser = await chromium.launch({ executablePath: process.env.CHROME });
+  try {
+    for (const challenge of ["orders", "reservation", "world-boss", "private-database"]) {
+      const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
+      const unwanted: string[] = [];
+      page.context().on("request", (req) => {
+        const url = new URL(req.url());
+        if (
+          url.origin !== new URL(root).origin ||
+          /pyodide|python_stdlib|\.whl/i.test(url.pathname)
+        )
+          unwanted.push(url.href);
+      });
+      await page.context().route("**/*.wasm", (route) => route.abort(), { times: 1 });
+      await page.goto(new URL("challenges/" + challenge + "/", root).href);
+      await page.getByRole("button", { name: "再試行", exact: true }).first().click();
+      const notice = page.locator(".environment-notice");
+      await notice.waitFor({ state: "hidden", timeout: 90000 });
+      await act(page, challenge);
+      await page.reload();
+      await page.waitForLoadState("networkidle");
+      await notice.waitFor({ state: "hidden", timeout: 90000 });
+      await act(page, challenge);
+      assert.deepEqual(unwanted, []);
+      await page.close();
     }
-  },
-);
+  } finally {
+    await browser.close();
+    await server?.close();
+  }
+});

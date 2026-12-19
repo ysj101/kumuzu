@@ -24,12 +24,9 @@
     "format:check": "prettier --check .",
     "test": "node --test \"test/test_*.ts\"",
     "test:integration": "node --test \"test/integration/test_*.ts\"",
-    "test:moto": "node --test \"test/moto/test_*.ts\"",
+    "test:wasm": "node --test \"test/wasm/test_*.ts\"",
     "test:browser": "node --test --test-concurrency=1 \"test/browser/test_*.ts\"",
     "test:static": "node --test \"test/static/test_*.ts\"",
-    "browser-aws:vendor": "node scripts/browserAws/vendor.ts",
-    "browser-aws:check-uv": "node scripts/browserAws/checkUv.ts",
-    "browser-aws:resolve": "node scripts/browserAws/resolveDistribution.ts",
     "browser-aws:measure": "node scripts/browserAws/measure.ts"
   },
   "dependencies": {
@@ -53,7 +50,6 @@
     "eslint": "^9.39.5",
     "playwright": "1.65.2",
     "prettier": "^3.9.10",
-    "pyodide": "0.29.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.71.1",
     "vite": "^8.3.8"

@@ -163,7 +163,7 @@ const observedSecurityGroup = (
   ingress: ingressOfPermissions(securityGroup.IpPermissions),
 });
 
-// Moto は、網の口で起動したインスタンスの SecurityGroups を空で返し、網の口の Groups にだけ返す
+// インスタンスにグループがない場合は、ネットワークインターフェースの所属も確認する
 const securityGroupResourceIdsOf = (instance: Instance): string[] => [
   ...new Set(
     [
@@ -173,7 +173,7 @@ const securityGroupResourceIdsOf = (instance: Instance): string[] => [
   ),
 ];
 
-// 終了したものは除く。AWS Emulator は終了したインスタンスの所属を空にし、Moto は残すので、そのまま扱うと環境で結果が変わる
+// 終了したものは所属の有無にかかわらず除く
 const observedInstances = (instances: Instance[]): ObservedInstance[] =>
   withElementId(
     instances.filter(({ State }) => State?.Name !== "terminated"),

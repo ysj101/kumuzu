@@ -107,10 +107,10 @@ test("実行環境の状態は Worker の起動段階に従い、変わるたび
     state: "preparing",
     stage: "起動を始めています",
   });
-  worker.events.receive({ type: "stage", stage: "installingPackages" });
+  worker.events.receive({ type: "stage", stage: "loadingWasm" });
   assert.deepEqual(await runtime.readEnvironment(), {
     state: "preparing",
-    stage: "Moto と依存を導入中",
+    stage: "AWS Emulator の WASM を取得・検証中",
   });
   worker.events.receive(READY);
   assert.deepEqual(await runtime.readEnvironment(), { state: "ready" });
@@ -123,7 +123,7 @@ test("起動に失敗したら再試行を案内し、再試行で古い Worker 
 
   assert.deepEqual(await runtime.readEnvironment(), {
     state: "unavailable",
-    reason: "ブラウザ内の AWS（Moto）を使えません（起動できませんでした: 404）。",
+    reason: "ブラウザ内の AWS（AWS Emulator WASM）を使えません（起動できませんでした: 404）。",
     recovery: { kind: "retry" },
   });
   runtime.retry();
@@ -235,7 +235,7 @@ test("AWS を止めると Worker を破棄して使えなくなり、再試行�
   assert.equal(workers[0]?.terminated.count, 1);
   assert.deepEqual(await runtime.readEnvironment(), {
     state: "unavailable",
-    reason: "ブラウザ内の AWS（Moto）が止まっています。",
+    reason: "ブラウザ内の AWS（AWS Emulator WASM）が止まっています。",
     recovery: { kind: "retry" },
   });
   runtime.retry();
@@ -249,9 +249,8 @@ test("ローカルの実行環境は、画面から AWS を止められない", 
 
 test("ブラウザ内の実行環境は、Worker の起動・停止・再試行の流れを順に記録する", () => {
   const { runtime, workers } = browserRuntimeWithFakeWorkers();
-  workers[0]?.events.receive({ type: "stage", stage: "loadingPython" });
-  workers[0]?.events.receive({ type: "stage", stage: "installingPackages" });
-  workers[0]?.events.receive({ type: "stage", stage: "startingMoto" });
+  workers[0]?.events.receive({ type: "stage", stage: "loadingWasm" });
+  workers[0]?.events.receive({ type: "stage", stage: "startingWasm" });
   workers[0]?.events.receive(READY);
   runtime.stopAws?.();
   runtime.retry();
@@ -263,9 +262,8 @@ test("ブラウザ内の実行環境は、Worker の起動・停止・再試行�
       .map((entry) => (entry.kind === "lifecycle" ? `${entry.tone} ${entry.text}` : entry.kind)),
     [
       "info 起動を始めています",
-      "info Python（Pyodide）を起動中",
-      "info Moto と依存を導入中",
-      "info Moto を初期化中",
+      "info AWS Emulator の WASM を取得・検証中",
+      "info AWS Emulator を初期化中",
       "ready 準備できました（配布物 v1：キャッシュから 30 件・取得 4 件・取り直し 0 件）",
       "failed ブラウザ内の AWS を止めました",
       "info 再試行：古い Worker を捨て、新しい Worker で起動し直します",

@@ -124,7 +124,7 @@ const APPLY_TIMEOUT_MS = 180_000;
 const waitUntilAvailable = (element: Locator) =>
   element.locator('.apply-status[data-state="available"]').waitFor({ timeout: APPLY_TIMEOUT_MS });
 
-test("置いた構成をブラウザ内の Moto へ反映すると要素が利用可能になり、EC2 を移すと作り直したことを示す", async () => {
+test("置いた構成をブラウザ内の Wasm へ反映すると要素が利用可能になり、EC2 を移すと作り直したことを示す", async () => {
   await inBrowser("private-database-apply", async ({ page, origin }) => {
     const canvas = await openAreaCanvas(page, origin);
     const { area } = canvas;
