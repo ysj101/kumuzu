@@ -164,3 +164,42 @@ test("ブラウザの履歴でお題をたどり、以前の自由入力を履�
     await page.getByRole("heading", { name: "非公開の要件" }).waitFor();
   });
 });
+
+test("注文データベースの通信条件を経路別に表示し、追加要件の改行を保つ", async () => {
+  await inBrowser("database-requirements", async (scene) => {
+    const { page } = scene;
+    await openInBrowserMode(scene);
+    await page.getByRole("button", { name: /注文データベースをインターネットから隠す/ }).click();
+    const panel = page.getByRole("complementary", { name: "お題の要件" });
+    await panel.getByRole("heading", { name: "通信条件" }).waitFor();
+    assert.deepEqual(await panel.locator("dl > div").allInnerTexts(), [
+      "インターネット → Web\n443 番に接続できる",
+      "インターネット → DB\n5432 番に接続できない",
+      "Web → DB\n5432 番に接続できる",
+    ]);
+    await panel.getByRole("button", { name: /追加要件に挑戦/ }).click();
+    for (const width of [1024, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
+      const extra = await panel.locator(".follow-up p").innerText();
+      assert.match(extra, /管理画面の 443 番.*\nDB の 5432 番/);
+    }
+  });
+});
+
+test("使い方と判定結果を操作ごとに分けて読める", async () => {
+  await inBrowser("guide-and-assessment", async (scene) => {
+    const { page } = scene;
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openInBrowserMode(scene);
+    await page.getByRole("button", { name: "使い方" }).click();
+    const help = page.getByRole("dialog", { name: "設計の進め方" });
+    await help.getByRole("heading", { name: "カードをつなぐ" }).waitFor();
+    assert.ok(await help.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await help.getByRole("button", { name: "閉じる" }).click();
+    await page.getByRole("button", { name: /注文データベースをインターネットから隠す/ }).click();
+    const details = page.locator(".assessment details").filter({ hasText: "Web:443" });
+    await details.locator("summary").click();
+    assert.match(await details.innerText(), /\n実通信は未検証です。\s*次の操作\n/);
+  });
+});

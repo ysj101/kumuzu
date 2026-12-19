@@ -6,6 +6,7 @@ import "./requirements.css";
 
 export type RequirementPanelProps = {
   challenge: Pick<Challenge, "title" | "goal" | "constraints" | "followUp">;
+  routes?: [string, string][];
   followUp: boolean;
   onChangeStep: (followUp: boolean) => void;
   note: string;
@@ -14,6 +15,7 @@ export type RequirementPanelProps = {
 
 export const RequirementPanel = ({
   challenge,
+  routes,
   followUp,
   onChangeStep,
   note,
@@ -32,6 +34,19 @@ export const RequirementPanel = ({
       </section>
     )}
     <p className="requirement-goal">{challenge.goal}</p>
+    {routes && (
+      <section>
+        <h2 className="requirement-heading">通信条件</h2>
+        <dl className="requirement-routes">
+          {routes.map(([route, rule]) => (
+            <div key={route}>
+              <dt>{route}</dt>
+              <dd>{rule}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    )}
     {challenge.constraints.length > 0 && (
       <>
         <h2 className="requirement-heading">制約</h2>

@@ -1,4 +1,21 @@
-:where(.orders-workbench) {
+.requirement-routes {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  font-size: 15px;
+}
+
+.requirement-routes > div {
+  border-left: 3px solid var(--integration);
+  padding-left: var(--space-3);
+}
+
+.requirement-routes dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+:where(.orders-workbench, .private-database-workbench) {
   .active-requirement {
     border-style: solid;
     border-left-width: 4px;
@@ -13,7 +30,7 @@
     margin-top: 8px;
   }
   .step-controls p {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
   .step-controls button {

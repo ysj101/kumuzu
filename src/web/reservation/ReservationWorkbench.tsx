@@ -180,7 +180,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
       </header>
       <h1>{challenge.title}</h1>
       <EnvironmentNotice environment={environment} />
-      <p>{challenge.goal}</p>
+      <p className="requirement-goal">{challenge.goal}</p>
       <div className="sale-grid">
         <section className="sale-work">
           <ApplicationDiagram method={method} busy={busy} onChange={connect} />
@@ -195,7 +195,11 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
               <h2>
                 <label htmlFor="sale-design">どんな仕組みで販売しますか？</label>
               </h2>
-              <p>何を公平と考え、どこで購入者を決めますか。構成とその理由を書いてください。</p>
+              <p>
+                何を公平と考え、どこで購入者を決めますか。
+                <br />
+                考えた構成と、その理由を書いてください。
+              </p>
               <textarea
                 id="sale-design"
                 rows={5}
@@ -212,7 +216,11 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
               {!run && (
                 <>
                   <p className="sale-note">{design}</p>
-                  <p>構成図で受付につないでください。記入した設計は比較用のメモです。</p>
+                  <p>
+                    構成図で受付につないでください。
+                    <br />
+                    記入した設計はあとで別の案と比べるためのメモです。
+                  </p>
                 </>
               )}
               {run && (
@@ -251,13 +259,17 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
               {extended ? (
                 <aside>
                   <h3>追加要件</h3>
-                  <p>{challenge.followUp}</p>
+                  <p className="requirement-goal">{challenge.followUp}</p>
                   <p>
-                    実験では確保から15秒で在庫を戻します。決済失敗と、期限後の成功通知を比べてください。
+                    実験では商品を確保してから15秒で在庫を戻します。
+                    <br />
+                    決済に失敗した場合と、期限が過ぎてから決済成功の通知が届いた場合を比べてください。
                   </p>
                   <p>
                     受付 → 割り当て → 再送 → 15秒経過 → 再割り当て → 決済成功 →
-                    30秒後の通知の順で確認します。通常決済だけでは追加要件の達成にはなりません。
+                    30秒後の通知の順で確認します。
+                    <br />
+                    通常の決済だけでは追加要件を達成できません。
                   </p>
                   <button disabled={busy} onClick={toggleExtended}>
                     基本要件に戻る

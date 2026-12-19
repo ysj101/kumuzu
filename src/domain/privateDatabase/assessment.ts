@@ -118,15 +118,15 @@ export const assessPrivateDatabase = (
       title,
       status: active === expected ? "achieved" : "unmet",
       reason:
-        `EC2 ${role} / ${server.instanceResourceId}、サブネット ${server.subnet.elementId}、経路表 ${server.routeTable.resourceId}（${server.routeTable.association}）：` +
+        `EC2 ${role} / ${server.instanceResourceId}\nサブネット ${server.subnet.elementId}\n経路表 ${server.routeTable.resourceId}（${server.routeTable.association}）\n` +
         (route.state === "absent"
           ? "0.0.0.0/0 の経路なし"
           : `0.0.0.0/0 → ${route.internetGatewayResourceId} は ${route.state}`) +
         (active === expected
-          ? "。経路条件のみ達成。実通信は未検証です。"
+          ? "。\n経路の条件を満たしています。\n実通信は未検証です。"
           : expected
-            ? "。Web の有効な公開経路が不足しています。"
-            : "。DB に有効な公開経路があります。"),
+            ? "。\nWeb の有効な公開経路が不足しています。"
+            : "。\nDB に有効な公開経路があります。"),
       ...(active === expected
         ? {}
         : {
@@ -181,8 +181,8 @@ export const assessPrivateDatabase = (
         title,
         status: "unobserved",
         reason:
-          (problem ?? result?.reason ?? "現在の構成でこの組をまだ確かめていません") +
-          "。実通信は未検証です。",
+          (problem ?? result?.reason ?? "現在の構成では、この通信条件をまだ確認していません") +
+          "。\n実通信は未検証です。",
         nextAction:
           roleProblem === null
             ? "自動確認が終わらない場合は「調べる」で再確認してください"
@@ -190,12 +190,12 @@ export const assessPrivateDatabase = (
       };
     const reachable = result.status === "reachable";
     const achieved = reachable === expected;
-    const details = result.stages.map((stage) => stage.detail).join("、");
+    const details = result.stages.map((stage) => stage.detail).join("\n");
     return {
       id,
       title,
       status: achieved ? "achieved" : "unmet",
-      reason: `設定上は${reachable ? "届きます" : "届きません"}。${details ? details + "。" : ""}実通信は未検証です。`,
+      reason: `設定上は${reachable ? "届きます" : "届きません"}。\n${details ? details + "\n" : ""}実通信は未検証です。`,
       ...(achieved ? {} : { nextAction: "経路と受信許可を見直し、この組を確かめ直してください" }),
     };
   });
@@ -205,7 +205,7 @@ export const assessPrivateDatabase = (
       title: `同じサブネットの管理画面を公開する（${web} 番）`,
       status: "out-of-scope",
       reason:
-        "管理画面の役割は自動判定しません。配置とインターネットからの到達性を別途確認してください。",
+        "管理画面の役割は自動判定しません。\nDB と同じサブネットにあるか、インターネットから接続できるかを確認してください。",
     });
   return [...routes, ...traffic];
 };

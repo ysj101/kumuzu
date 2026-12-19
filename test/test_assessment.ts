@@ -47,7 +47,7 @@ test("共通パネルは状態と要件名を一行で示し、根拠と次の�
       assert.ok(html.includes(`${summary}<p>${item.reason}</p>`));
       assert.ok(html.includes(`data-assessment-status="${item.status}"`));
     }
-    assert.ok(html.includes("次の操作：再送する"));
+    assert.ok(html.includes("<strong>次の操作</strong>再送する"));
     assert.ok(!html.includes("<details open"));
     assert.ok(html.includes(`aria-live="polite"`));
     assert.ok(html.includes(`aria-atomic="true"`));

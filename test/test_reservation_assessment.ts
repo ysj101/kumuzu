@@ -57,7 +57,7 @@ test("#204: 先着A・抽選A/Bの1人だけの割り当てと購入確定を達
     assert.equal(assessment(sale, "allocation").status, "achieved");
     const capacity = assessment(sale, "capacity");
     assert.equal(capacity.status, "achieved");
-    assert.match(capacity.reason, new RegExp(`${winner}が購入確定`));
+    assert.match(capacity.reason, new RegExp(`${winner} の購入が確定`));
   }
 });
 
@@ -112,7 +112,10 @@ test("#205: 再送→15秒→再割り当て→次の購入→30秒の通知を�
     const sale = fixture(method, first);
     assert.equal(assessment(sale, "delayed-payment").status, "achieved");
     assert.equal(assessment(sale, "capacity").status, "achieved");
-    assert.match(assessment(sale, "delayed-payment").reason, /在庫1個.*30秒.*返金要確認/);
+    assert.match(
+      assessment(sale, "delayed-payment").reason,
+      /在庫が1個に戻りました。\n.*30秒.*\n.*返金要確認/,
+    );
     assert.equal(
       assessReservation(sale, false).some((a) => a.id === "reservation-delayed-payment"),
       false,

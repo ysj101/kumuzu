@@ -4,13 +4,20 @@ import type { Challenge } from "../challenge.ts";
 export const CHALLENGE_PORTS: { web: number; database: number } = { web: 443, database: 5432 };
 
 // メッセージを流さない課題なので、送信の入力例は持たない
-export const privateDatabaseChallenge: Omit<Challenge, "sampleInput"> & { slug: string } = {
+export const privateDatabaseChallenge = {
   slug: "private-database",
   title: "注文データベースをインターネットから隠す",
-  goal: `注文画面を出す Web サーバーと、注文を保存するデータベースのサーバーを置いてください。インターネットから Web サーバーの ${CHALLENGE_PORTS.web} 番には届き、データベースのサーバーの ${CHALLENGE_PORTS.database} 番には届かないようにします。Web サーバーからデータベースのサーバーの ${CHALLENGE_PORTS.database} 番には届くようにしてください。`,
-  constraints: [
-    "サーバーは EC2 インスタンスで動かす",
-    "インターネットとの出入りは、VPC に付けたインターネットゲートウェイを通る",
+  goal: "注文画面を表示する Web サーバーと、注文を保存するデータベース（DB）サーバーを配置してください。",
+  routes: [
+    ["インターネット → Web", `${CHALLENGE_PORTS.web} 番に接続できる`],
+    ["インターネット → DB", `${CHALLENGE_PORTS.database} 番に接続できない`],
+    ["Web → DB", `${CHALLENGE_PORTS.database} 番に接続できる`],
   ],
-  followUp: `保守のため、データベースのサーバーと同じサブネットに管理画面のサーバーを足し、インターネットから管理画面の ${CHALLENGE_PORTS.web} 番に届くようにしたい。インターネットからデータベースの ${CHALLENGE_PORTS.database} 番には届かないままにしてください。`,
-};
+  constraints: [
+    "各サーバーは EC2 インスタンスで動かす",
+    "インターネットとの通信には、VPC に接続したインターネットゲートウェイを使う",
+  ],
+  followUp: `保守のため、DB と同じサブネットに管理画面のサーバーを追加したい。
+インターネットから管理画面の ${CHALLENGE_PORTS.web} 番には接続できるようにしたい。
+DB の ${CHALLENGE_PORTS.database} 番には、引き続きインターネットから接続できないようにしてください。`,
+} satisfies Omit<Challenge, "sampleInput"> & { slug: string; routes: [string, string][] };

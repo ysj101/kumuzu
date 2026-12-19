@@ -201,7 +201,7 @@
 }
 
 :where(.world-boss-workbench) .guide-question {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
 }
 
@@ -210,8 +210,8 @@
   display: grid;
   gap: var(--space-1);
   list-style: none;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.7;
 }
 
 :where(.world-boss-workbench) .guide-steps li {
@@ -252,7 +252,7 @@
 
 :where(.world-boss-workbench) .guide-skipped {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 :where(.world-boss-workbench) .terminals {

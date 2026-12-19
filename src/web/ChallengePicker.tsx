@@ -93,13 +93,13 @@ export const ChallengePicker = ({
       />
       <ChallengeRow
         title={privateDatabaseChallenge.title}
-        summary={privateDatabaseChallenge.goal}
+        summary="注文画面を公開し、Web サーバーから注文を保存できるようにします。"
         unsupported={privateDatabaseUnsupported}
         onOpen={onOpenPrivateDatabase}
       />
       <ChallengeRow
         title={reservationChallenge.title}
-        summary={reservationChallenge.goal}
+        summary="残り1個に2人が申し込みます。先着と抽選で、誰に購入権を割り当てますか？"
         unsupported={unsupportedReasonOf(mode, "reservation")}
         onOpen={onOpenReservation}
       />
@@ -178,12 +178,30 @@ export const ChallengePicker = ({
               ×
             </button>
           </div>
-          <p>
-            お題の要件を読み、どんな構成なら実現できるか考えます。サービスは構成図にドラッグして配置できます。クリックすると自動で配置します。カードの枠か「つなぐ」から相手のカードへドラッグします。「つなぐ」→「ここへつなぐ」の順に押しても接続できます。
-          </p>
-          <p>
-            注文配送のお題では、入力を流したあとに「受信して調べる」を押し、届いた注文IDを確認します。
-          </p>
+          <p>お題の要件を読み、どんな構成なら実現できるか考えます。</p>
+          <section>
+            <h3>サービスを配置する</h3>
+            <p>
+              サービスを構成図にドラッグします。
+              <br />
+              クリックすると自動で配置できます。
+            </p>
+          </section>
+          <section>
+            <h3>カードをつなぐ</h3>
+            <p>カードの枠か「つなぐ」から、相手のカードまでドラッグします。</p>
+            <p>
+              ボタンでつなぐ場合は、送信元の「つなぐ」、送信先の「ここへつなぐ」の順に押します。
+            </p>
+          </section>
+          <section>
+            <h3>注文が届いたか確かめる</h3>
+            <p>
+              注文配送のお題では、注文を送ったあとに「受信して調べる」を押します。
+              <br />
+              届いた注文の ID を確認してください。
+            </p>
+          </section>
           <a className="license-link" href="./licenses.html">
             ライセンス
           </a>

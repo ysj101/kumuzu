@@ -19,7 +19,12 @@ export const AssessmentPanel = ({ assessments }: { assessments: readonly Assessm
               <span className="assessment-title">{assessment.title}</span>
             </summary>
             <p>{assessment.reason}</p>
-            {assessment.nextAction && <p>次の操作：{assessment.nextAction}</p>}
+            {assessment.nextAction && (
+              <p className="assessment-action">
+                <strong>次の操作</strong>
+                {assessment.nextAction}
+              </p>
+            )}
           </details>
         </li>
       ))}

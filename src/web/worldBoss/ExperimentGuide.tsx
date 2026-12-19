@@ -32,7 +32,11 @@ export const ExperimentGuide = ({ experiment, record, execution }: ExperimentGui
   return (
     <details className="run-section guide">
       <summary>実験手順・{experiment.title}</summary>
-      <p className="guide-question">予想してから進める：{experiment.question}</p>
+      <p className="guide-question">
+        結果を予想してから進めましょう。
+        <br />
+        {experiment.question}
+      </p>
       <ol className="guide-steps">
         {guide.steps.map((step, index) => {
           const state = stateOf(step, index, guide.nextStepIndex);
@@ -44,7 +48,9 @@ export const ExperimentGuide = ({ experiment, record, execution }: ExperimentGui
                 {step.automatic && step.done && "（開始時に自動で設定）"}
                 {step.inapplicableReason !== null && (
                   <span className="guide-skipped">
-                    適用不能なので行いません：{step.inapplicableReason}
+                    この手順は省きます。
+                    <br />
+                    {step.inapplicableReason}
                   </span>
                 )}
               </span>
