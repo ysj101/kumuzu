@@ -22,7 +22,7 @@ export const WorldBossBrief = ({ onExample }: { onExample: () => void }) => (
     </p>
     <h2 className="requirement-heading">ゲームの要件</h2>
     <ul>
-      <li>攻撃を受け付けたら、すぐに端末に応答する。</li>
+      <li>攻撃を受け付けたら、すぐに端末に応答する。実験では応答の有無を確認します。</li>
       <li>攻撃が命中するたびにHPを1減らし、両端末に同じ残りHPを表示する。</li>
       <li>DBでHPを0にした攻撃を最後の一撃とし、勝者を1人だけ記録する。</li>
     </ul>

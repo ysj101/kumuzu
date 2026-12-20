@@ -66,6 +66,7 @@ export const WorldBossWorkbench = ({
   const right = recordOf(records, pair.rightRunId);
   const currentRun =
     active && isSameWorldBossConfiguration(active.run.configuration, snapshot) ? active : null;
+  const pending = currentRun?.record === null && worldBossRun.busy;
   const ended = active !== null && active.run.endedAt !== null;
 
   // 図の構成では観察したい場面が現れない実験は、参照構成を図に読み込んでから始める
@@ -126,25 +127,30 @@ export const WorldBossWorkbench = ({
                   key={currentRun.run.runId}
                   run={currentRun.run}
                   record={currentRun.record}
-                  experimentId={currentRun.experiment?.id}
+                  menu={currentRun.experiment}
+                  pending={pending}
                 />
               )}
-              <RunSummary
-                run={active.run}
-                current={snapshot}
-                busy={worldBossRun.busy}
-                onEnd={() => void worldBossRun.endActive()}
-              />
-              {currentRun && execution?.mode === "async" && !ended && (
-                <TallyWorkerSection run={active.run} onOperated={reloadRecord} />
-              )}
-              {currentRun ? (
-                <MatchBoard
-                  active={active}
-                  match={{ ...worldBossRun, busy: worldBossRun.busy || ended }}
-                />
-              ) : (
-                <p>変更した図で攻撃するには、新しく実行を開始してください。</p>
+              {!pending && (
+                <>
+                  <RunSummary
+                    run={active.run}
+                    current={snapshot}
+                    busy={worldBossRun.busy}
+                    onEnd={() => void worldBossRun.endActive()}
+                  />
+                  {currentRun && execution?.mode === "async" && !ended && (
+                    <TallyWorkerSection run={active.run} onOperated={reloadRecord} />
+                  )}
+                  {currentRun ? (
+                    <MatchBoard
+                      active={active}
+                      match={{ ...worldBossRun, busy: worldBossRun.busy || ended }}
+                    />
+                  ) : (
+                    <p>変更した図で攻撃するには、新しく実行を開始してください。</p>
+                  )}
+                </>
               )}
             </>
           )}

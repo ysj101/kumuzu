@@ -375,13 +375,14 @@ export const useWorldBossRun = (): WorldBossRunState => {
         await settle(active, started, ownRunIds);
         return;
       }
-      const outcome =
-        experiment?.id === E2_LAST_HIT_EXPERIMENT.id
-          ? await runSteps(started.value, experiment.procedure.steps)
-          : DONE;
+      const next = { run: started.value, record: null, experiment };
+      const automatic = experiment?.id === E2_LAST_HIT_EXPERIMENT.id;
+      // 自動実験も、開始から判定までを同じ実行IDで表示する。
+      if (automatic) setActive(next);
+      const outcome = automatic ? await runSteps(started.value, experiment.procedure.steps) : DONE;
       const runIds = [...ownRunIds, started.value.runId];
       const operated = outcome.ok ? ended : outcome;
-      await settle({ run: started.value, record: null, experiment }, operated, runIds);
+      await settle(next, operated, runIds);
     },
     [active, endRunning, ownRunIds, settle],
   );

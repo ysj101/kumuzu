@@ -58,6 +58,10 @@ test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の
     await view.button("参照の同期構成を読み込む").click();
     await view.startExperiment("E1");
     await scene.page.locator('.run-area .guide [data-state="next"]').waitFor();
+    assert.match(
+      await scene.page.locator(".game-progress").innerText(),
+      /アオイの端末で「攻撃する」/,
+    );
     await view.press("aoi");
     for (const playerId of playerIdSchema.options) {
       await view.terminal(playerId).getByRole("button", { name: "表示を更新" }).click();
@@ -104,6 +108,13 @@ test("E2（非同期）：SQSを経由してもレンの確定後にアオイを
     await view.startExperiment("E2");
     await page.locator(".boss-starter [data-execution-mode=async]").waitFor();
     await page.locator(".run-area [data-assessment-status=achieved]").waitFor();
+    const goals = page.locator(".game-progress");
+    assert.match(await goals.innerText(), /アオイとレンの端末で「表示を更新」/);
+    for (const player of playerIdSchema.options) {
+      await view.terminal(player).getByRole("button", { name: "表示を更新" }).click();
+      await view.settle();
+    }
+    await goals.getByText(/追加の操作は不要/).waitFor();
     for (const [point, players] of [
       ["pressed", ["aoi", "ren"]],
       ["confirmed", ["ren", "aoi"]],
@@ -114,6 +125,43 @@ test("E2（非同期）：SQSを経由してもレンの確定後にアオイを
         players,
       );
     }
+  });
+});
+
+test("非同期・通知の8接続で実験成功とゲームの3要件を確認し、追加攻撃後は再実験を案内する", async () => {
+  await inBrowser("boss-goals", async (scene) => {
+    const view = await openWorldBoss(scene);
+    const { page } = scene;
+    await page.getByText("構成例を読み込む", { exact: true }).click();
+    await view.button("参照の非同期構成を読み込む").click();
+    const connect = async (from: string, to: string) => {
+      const card = (name: string) => page.getByRole("article", { name, exact: true });
+      await card(from).getByRole("button", { name: "つなぐ" }).press("Enter");
+      await card(to).getByRole("button", { name: "ここへつなぐ" }).press("Enter");
+    };
+    await connect("Lambda（集計）", "AppSync Events");
+    await connect("AppSync Events", "アオイの端末");
+    await connect("AppSync Events", "レンの端末");
+    await page
+      .locator(".boss-starter [data-execution-mode=async][data-display-method=notification]")
+      .waitFor();
+    await view.startExperiment("E2");
+    await page.getByRole("heading", { name: "実験成功", exact: true }).waitFor();
+    const goals = page.locator(".game-progress");
+    assert.equal(await goals.locator('[data-goal="achieved"]').count(), 3);
+    assert.match(await goals.innerText(), /配線の変更や追加の操作は不要/);
+    assert.match(await goals.innerText(), /最後の一撃はレン/);
+    assert.match(await view.terminal("ren").innerText(), /最後の一撃/);
+    assert.match(await view.terminal("aoi").innerText(), /討伐後のため不成立/);
+    await checkCelebration(page, "実験成功！");
+    await view.readDatabase();
+    await noCelebration(page);
+    await view.press("aoi");
+    await goals.getByText(/順番か回数/).waitFor();
+    assert.doesNotMatch(await goals.innerText(), /追加の操作は不要/);
+    assert.match(await goals.innerText(), /最初からやり直し/);
+    await view.button("実行を終了").click();
+    await goals.getByText(/この実行は終了/).waitFor();
   });
 });
 

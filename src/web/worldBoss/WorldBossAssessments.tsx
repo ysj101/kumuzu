@@ -1,3 +1,5 @@
+import { GameProgress } from "./GameProgress.tsx";
+import type { MenuExperiment } from "../../domain/worldBoss/experimentMenu.ts";
 import { Celebration } from "../Celebration.tsx";
 import {
   assessWorldBoss,
@@ -20,19 +22,23 @@ const shortTitle: Record<WorldBossAssessmentKind, string> = {
 export const WorldBossAssessments = ({
   run,
   record,
-  experimentId,
+  menu,
+  pending = false,
   kind = "free",
   current = true,
 }: {
   run: WorldBossRun;
   record: AssessmentRecord | null;
-  experimentId?: string;
+  pending?: boolean;
+  menu?: MenuExperiment | null;
   current?: boolean;
   kind?: WorldBossAssessmentKind;
 }) => {
-  const experiment = (["E1", "E2", "E3", "E4"] as const).find((id) => id === experimentId);
+  const experiment = (["E1", "E2", "E3", "E4"] as const).find((id) => id === menu?.id);
   const key = experiment ?? kind;
   const result = assessWorldBoss(run, record, key);
+  const title =
+    menu === undefined ? shortTitle[key] : (menu?.title ?? "自由に試す") + "・" + shortTitle[key];
   return (
     <>
       <Celebration
@@ -40,11 +46,37 @@ export const WorldBossAssessments = ({
         stage={experiment ? "experiment" : kind === "race" ? "race" : "basic"}
         attempt={current ? run.runId : undefined}
       />
-      <AssessmentPanel
-        assessments={[
-          { ...result, title: shortTitle[key], reason: result.title + "。\n\n" + result.reason },
-        ]}
-      />
+      {pending ? (
+        <p className="run-section" role="status">
+          攻撃の結果を確認しています…
+        </p>
+      ) : (
+        <>
+          <AssessmentPanel
+            heading={
+              menu === undefined
+                ? "達成状況"
+                : result.status === "achieved"
+                  ? "実験成功"
+                  : "実験の判定"
+            }
+            assessments={[
+              {
+                id: result.id,
+                status: result.status,
+                title,
+                ...(menu === undefined && result.nextAction
+                  ? { nextAction: result.nextAction }
+                  : {}),
+                reason: result.title + "。\n\n" + result.reason,
+              },
+            ]}
+          />
+          {menu !== undefined && (
+            <GameProgress run={run} record={record} experiment={menu} result={result} />
+          )}
+        </>
+      )}
     </>
   );
 };
