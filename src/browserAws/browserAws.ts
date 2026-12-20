@@ -5,7 +5,10 @@ import { SQSClient } from "@aws-sdk/client-sqs";
 import type { EmulatorHealth } from "../emulator/health.ts";
 import { BROWSER_WASM_BACKEND } from "../runner/awsBackend.ts";
 import type { MessagingGateway } from "../runner/messagingGateway.ts";
-import type { PrivateNetwork } from "../runner/privateDatabase/privateNetwork.ts";
+import {
+  NetworkModuleLoadError,
+  type PrivateNetwork,
+} from "../runner/privateDatabase/privateNetwork.ts";
 import { createSdkGateway } from "../runner/sdkGateway.ts";
 import { createSdkWorldBossStore } from "../runner/worldBoss/sdkWorldBossStore.ts";
 import type { WorldBossStore } from "../runner/worldBoss/worldBossStore.ts";
@@ -98,12 +101,33 @@ const loadedOnFirstUse = (load: () => Promise<PrivateNetwork>): PrivateNetwork =
   };
 };
 
+// 失敗した import はブラウザに記憶されるので、再試行では同じ版の URL にクエリを付ける。
+const importPrivateNetwork = async (
+  retry: number,
+): Promise<typeof import("../runner/privateDatabase/sdkPrivateNetwork.ts")> => {
+  try {
+    if (retry > 0 && typeof document !== "undefined") {
+      const file = document.querySelector<HTMLMetaElement>('meta[name="kumuzu-ec2"]')?.content;
+      if (file) {
+        const url = new URL(import.meta.env.BASE_URL + file, location.origin);
+        url.searchParams.set("retry", String(retry));
+        return await import(/* @vite-ignore */ url.href);
+      }
+    }
+    return await import("../runner/privateDatabase/sdkPrivateNetwork.ts");
+  } catch (cause) {
+    throw new NetworkModuleLoadError("EC2 の操作に必要なファイルを読み込めませんでした。", {
+      cause,
+    });
+  }
+};
+
 const loadPrivateNetwork = async (
   checkHealth: BrowserAws["checkHealth"],
   send: SendToAws,
+  attempt: number,
 ): Promise<PrivateNetwork> => {
-  const { createSdkPrivateNetwork } =
-    await import("../runner/privateDatabase/sdkPrivateNetwork.ts");
+  const { createSdkPrivateNetwork } = await importPrivateNetwork(attempt);
   return createSdkPrivateNetwork({
     checkHealth,
     backend: BROWSER_WASM_BACKEND,
@@ -117,6 +141,7 @@ export const createBrowserAws = (
   pause: (durationMs: number) => Promise<void>,
 ): BrowserAws => {
   const checkHealth = async () => healthOfWorkerState(currentClient().state());
+  let networkAttempt = 0;
   const gateways = new WeakMap<AwsWorkerClient, MessagingGateway>();
   const gatewayOf = (): MessagingGateway => {
     const client = currentClient();
@@ -140,6 +165,6 @@ export const createBrowserAws = (
       openClient: async () => new DynamoDBClient(browserAwsClientConfig("dynamodb", send)),
       pause,
     }),
-    privateNetwork: loadedOnFirstUse(() => loadPrivateNetwork(checkHealth, send)),
+    privateNetwork: loadedOnFirstUse(() => loadPrivateNetwork(checkHealth, send, networkAttempt++)),
   };
 };

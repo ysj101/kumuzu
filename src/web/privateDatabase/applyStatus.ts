@@ -88,7 +88,7 @@ export type ApplyProgress =
   | { state: "idle" }
   | { state: "applying"; replacing: string[] }
   | { state: "unrequested"; reason: string }
-  | { state: "unread"; reason: string }
+  | { state: "unread"; reason: string; moduleLoadFailed?: true }
   | { state: "applied"; steps: AppliedStep[] }
   | { state: "stopped"; steps: AppliedStep[]; doneCount: number; failedAt: number; reason: string };
 
@@ -113,6 +113,10 @@ export const applyProgressOf = (
   }
   const unread = Object.values(elements).find((state) => state.status === "failed");
   return unread?.status === "failed"
-    ? { state: "unread", reason: unread.reason }
+    ? {
+        state: "unread",
+        reason: unread.reason,
+        ...(outcome.result.moduleLoadFailed && { moduleLoadFailed: true as const }),
+      }
     : { state: "applied", steps };
 };

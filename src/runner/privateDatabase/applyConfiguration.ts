@@ -10,9 +10,13 @@ import { describeError } from "../describeError.ts";
 import { applyReportOf, unreadReportOf, type StepRun } from "./applyReport.ts";
 import { INTERNET_SOURCE } from "../../domain/privateDatabase/ingress.ts";
 import { planApply, type ApplyPlan, type ApplyStep, type ResourceKind } from "./planApply.ts";
-import type { ObservedNetwork, PrivateNetwork } from "./privateNetwork.ts";
+import {
+  NetworkModuleLoadError,
+  type ObservedNetwork,
+  type PrivateNetwork,
+} from "./privateNetwork.ts";
 
-type Reading = { read: true; state: ObservedNetwork } | { read: false; reason: string };
+type Reading = { read: true; state: ObservedNetwork } | { read: false; error: unknown };
 type KnownResources = Record<ResourceKind, Map<string, string>>;
 
 const RESOURCE_LABEL: Record<ResourceKind, string> = {
@@ -156,10 +160,13 @@ export const applyConfiguration = async (
 ): Promise<PrivateDatabaseApplyResult> => {
   const observed = await network.observe().then(
     (state): Reading => ({ read: true, state }),
-    (error: unknown): Reading => ({ read: false, reason: describeError(error) }),
+    (error: unknown): Reading => ({ read: false, error }),
   );
   if (!observed.read) {
-    return unreadReportOf(configuration, observed.reason);
+    const report = unreadReportOf(configuration, describeError(observed.error));
+    return observed.error instanceof NetworkModuleLoadError
+      ? { ...report, moduleLoadFailed: true }
+      : report;
   }
   const plan = planApply(configuration, observed.state);
   return applyReportOf(configuration, plan, await runSteps(network, plan));
