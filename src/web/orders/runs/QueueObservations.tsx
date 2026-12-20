@@ -70,7 +70,7 @@ export const QueueObservations = ({
   const queues = design.nodes.filter((node) => canReceiveFrom(node.kind));
   return (
     <section className="run-section" aria-labelledby="observe-heading">
-      <h2 id="observe-heading">
+      <h2 id="observe-heading" tabIndex={-1}>
         <RunIcon name="observe" />
         結果を調べる
       </h2>

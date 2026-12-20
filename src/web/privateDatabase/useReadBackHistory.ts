@@ -35,6 +35,7 @@ export const useReadBackHistory = (
   ready: boolean,
 ): ReadBackHistory => {
   const running = useRef(false);
+  const generation = useRef(0);
   const checked = useRef<string | null>(null);
   const queries = databaseQueries(roles);
   const key =
@@ -50,14 +51,19 @@ export const useReadBackHistory = (
       ask: () => Promise<(previous: ReadBackRecord[]) => ReadBackRecord[]>,
     ) => {
       if (running.current) return;
+      const started = generation.current;
       running.current = true;
       setPending(kind);
       setRequestError(null);
       try {
-        setRecords(await ask());
+        const append = await ask();
+        setRecords(append);
+        // 構成を元に戻していても、変更前に依頼した結果は履歴にだけ残す。
+        if (started !== generation.current) setAssessmentStart(records.length + 1);
       } catch (error) {
         setAssessmentStart(records.length);
-        setRequestError(error instanceof Error ? error.message : String(error));
+        if (started === generation.current)
+          setRequestError(error instanceof Error ? error.message : String(error));
       } finally {
         running.current = false;
         setPending(null);
@@ -105,10 +111,11 @@ export const useReadBackHistory = (
     });
   };
 
-  // A pending response still belongs in the log, but not in the new assessment.
   const invalidateAssessment = () => {
     checked.current = null;
-    setAssessmentStart(records.length + (running.current ? 1 : 0));
+    generation.current++;
+    setRequestError(null);
+    setAssessmentStart(records.length);
   };
   return {
     assessmentStart,

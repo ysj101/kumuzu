@@ -1,3 +1,4 @@
+import { summarize } from "../domain/progress.ts";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Assessment } from "../domain/assessment.ts";
@@ -17,11 +18,7 @@ type Props = {
 };
 
 export function Celebration({ assessments, stage, attempt }: Props) {
-  const required = assessments.filter((a) => a.status !== "out-of-scope");
-  const completion =
-    attempt && required.length && required.every((a) => a.status === "achieved")
-      ? stage + ":" + attempt
-      : null;
+  const completion = attempt && summarize(assessments).complete ? stage + ":" + attempt : null;
   // 表示済みの結果を開いたときと、段階を切り替えただけのときは祝わない。
   const previousStage = useRef(stage);
   const seen = useRef(new Set(completion ? [completion] : []));

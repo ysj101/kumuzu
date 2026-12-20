@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import type { Design } from "../../../domain/orders/design.ts";
 import {
   runHistorySchema,
@@ -25,25 +25,31 @@ export const useRunHistory = (): RunHistoryState => {
   const [requestError, setRequestError] = useState<string | null>(null);
 
   // 記録できなかった依頼だけを画面のエラーにする。実行の失敗は記録として履歴に残る
+  const generation = useRef(0);
   const perform = useCallback(async (path: string, request: InputRequest | ReceiveRequest) => {
+    const epoch = ++generation.current;
     setBusy(true);
     setRequestError(null);
     try {
       await requestRunner(path, runRecordSchema, request);
-      setRecords(await loadHistory());
+      const loaded = await loadHistory();
+      if (epoch === generation.current) setRecords(loaded);
     } catch (error) {
-      setRequestError(error instanceof Error ? error.message : String(error));
+      if (epoch === generation.current)
+        setRequestError(error instanceof Error ? error.message : String(error));
     } finally {
-      setBusy(false);
+      if (epoch === generation.current) setBusy(false);
     }
   }, []);
 
   useEffect(() => {
+    const epoch = generation.current;
     const load = async () => {
       try {
-        setRecords(await loadHistory());
+        const loaded = await loadHistory();
+        if (epoch === generation.current) setRecords(loaded);
       } catch {
-        setRecords([]);
+        if (epoch === generation.current) setRecords([]);
       }
     };
     void load();

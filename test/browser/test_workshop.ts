@@ -198,8 +198,9 @@ test("使い方と判定結果を操作ごとに分けて読める", async () =>
     assert.ok(await help.evaluate((el) => el.scrollWidth <= el.clientWidth));
     await help.getByRole("button", { name: "閉じる" }).click();
     await page.getByRole("button", { name: /注文データベースをインターネットから隠す/ }).click();
-    const details = page.locator(".assessment details").filter({ hasText: "Web:443" });
+    const details = page.locator(".assessment li details").filter({ hasText: "Web:443" });
     await details.locator("summary").click();
-    assert.match(await details.innerText(), /\n実通信は未検証です。\s*次の操作\n/);
+    assert.match(await details.innerText(), /\n実通信は未検証です。/);
+    assert.ok(await page.locator(".progress-summary p").isVisible());
   });
 });

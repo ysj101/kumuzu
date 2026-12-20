@@ -28,7 +28,8 @@ import { RunSummary } from "./RunSummary.tsx";
 import { TallyWorkerSection } from "./TallyWorkerSection.tsx";
 import { TroubleNotice } from "./TroubleNotice.tsx";
 import { useWorldBossRun } from "./useWorldBossRun.ts";
-import { WorldBossAssessments } from "./WorldBossAssessments.tsx";
+import { ChallengeWorkbench } from "../ChallengeWorkbench.tsx";
+import { battleProgress } from "./battleProgress.ts";
 import { WorldBossBrief } from "./WorldBossBrief.tsx";
 import "./worldBoss.css";
 
@@ -107,54 +108,56 @@ export const WorldBossWorkbench = ({
     <div className="workbench world-boss-workbench">
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
-      <div className="workbench-columns world-boss-columns">
-        <WorldBossBrief onExample={onExample} />
-        <ConfigurationCanvas configuration={configuration} onChange={setConfiguration} />
-        <section className="run-area" aria-label="実行と観察">
-          <RunStarter
-            environment={environment.state}
-            empty={configuration === EMPTY_BATTLE_DESIGN}
-            problems={problems}
-            execution={execution}
-            busy={worldBossRun.busy}
-            onStart={start}
-          />
-          {worldBossRun.trouble !== null && <TroubleNotice trouble={worldBossRun.trouble} />}
-          {active !== null && (
-            <>
-              {currentRun && (
-                <WorldBossAssessments
-                  key={currentRun.run.runId}
-                  run={currentRun.run}
-                  record={currentRun.record}
-                  menu={currentRun.experiment}
-                  pending={pending}
+      <ChallengeWorkbench
+        grading="automatic"
+        scope="basic"
+        celebrate={active?.experiment ? "experiment" : "requirements"}
+        environment={environment.state}
+        columnsClass="world-boss-columns"
+        progress={
+          active
+            ? battleProgress(active, snapshot, pending)
+            : {
+                state: "idle",
+                next: { text: "実験を選んで開始すると、この欄に結果が表示されます。" },
+              }
+        }
+        brief={<WorldBossBrief onExample={onExample} />}
+        design={<ConfigurationCanvas configuration={configuration} onChange={setConfiguration} />}
+        controls={
+          <>
+            <RunStarter
+              environment={environment.state}
+              empty={configuration === EMPTY_BATTLE_DESIGN}
+              problems={problems}
+              execution={execution}
+              busy={worldBossRun.busy}
+              onStart={start}
+            />
+            {worldBossRun.trouble !== null && <TroubleNotice trouble={worldBossRun.trouble} />}
+            {active && !pending && (
+              <>
+                <RunSummary
+                  run={active.run}
+                  current={snapshot}
+                  busy={worldBossRun.busy}
+                  onEnd={() => void worldBossRun.endActive()}
                 />
-              )}
-              {!pending && (
-                <>
-                  <RunSummary
-                    run={active.run}
-                    current={snapshot}
-                    busy={worldBossRun.busy}
-                    onEnd={() => void worldBossRun.endActive()}
+                {currentRun && execution?.mode === "async" && !ended && (
+                  <TallyWorkerSection run={active.run} onOperated={reloadRecord} />
+                )}
+                {currentRun && (
+                  <MatchBoard
+                    active={active}
+                    match={{ ...worldBossRun, busy: worldBossRun.busy || ended }}
                   />
-                  {currentRun && execution?.mode === "async" && !ended && (
-                    <TallyWorkerSection run={active.run} onOperated={reloadRecord} />
-                  )}
-                  {currentRun ? (
-                    <MatchBoard
-                      active={active}
-                      match={{ ...worldBossRun, busy: worldBossRun.busy || ended }}
-                    />
-                  ) : (
-                    <p>変更した図で攻撃するには、新しく実行を開始してください。</p>
-                  )}
-                </>
-              )}
-            </>
-          )}
-          {(records?.length !== 0 || worldBossRun.rerunReport) && (
+                )}
+              </>
+            )}
+          </>
+        }
+        history={
+          (records?.length !== 0 || worldBossRun.rerunReport) && (
             <details className="run-section boss-history">
               <summary>実行履歴・比較</summary>
               <RunHistory
@@ -176,9 +179,9 @@ export const WorldBossWorkbench = ({
                 />
               )}
             </details>
-          )}
-        </section>
-      </div>
+          )
+        }
+      />
     </div>
   );
 };

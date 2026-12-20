@@ -1,4 +1,11 @@
-import { ASSESSMENT_LABEL, type Assessment } from "../../domain/assessment.ts";
+import { evaluated, summarize, type Progress } from "../../domain/progress.ts";
+import {
+  assessWorldBoss,
+  type WorldBossAssessmentKind,
+} from "../../domain/worldBoss/assessment.ts";
+import type { WorldBossConfigurationSnapshot } from "../../domain/worldBoss/configurationSnapshot.ts";
+import type { ActiveRun } from "./useWorldBossRun.ts";
+import type { Assessment } from "../../domain/assessment.ts";
 import type { AssessmentRecord } from "../../domain/worldBoss/assessment.ts";
 import { latestConfirmedObservationOf } from "../../domain/worldBoss/confirmedObservation.ts";
 import { attackProgressesOf } from "../../domain/worldBoss/attackProgress.ts";
@@ -12,6 +19,16 @@ import { pendingNotificationsOf } from "../../domain/worldBoss/notificationLog.t
 import { PLAYER_LABEL, type PlayerId } from "../../domain/worldBoss/player.ts";
 import type { WorldBossRun } from "../../domain/worldBoss/run.ts";
 import { executionOfRun } from "../../domain/worldBoss/stepApplicability.ts";
+
+const shortTitle: Record<WorldBossAssessmentKind, string> = {
+  free: "勝者とHPの一致",
+  queued: "集計再開後に確定",
+  race: "同時攻撃の勝者",
+  E1: "全員のHPが2",
+  E2: "レンが先に討伐",
+  E3: "再開後にHPが2",
+  E4: "通知後に全員HP 0",
+};
 
 type Props = {
   run: WorldBossRun;
@@ -46,7 +63,7 @@ function advice({ run, record, experiment, result }: Props, stale: PlayerId[], c
     const guide = experimentGuideOf(experiment.procedure.steps, record, execution);
     const next = guide.nextStepIndex === null ? null : guide.steps[guide.nextStepIndex];
     if (presses.length && guide.nextStepIndex === 0) return "攻撃前の手順が抜けています。" + retry;
-    if (next) return "次の操作　" + next.instruction;
+    if (next) return "次の操作 " + next.instruction;
   }
   if (!experiment) {
     const heldAttack = attackProgressesOf(events).find((attack) => attack.heldNow);
@@ -85,26 +102,62 @@ function advice({ run, record, experiment, result }: Props, stale: PlayerId[], c
   return retry;
 }
 
-export const GameProgress = (props: Props) => {
-  const { goals, stalePlayers } = gameGoalsOf(props.run, props.record);
-  const achieved = goals.filter((goal) => goal.status === "achieved").length;
-  return (
-    <section className="game-progress" aria-live="polite" aria-label="今回のゲームの要件">
-      <h3>
-        ゲームの要件 {achieved} / {goals.length} 達成
-      </h3>
-      <ul>
-        {goals.map((goal) => (
-          <li key={goal.title} data-goal={goal.status}>
-            <strong>{ASSESSMENT_LABEL[goal.status]}</strong>
-            <span>
-              {goal.title}
-              <span>{goal.detail}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p>{advice(props, stalePlayers, achieved === goals.length)}</p>
-    </section>
+export function battleProgress(
+  active: ActiveRun,
+  current: WorldBossConfigurationSnapshot,
+  pending: boolean,
+): Progress {
+  const { run, record, experiment } = active;
+  if (pending)
+    return { state: "pending", attemptId: run.runId, message: "攻撃の結果を確認しています…" };
+  const kind = (["E1", "E2", "E3", "E4"] as const).find((id) => id === experiment?.id) ?? "free";
+  const result = assessWorldBoss(run, record, kind);
+  const { goals, stalePlayers } = gameGoalsOf(run, record);
+  const requirements = goals.map(({ title, detail, status }, i) => ({
+    id: "boss-goal-" + i,
+    title,
+    status,
+    reason: detail,
+  }));
+  const text = advice(
+    { run, record, experiment, result },
+    stalePlayers,
+    summarize(requirements).complete,
   );
-};
+  return evaluated(
+    {
+      attemptId: run.runId,
+      evaluatedFor: JSON.stringify(run.configuration),
+      requirements,
+      experiment: {
+        ...result,
+        title: (experiment?.title ?? "自由に試す") + "・" + shortTitle[kind],
+        reason: result.title + "。\n\n" + result.reason,
+      },
+    },
+    { text },
+    JSON.stringify(current),
+  );
+}
+
+export function lessonProgress(
+  run: WorldBossRun,
+  record: AssessmentRecord | null,
+  kind: "queued" | "race",
+): Progress {
+  const result = assessWorldBoss(run, record, kind);
+  const requirements = [
+    { ...result, title: shortTitle[kind], reason: result.title + "。\n\n" + result.reason },
+  ];
+  return evaluated(
+    { attemptId: run.runId, evaluatedFor: run.runId, requirements },
+    result.status === "achieved"
+      ? null
+      : {
+          text:
+            kind === "race"
+              ? "2人の攻撃を同時に送ってください。"
+              : "集計を再開し、HPと勝者を確認してください。",
+        },
+  );
+}

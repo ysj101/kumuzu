@@ -103,9 +103,6 @@
   min-width: 0;
   overflow-x: auto;
 }
-.world-boss-columns .run-area > .assessment {
-  margin: var(--space-4);
-}
 .world-boss-columns .requirement,
 .world-boss-columns .boss-starter p {
   font-size: 14px;
@@ -764,46 +761,4 @@
 }
 .world-boss-columns .boss-run .run-details:not([open]) {
   width: auto;
-}
-
-.world-boss-columns .run-area .assessment h3,
-.game-progress h3 {
-  font-size: 16px;
-  margin: 0;
-}
-.world-boss-columns .assessment:has([data-assessment-status="achieved"]) h3 {
-  color: var(--observed);
-}
-.game-progress {
-  padding: 0 var(--space-4) var(--space-4);
-  font-size: 14px;
-  line-height: 1.6;
-  border-bottom: 1px solid var(--line);
-}
-.game-progress ul {
-  padding: 0;
-  margin: var(--space-2) 0;
-}
-.game-progress li {
-  display: grid;
-  grid-template-columns: 3.5em 1fr;
-  padding-block: var(--space-1);
-  border-top: 1px solid var(--line);
-}
-.game-progress li span span {
-  display: block;
-}
-.game-progress li strong {
-  color: var(--unconfirmed);
-}
-.game-progress li[data-goal="achieved"] strong {
-  color: var(--observed);
-}
-.game-progress li[data-goal="unmet"] strong {
-  color: var(--failed);
-}
-.game-progress p {
-  padding: var(--space-2);
-  background: var(--paper);
-  font-weight: 700;
 }

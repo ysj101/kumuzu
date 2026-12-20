@@ -148,7 +148,10 @@ export const assessOrders = (
     return attempts.find((r) => matchesOrder(sent, r, design)) ?? attempts.at(-1);
   };
   const delivery = evidence(roles.delivery);
-  if (!delivery) return result;
+  if (!delivery) {
+    basic.nextAction = "配送キューで「受信して調べる」を押してください。";
+    return result;
+  }
   if (delivery.outcome.status === "failed") {
     basic.reason = "配送キューでの受信に失敗しました。";
     basic.nextAction = "配送キューでもう一度「受信して調べる」を押してください。";

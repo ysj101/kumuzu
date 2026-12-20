@@ -21,12 +21,12 @@ const titleOf = (requirementText: string): string => {
 
 // 利用者や外部の AI が用意した要件文を、そのままお題として扱う
 export const challengeFromPastedText = (pastedText: string): Challenge | undefined => {
-  const requirementText = pastedText.trim();
-  if (requirementText === "") {
+  const requirementText = pastedText;
+  if (requirementText.trim() === "") {
     return undefined;
   }
   return {
-    title: titleOf(requirementText),
+    title: titleOf(requirementText.trim()),
     goal: requirementText,
     constraints: [],
     followUp: null,

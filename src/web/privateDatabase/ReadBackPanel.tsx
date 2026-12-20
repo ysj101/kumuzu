@@ -212,7 +212,7 @@ export const ReadBackPanel = ({
   });
 
   return (
-    <section className="run-area read-back-area" aria-label="所属と経路">
+    <section className="read-back-area" aria-label="所属と経路">
       <section className="run-section" aria-labelledby="read-back-heading">
         <h2 id="read-back-heading">
           <RunIcon name="observe" />
