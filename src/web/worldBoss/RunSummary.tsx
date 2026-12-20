@@ -36,7 +36,7 @@ export const RunSummary = ({ run, current, busy, onEnd }: RunSummaryProps) => {
     <section className="run-section boss-run" aria-labelledby="active-run-heading">
       <h2 id="active-run-heading">
         <RunIcon name="observe" />
-        {run.endedAt === null ? "実行中" : "終了"}
+        {run.endedAt === null ? "実行の管理" : "実行終了"}
       </h2>
       <div className="run-identity">
         {run.endedAt === null && (

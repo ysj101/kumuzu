@@ -1,3 +1,4 @@
+import { gameGoalsOf } from "../src/domain/worldBoss/gameGoals.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -311,4 +312,32 @@ test("each unmet or unobserved assessment provides a Japanese reason and next ac
     assert.ok(assessment.nextAction);
     assert.notEqual(assessment.status, "achieved");
   }
+});
+
+test("ゲームの要件を実験の成否と分け、端末への応答・HP・勝者を独立に確認する", () => {
+  const log = E2_REFERENCE_SYNC_LOG;
+  const run = runOf(log, 1);
+  const statuses = (events: ObservationEvent[]) =>
+    gameGoalsOf(run, recordOf(events)).goals.map((g) => g.status);
+  assert.deepEqual(statuses(log), ["achieved", "achieved", "achieved"]);
+  assert.deepEqual(statuses(without(log, "confirmedStateRead")), [
+    "achieved",
+    "unobserved",
+    "unobserved",
+  ]);
+  assert.deepEqual(statuses(without(log, "terminalReflected")), [
+    "unobserved",
+    "unmet",
+    "achieved",
+  ]);
+  assert.deepEqual(
+    statuses([...log, { ...pressed("extra", "ren"), runId: run.runId, sequence: 99 }]),
+    ["unobserved", "unobserved", "unobserved"],
+  );
+  assert.deepEqual(statuses(E1_REFERENCE_SYNC_LOG), ["unobserved", "unobserved", "unobserved"]);
+  const partial = gameGoalsOf(runOf(E1_REFERENCE_SYNC_LOG, 3), recordOf(E1_REFERENCE_SYNC_LOG));
+  assert.deepEqual(
+    partial.goals.map((g) => g.status),
+    ["achieved", "achieved", "unobserved"],
+  );
 });

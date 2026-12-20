@@ -17,15 +17,29 @@ import {
 } from "../../domain/worldBoss/terminalDisplay.ts";
 import type { TerminalReading } from "../../domain/worldBoss/terminalDisplayLog.ts";
 
-type AttackLineProps = { attack: AttackDisplay; label: string; heldNow: boolean };
+type AttackLineProps = {
+  attack: AttackDisplay;
+  label: string;
+  progress: AttackProgress | undefined;
+};
 
-const AttackLine = ({ attack, label, heldNow }: AttackLineProps) => (
+const AttackLine = ({ attack, label, progress }: AttackLineProps) => (
   <li data-attack-id={attack.attackId}>
     <span>{label}</span>
     <span className="attack-status" data-status={attack.status}>
       {ATTACK_DISPLAY_STATUS_LABEL[attack.status]}
     </span>
-    {heldNow && (
+    {attack.status === "accepted" && progress?.result && (
+      <strong>
+        集計結果{" "}
+        {progress.result.outcome === "rejectedAfterDefeat"
+          ? "討伐後のため不成立"
+          : progress.result.decisive
+            ? "最後の一撃"
+            : "命中"}
+      </strong>
+    )}
+    {progress?.heldNow && (
       <span className="rig-tag">実験装置で保留中（{HOLD_POINT_LABEL.beforeAcceptance}）</span>
     )}
   </li>
@@ -127,9 +141,7 @@ export const TerminalPanel = (props: TerminalPanelProps) => {
               key={attack.attackId}
               attack={attack}
               label={labels.get(attack.attackId) ?? attack.attackId}
-              heldNow={progresses.some(
-                (progress) => progress.attackId === attack.attackId && progress.heldNow,
-              )}
+              progress={progresses.find((p) => p.attackId === attack.attackId)}
             />
           ))}
         </ul>

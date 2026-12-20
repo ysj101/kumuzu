@@ -24,7 +24,7 @@ export const WORLD_BOSS_CRITERIA: Record<WorldBossAssessmentKind, string> = {
   E4: "通知の保留中は、アオイの端末ではHP 1、レンの端末とDBではHP 0になる。\n通知を解放すると全てHP 0になり、決定打はレンのまま変わらない",
 };
 
-const winnerMatches = (snapshot: ConfirmedSnapshot): boolean => {
+export const winnerMatches = (snapshot: ConfirmedSnapshot): boolean => {
   const decisive = snapshot.attackResults.filter((r) => r.outcome === "hitConfirmed" && r.decisive);
   const hit = decisive[0];
   return (
