@@ -11,15 +11,14 @@ import {
   snapshotConfiguration,
 } from "../../domain/worldBoss/configurationSnapshot.ts";
 import { DISPLAY_METHOD_LABEL } from "../../domain/worldBoss/displayResolution.ts";
-import { referenceToLoadFor, type MenuExperiment } from "../../domain/worldBoss/experimentMenu.ts";
+import type { MenuExperiment } from "../../domain/worldBoss/experimentMenu.ts";
+import type { ReferenceConfiguration } from "../../domain/worldBoss/experimentExpectation.ts";
 import { REFERENCE_CONFIGURATIONS } from "../../domain/worldBoss/referenceConfigurations.ts";
-import { EMPTY_DECLARATION, runDeclarationOf } from "../../domain/worldBoss/runDeclaration.ts";
 import type { RunRecord } from "../../domain/worldBoss/runRecords.ts";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import { WorkbenchHeader } from "../WorkbenchHeader.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 import { ConfigurationCanvas } from "./ConfigurationCanvas.tsx";
-import { DeclarationForm } from "./DeclarationForm.tsx";
 import { FirstBattle } from "./FirstBattle.tsx";
 import { MatchBoard } from "./MatchBoard.tsx";
 import { RunComparisonView } from "./RunComparisonView.tsx";
@@ -38,7 +37,7 @@ const NOTHING_COMPARED: ComparedPair = { leftRunId: null, rightRunId: null };
 const recordOf = (records: RunRecord[] | null, runId: RunId | null): RunRecord | undefined =>
   records?.find(({ run }) => run.runId === runId);
 
-// 左からお題と宣言、構成、実行と観察。実行と観察の列は、区画（run-section）を縦に足していく
+// 左からお題、構成、実行と観察。実行と観察の列は、区画（run-section）を縦に足していく
 export const WorldBossWorkbench = ({
   onLeave,
   advanced,
@@ -52,7 +51,6 @@ export const WorldBossWorkbench = ({
 }) => {
   const environment = useExecutionEnvironment();
   const [configuration, setConfiguration] = useState<WorldBossConfiguration>(EMPTY_BATTLE_DESIGN);
-  const [declaration, setDeclaration] = useState(EMPTY_DECLARATION);
   const [pair, setPair] = useState<ComparedPair>(NOTHING_COMPARED);
   const worldBossRun = useWorldBossRun();
   const snapshot = snapshotConfiguration(forExecution(configuration));
@@ -71,16 +69,14 @@ export const WorldBossWorkbench = ({
   const ended = active !== null && active.run.endedAt !== null;
 
   // 図の構成では観察したい場面が現れない実験は、参照構成を図に読み込んでから始める
-  const start = (initialHp: number, experiment: MenuExperiment | null) => {
-    const reference = experiment === null ? null : referenceToLoadFor(experiment, execution);
+  const start = (
+    initialHp: number,
+    experiment: MenuExperiment | null,
+    reference: ReferenceConfiguration | null,
+  ) => {
     const chosen = reference === null ? configuration : REFERENCE_CONFIGURATIONS[reference];
     setConfiguration(chosen);
-    void worldBossRun.start(
-      initialHp,
-      forExecution(chosen),
-      runDeclarationOf(declaration),
-      experiment,
-    );
+    void worldBossRun.start(initialHp, forExecution(chosen), experiment);
   };
 
   // 流し直したら、元の実行と新しい実行を比較に並べる
@@ -89,7 +85,7 @@ export const WorldBossWorkbench = ({
     setConfiguration(chosen);
     const report = await worldBossRun.rerun(sourceRunId, {
       configuration: forExecution(chosen),
-      declaration: runDeclarationOf(declaration),
+      declaration: {},
     });
     if (report !== null) {
       setPair({ leftRunId: report.sourceRunId, rightRunId: report.runId });
@@ -111,25 +107,12 @@ export const WorldBossWorkbench = ({
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
       <div className="workbench-columns world-boss-columns">
-        <WorldBossBrief
-          onExample={onExample}
-          assessment={
-            currentRun && (
-              <WorldBossAssessments
-                key={currentRun.run.runId}
-                run={currentRun.run}
-                record={currentRun.record}
-                experimentId={currentRun.experiment?.id}
-              />
-            )
-          }
-        >
-          <DeclarationForm draft={declaration} onChange={setDeclaration} />
-        </WorldBossBrief>
+        <WorldBossBrief onExample={onExample} />
         <ConfigurationCanvas configuration={configuration} onChange={setConfiguration} />
         <section className="run-area" aria-label="実行と観察">
           <RunStarter
             environment={environment.state}
+            empty={configuration === EMPTY_BATTLE_DESIGN}
             problems={problems}
             execution={execution}
             busy={worldBossRun.busy}
@@ -138,6 +121,14 @@ export const WorldBossWorkbench = ({
           {worldBossRun.trouble !== null && <TroubleNotice trouble={worldBossRun.trouble} />}
           {active !== null && (
             <>
+              {currentRun && (
+                <WorldBossAssessments
+                  key={currentRun.run.runId}
+                  run={currentRun.run}
+                  record={currentRun.record}
+                  experimentId={currentRun.experiment?.id}
+                />
+              )}
               <RunSummary
                 run={active.run}
                 current={snapshot}

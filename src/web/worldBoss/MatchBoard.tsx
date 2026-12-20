@@ -7,6 +7,7 @@ import { playerIdSchema, type PlayerId } from "../../domain/worldBoss/player.ts"
 import { executionOfRun } from "../../domain/worldBoss/stepApplicability.ts";
 import { terminalReadingOf } from "../../domain/worldBoss/terminalDisplayLog.ts";
 
+import { E2_LAST_HIT_EXPERIMENT } from "../../domain/worldBoss/experimentMenu.ts";
 import { ExperimentGuide } from "./ExperimentGuide.tsx";
 import { AttackOrders, ObservationHistory } from "./ObservationHistory.tsx";
 import { ObservationPanel } from "./ObservationPanel.tsx";
@@ -37,6 +38,7 @@ type ReadMatchProps = MatchBoardProps & { record: MatchRecord };
 
 const ReadMatch = ({ active, match, record }: ReadMatchProps) => {
   const { observations, executedSteps } = record;
+  const automatic = active.experiment?.id === E2_LAST_HIT_EXPERIMENT.id;
   const labels = attackLabelsOf(observations);
   const progresses = attackProgressesOf(observations);
   const playerIds = playerIdSchema.options;
@@ -57,8 +59,12 @@ const ReadMatch = ({ active, match, record }: ReadMatchProps) => {
     notifications?.find((status) => status.playerId === playerId) ?? null;
   return (
     <>
-      {active.experiment !== null && (
-        <ExperimentGuide experiment={active.experiment} record={record} execution={execution} />
+      {automatic ? (
+        <AttackOrders observations={observations} labels={labels} />
+      ) : (
+        active.experiment !== null && (
+          <ExperimentGuide experiment={active.experiment} record={record} execution={execution} />
+        )
       )}
       <div className="match-board">
         <div className="match-column">
@@ -106,7 +112,7 @@ const ReadMatch = ({ active, match, record }: ReadMatchProps) => {
       </div>
       <details className="run-section">
         <summary>攻撃順・観測履歴</summary>
-        <AttackOrders observations={observations} labels={labels} />
+        {!automatic && <AttackOrders observations={observations} labels={labels} />}
         <ObservationHistory observations={observations} labels={labels} />
       </details>
     </>

@@ -86,52 +86,40 @@
   gap: var(--space-2);
 }
 
-/* 一局の操作と観察。左にお題と宣言、右の上に構成、右の下に一局を置く。
-   端末 2 台と観察パネルを横に並べて一画面で読めるよう、一局には右の幅をすべて使う */
-
-:where(.world-boss-workbench) .workbench-columns.world-boss-columns {
-  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
-}
-
-:where(.world-boss-workbench) .world-boss-columns > .requirement {
-  grid-row: 1 / span 2;
-}
-
-:where(.world-boss-workbench) .world-boss-columns > .design-area {
-  min-height: 0;
-}
-
-:where(.world-boss-workbench) .world-boss-columns .canvas-scroll {
-  max-height: max(376px, 44vh);
-}
-
-:where(.world-boss-workbench) .world-boss-columns > .run-area {
-  position: static;
-  max-height: none;
-  min-height: 0;
-  overflow-y: visible;
-  border-top: 1px solid var(--line);
-}
-
-@media (max-width: 960px) {
-  :where(.world-boss-workbench) .workbench-columns.world-boss-columns {
-    grid-template-columns: 1fr;
+@media (min-width: 961px) {
+  .workbench-columns.world-boss-columns {
+    grid-template-columns: clamp(220px, 19vw, 280px) minmax(0, 1fr) clamp(360px, 31vw, 510px);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
   }
-
-  :where(.world-boss-workbench) .world-boss-columns > .requirement {
-    grid-row: auto;
+  .world-boss-columns > .design-area {
+    overflow: auto;
+  }
+  .world-boss-columns > .requirement {
+    align-content: start;
   }
 }
-
+.world-boss-columns > .run-area {
+  min-width: 0;
+  overflow-x: auto;
+}
+.world-boss-columns .run-area > .assessment {
+  margin: var(--space-4);
+}
+.world-boss-columns .requirement,
+.world-boss-columns .boss-starter p {
+  font-size: 14px;
+  line-height: 1.6;
+}
 :where(.world-boss-workbench) .match-board {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   border-bottom: 1px solid var(--line);
 }
 
 :where(.world-boss-workbench) .match-board > * + * {
-  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 
 :where(.world-boss-workbench) .match-board .run-section:last-child {
@@ -148,27 +136,10 @@
   overflow-x: auto;
 }
 
-@media (max-width: 960px) {
-  :where(.world-boss-workbench) .match-board {
-    grid-template-columns: 1fr;
-  }
-
-  :where(.world-boss-workbench) .match-board > * + * {
-    border-left: 0;
-    border-top: 1px solid var(--line);
-  }
-}
-
 :where(.world-boss-workbench) .match-board ol,
 :where(.world-boss-workbench) .history {
   margin: 0;
   padding: 0;
-}
-
-:where(.world-boss-workbench) .declaration {
-  margin-top: var(--space-2);
-  display: grid;
-  gap: var(--space-2);
 }
 
 :where(.world-boss-workbench) .match-board .hint {
@@ -198,11 +169,6 @@
 
 :where(.world-boss-workbench) .guide {
   background: var(--paper);
-}
-
-:where(.world-boss-workbench) .guide-question {
-  font-size: 14px;
-  line-height: 1.6;
 }
 
 :where(.world-boss-workbench) .guide-steps {
@@ -470,7 +436,7 @@
 }
 
 :where(.world-boss-workbench) .orders th {
-  white-space: nowrap;
+  white-space: normal;
 }
 
 :where(.world-boss-workbench) .comparison td[data-differs="true"] {
@@ -484,7 +450,7 @@
   font-weight: 700;
 }
 
-:where(.world-boss-workbench) .match-board .order-entries {
+:where(.world-boss-workbench) .order-entries {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
@@ -649,14 +615,6 @@
   display: block;
   font-weight: 400;
   overflow-wrap: anywhere;
-}
-
-:where(.world-boss-workbench) .column-declaration {
-  font-weight: 400;
-}
-
-:where(.world-boss-workbench) .column-declaration ul {
-  padding-left: var(--space-4);
 }
 
 :where(.world-boss-workbench) .run-comparison .comparison-section th {

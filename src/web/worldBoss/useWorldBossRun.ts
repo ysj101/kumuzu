@@ -3,7 +3,7 @@ import { runnerHealthSchema } from "../../domain/runnerHealth.ts";
 import type { AttackId, RunId } from "../../domain/worldBoss/attack.ts";
 import { nextAttackIdOf } from "../../domain/worldBoss/attackNaming.ts";
 import type { SubmitAttackRequest } from "../../domain/worldBoss/attackSubmission.ts";
-import { ATTACK_DAMAGE, type RunDeclaration } from "../../domain/worldBoss/challenge.ts";
+import { ATTACK_DAMAGE } from "../../domain/worldBoss/challenge.ts";
 import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
 import {
   procedurePathOf,
@@ -17,10 +17,10 @@ import {
   type HoldAttackRequest,
   type ReleaseAttacksRequest,
 } from "../../domain/worldBoss/experimentControl.ts";
-import { setupStepsOf } from "../../domain/worldBoss/experimentGuide.ts";
 import {
   AOI_FIRST_ATTACK_ID,
   REN_FIRST_ATTACK_ID,
+  E2_LAST_HIT_EXPERIMENT,
   E3_WORKER_STOP_EXPERIMENT,
   type MenuExperiment,
 } from "../../domain/worldBoss/experimentMenu.ts";
@@ -101,7 +101,6 @@ export type WorldBossRunState = {
   start: (
     initialHp: number,
     configuration: WorldBossConfiguration,
-    declaration: RunDeclaration,
     experiment: MenuExperiment | null,
   ) => Promise<void>;
   // 流し直せたら、その結果。流し直せなければ null（理由は trouble）
@@ -203,15 +202,6 @@ const requestHold = (run: WorldBossRun, attackId: AttackId): Promise<Outcome<nul
     return DONE;
   });
 
-const requestHolds = async (run: WorldBossRun, attackIds: AttackId[]): Promise<Outcome<null>> => {
-  const [attackId, ...laterAttackIds] = attackIds;
-  if (attackId === undefined) {
-    return DONE;
-  }
-  const armed = await requestHold(run, attackId);
-  return armed.ok ? requestHolds(run, laterAttackIds) : armed;
-};
-
 const requestPress = (run: WorldBossRun, body: SubmitAttackRequest): Promise<Outcome<null>> =>
   requested("攻撃の送信", async () =>
     doneUnlessFailed(
@@ -307,12 +297,12 @@ const firstSteps = (action: LessonAction): ExperimentStep[] => {
 
 export type LessonAction = "direct" | "queue" | "resume" | "race";
 
-const runLessonSteps = (run: WorldBossRun, action: LessonAction) =>
+const runSteps = (run: WorldBossRun, steps: ExperimentStep[], continuation = false) =>
   requested<null>("攻撃の実験", async () => {
     const response = await requestRunner(procedurePathOf(run.runId), procedureRunResponseSchema, {
       initialHp: run.initialHp,
-      steps: firstSteps(action),
-      continuation: action === "resume",
+      steps,
+      continuation,
     });
     const reason = haltReasonOfRun(response);
     return reason === null ? DONE : { ok: false, trouble: { category: "failed", message: reason } };
@@ -360,37 +350,37 @@ export const useWorldBossRun = (): WorldBossRunState => {
   const lesson: WorldBossRunState["lesson"] = async (configuration, action) => {
     setBusy(true);
     if (action === "resume" && active !== null) {
-      return settle(active, await runLessonSteps(active.run, action), ownRunIds);
+      return settle(active, await runSteps(active.run, firstSteps(action), true), ownRunIds);
     }
     const ended = await endRunning(null);
     if (!ended.ok) return settle(active, ended, ownRunIds);
     const started = await requestStart({ initialHp: 1, configuration, declaration: {} });
     if (!started.ok) return settle(null, started, ownRunIds);
     const run = started.value;
-    return settle({ run, record: null, experiment: null }, await runLessonSteps(run, action), [
-      ...ownRunIds,
-      run.runId,
-    ]);
+    return settle(
+      { run, record: null, experiment: null },
+      await runSteps(run, firstSteps(action)),
+      [...ownRunIds, run.runId],
+    );
   };
 
   const start = useCallback<WorldBossRunState["start"]>(
-    async (initialHp, configuration, declaration, experiment) => {
+    async (initialHp, configuration, experiment) => {
       setBusy(true);
       setRerunReport(null);
       // 前の実行を終了できなくても、新しい実行は始める。終了できなかったことは、問題として残す
       const ended = await endRunning(null);
-      const started = await requestStart({ initialHp, configuration, declaration });
+      const started = await requestStart({ initialHp, configuration, declaration: {} });
       if (!started.ok) {
         await settle(active, started, ownRunIds);
         return;
       }
-      const setupSteps = experiment === null ? [] : setupStepsOf(experiment.procedure.steps);
-      const armed = await requestHolds(
-        started.value,
-        setupSteps.map((step) => step.attackId),
-      );
+      const outcome =
+        experiment?.id === E2_LAST_HIT_EXPERIMENT.id
+          ? await runSteps(started.value, experiment.procedure.steps)
+          : DONE;
       const runIds = [...ownRunIds, started.value.runId];
-      const operated = armed.ok ? ended : armed;
+      const operated = outcome.ok ? ended : outcome;
       await settle({ run: started.value, record: null, experiment }, operated, runIds);
     },
     [active, endRunning, ownRunIds, settle],

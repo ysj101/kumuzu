@@ -14,6 +14,7 @@ import {
   referenceToLoadFor,
   type MenuExperiment,
 } from "../../domain/worldBoss/experimentMenu.ts";
+import type { ReferenceConfiguration } from "../../domain/worldBoss/experimentExpectation.ts";
 import { REFERENCE_CONFIGURATION_LABEL } from "../../domain/worldBoss/referenceConfigurations.ts";
 
 const DEFAULT_INITIAL_HP = 3;
@@ -22,12 +23,17 @@ const INITIAL_HP_STEP = 1;
 
 // execution は、図から解決できた実行の形。解決できていなければ null
 type RunStarterProps = {
+  empty: boolean;
   problems: ConfigurationProblem[];
   execution: ResolvedExecution | null;
 
   busy: boolean;
   environment: ExecutionEnvironment["state"];
-  onStart: (initialHp: number, experiment: MenuExperiment | null) => void;
+  onStart: (
+    initialHp: number,
+    experiment: MenuExperiment | null,
+    reference: ReferenceConfiguration | null,
+  ) => void;
 };
 
 const ProblemList = ({ problems }: { problems: ConfigurationProblem[] }) => {
@@ -63,6 +69,7 @@ const ProblemList = ({ problems }: { problems: ConfigurationProblem[] }) => {
 };
 
 export const RunStarter = ({
+  empty,
   problems,
   execution,
   busy,
@@ -73,7 +80,10 @@ export const RunStarter = ({
   const [choice, setChoice] = useState(E2_LAST_HIT_EXPERIMENT.id);
   const [initialHpText, setInitialHpText] = useState(String(DEFAULT_INITIAL_HP));
   const experiment = EXPERIMENT_MENU.find((item) => item.id === choice) ?? null;
-  const reference = experiment && referenceToLoadFor(experiment, execution);
+  const quickStart = empty && experiment?.id === E2_LAST_HIT_EXPERIMENT.id;
+  const reference = quickStart
+    ? "referenceSync"
+    : experiment && referenceToLoadFor(experiment, execution);
   const initialHp = initialHpSchema.safeParse(
     experiment?.procedure.initialHp ?? Number(initialHpText),
   );
@@ -120,9 +130,19 @@ export const RunStarter = ({
           </span>
         )}
       </div>
+      {experiment?.id === E2_LAST_HIT_EXPERIMENT.id ? (
+        <p>
+          開始すると、アオイ、レンの順に自動で攻撃します。アオイの攻撃は受付前で保留し、レンの攻撃が確定してから届けます。
+        </p>
+      ) : experiment ? (
+        <p>{experiment.question}</p>
+      ) : (
+        <p>端末で「攻撃する」を押し、DBの確定状態と両端末のHPを比べてください。</p>
+      )}
+      {!execution && !reference && <p>構成例を選ぶか、図に部品を置いてつないでください。</p>}
       <div className="boss-start-row">
-        {!execution && !reference && <ProblemList problems={problems} />}
-        {reference && (
+        {!execution && (!reference || quickStart) && <ProblemList problems={problems} />}
+        {reference && !quickStart && (
           <strong role="status">
             今の図を{REFERENCE_CONFIGURATION_LABEL[reference]}に置き換えます。
           </strong>
@@ -134,9 +154,9 @@ export const RunStarter = ({
           disabled={blocked}
           data-experiment-id={experiment?.id}
           data-loads-reference={reference ?? "none"}
-          onClick={() => initialHp.success && onStart(initialHp.data, experiment)}
+          onClick={() => initialHp.success && onStart(initialHp.data, experiment, reference)}
         >
-          {reference ? "置き換えて開始" : "実験を始める"}
+          {quickStart ? "同期構成で実験を始める" : reference ? "置き換えて開始" : "実験を始める"}
         </button>
       </div>
     </section>

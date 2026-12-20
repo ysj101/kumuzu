@@ -1,5 +1,4 @@
 import { Fragment } from "react";
-import { declarationLinesOf } from "../../domain/worldBoss/runDeclaration.ts";
 import {
   compareRuns,
   COMPARISON_VERDICT_LABEL,
@@ -16,10 +15,10 @@ const COLUMN_COUNT = 4;
 type Side = "left" | "right";
 const SIDE_LABEL: Record<Side, string> = { left: "左", right: "右" };
 
-type ColumnHeadingProps = { side: Side; compared: ComparedRun; record: RunRecord };
+type ColumnHeadingProps = { side: Side; compared: ComparedRun };
 
 // 列の見出しに、その列の結果がどの構成の、どの実行で生じたかを必ず出す
-const ColumnHeading = ({ side, compared, record }: ColumnHeadingProps) => (
+const ColumnHeading = ({ side, compared }: ColumnHeadingProps) => (
   <th scope="col" data-column={side} data-run-id={compared.runId}>
     <span className="column-configuration">
       {SIDE_LABEL[side]}：{compared.configurationSummary ?? "解決できない構成"}の構成で生じた結果
@@ -32,14 +31,6 @@ const ColumnHeading = ({ side, compared, record }: ColumnHeadingProps) => (
         </>
       )}
     </span>
-    <details className="column-declaration">
-      <summary>この実行に付けた設計者の宣言</summary>
-      <ul>
-        {declarationLinesOf(record.run.declaration).map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-    </details>
   </th>
 );
 
@@ -130,8 +121,8 @@ export const RunComparisonView = ({ left, right, onClose }: RunComparisonViewPro
         <thead>
           <tr>
             <th scope="col">観察したこと</th>
-            <ColumnHeading side="left" compared={comparison.left} record={left} />
-            <ColumnHeading side="right" compared={comparison.right} record={right} />
+            <ColumnHeading side="left" compared={comparison.left} />
+            <ColumnHeading side="right" compared={comparison.right} />
             <th scope="col">判定</th>
           </tr>
         </thead>

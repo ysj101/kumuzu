@@ -57,6 +57,7 @@ test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の
     await scene.page.getByText("構成例を読み込む").click();
     await view.button("参照の同期構成を読み込む").click();
     await view.startExperiment("E1");
+    await scene.page.locator('.run-area .guide [data-state="next"]').waitFor();
     await view.press("aoi");
     for (const playerId of playerIdSchema.options) {
       await view.terminal(playerId).getByRole("button", { name: "表示を更新" }).click();
@@ -64,7 +65,7 @@ test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の
     }
     await assertShown(view, fixedOutcomeOf(E1_NORMAL, "referenceSync"));
     const { page } = scene;
-    const status = page.locator(".requirement .assessment li[data-assessment-status=achieved]");
+    const status = page.locator(".run-area .assessment li[data-assessment-status=achieved]");
     await status.waitFor();
     await checkCelebration(page, "実験成功！");
     assert.match(await page.locator(".boss-result").innerText(), /HP 2・勝者 未確定/);
@@ -84,16 +85,35 @@ test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の
 test("E2（同期）：先に押したアオイを保留すると、レンが勝ち、期待と一致する", async () => {
   await inBrowser("E2", async (scene) => {
     const view = await openWorldBoss(scene);
-    await scene.page.getByText("構成例を読み込む").click();
-    await view.button("参照の同期構成を読み込む").click();
+    await view.button("同期構成で実験を始める").waitFor();
     await view.startExperiment("E2");
-    await view.press("aoi");
-    await scene.page.locator("[data-held-attack-id]").waitFor();
-    await view.press("ren");
-    await scene.page.locator("[data-held-attack-id]").getByRole("button", { name: "解放" }).click();
-    await view.settle();
+    await scene.page.locator(".run-area [data-assessment-status=achieved]").waitFor();
+    await scene.page.locator(".run-area [data-winner=ren]").waitFor({ state: "attached" });
+    assert.equal(await scene.page.locator(".run-area [data-held-attack-id]").count(), 0);
     await assertShown(view, fixedOutcomeOf(E2_LAST_HIT, "referenceSync"));
     assert.match(await view.historyText(), /実験装置で保留.*実験装置で解放/);
+  });
+});
+
+test("E2（非同期）：SQSを経由してもレンの確定後にアオイを解放する", async () => {
+  await inBrowser("E2-async", async (scene) => {
+    const view = await openWorldBoss(scene);
+    const { page } = scene;
+    await page.getByText("構成例を読み込む", { exact: true }).click();
+    await view.button("参照の非同期構成を読み込む").click();
+    await view.startExperiment("E2");
+    await page.locator(".boss-starter [data-execution-mode=async]").waitFor();
+    await page.locator(".run-area [data-assessment-status=achieved]").waitFor();
+    for (const [point, players] of [
+      ["pressed", ["aoi", "ren"]],
+      ["confirmed", ["ren", "aoi"]],
+    ] as const) {
+      const entries = page.locator(`[data-order-point=${point}] li`);
+      assert.deepEqual(
+        await entries.evaluateAll((items) => items.map((item) => item.dataset.playerId)),
+        players,
+      );
+    }
   });
 });
 
@@ -280,7 +300,7 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
   });
 });
 
-test("設計画面は現在の図に合う案内を出し、実験の選択だけでは図とメモを変えない", async () => {
+test("設計画面は現在の図に合う案内を出し、実験の選択だけでは図を変えない", async () => {
   await inBrowser("boss-design", async ({ page, origin }) => {
     await page.goto(origin + "/challenges/world-boss/design/?mode=browser");
     const hint = page.getByText("同時に攻撃したら、誰を勝者にする？");
@@ -296,7 +316,10 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
     ]) {
       await page.setViewportSize(viewport);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width);
-      for (const item of [page.getByText("最後の一撃は1人だけ"), connect]) {
+      for (const item of [
+        page.getByText(/勝者を1人だけ記録する/),
+        ...(viewport.width > 960 ? [connect] : []),
+      ]) {
         assert.ok(await item.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight));
       }
     }
@@ -325,11 +348,7 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
     await connect.press("Enter");
     await target.press("Enter");
     await page.getByText(/接続不足 2件/).waitFor();
-    const memo = page.getByText("設計メモ（任意）");
-    await memo.click();
-    const field = page.locator("[data-declaration-item]").first();
-    await field.fill("受付順");
-    await memo.click();
+    assert.equal(await page.locator("[data-declaration-item]").count(), 0);
     const menu = page.getByRole("combobox", { name: "実験メニュー" });
     await menu.selectOption("E3");
     await page.getByText(/今の図を参照の非同期構成に置き換えます/).waitFor();
@@ -338,10 +357,7 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
     await page.getByRole("spinbutton").fill("0");
     await page.getByText("初期HPは正の整数で入力してください。").waitFor();
     await menu.selectOption("E2");
-    await memo.click();
-    assert.equal(await field.inputValue(), "受付順");
     assert.equal(await page.locator('[data-operation="sendAttack"]').count(), 1);
-    await memo.click();
     await page
       .getByRole("article", { name: "レンの端末" })
       .getByRole("button", { name: "つなぐ" })
@@ -362,8 +378,8 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
     await page.locator("#runs-heading").waitFor({ state: "attached" });
     for (const width of [375, 1265]) {
       await page.setViewportSize({ width, height: 812 });
-      assert.equal(await page.locator(".requirement .assessment").count(), 1);
-      assert.equal(await page.locator(".run-area .assessment").count(), 0);
+      assert.equal(await page.locator(".requirement .assessment").count(), 0);
+      assert.equal(await page.locator(".run-area .assessment").count(), 1);
       assert.equal(await page.locator(".run-area details[open]").count(), 0);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.ok(await page.locator(".terminal").first().isVisible());
@@ -372,18 +388,20 @@ test("設計画面は現在の図に合う案内を出し、実験の選択だ�
   });
 });
 
-test("「最後の一撃は誰のもの？」でAWSサービスの役割を必要なときに読める", async () => {
+test("「最後の一撃は誰のもの？」で部品の役割と要件が最初から読める", async () => {
   await inBrowser("boss-roles", async ({ page, origin }) => {
     await page.goto(origin + "/challenges/world-boss/design/?mode=browser");
     const help = page.getByText("部品の役割", { exact: true });
     await help.waitFor();
     const role = page.getByText("HPの更新を購読中の端末に配信します。");
-    assert.equal(await role.isVisible(), false);
-    await help.click();
     await role.waitFor();
     const brief = await page.getByRole("complementary", { name: "お題の要件" }).innerText();
-    assert.match(brief, /LambdaとAppSync Eventsの動作はアプリ内で再現/);
-    assert.match(brief, /AWSサービス/);
+    assert.match(brief, /協力ゲーム/);
+    assert.match(brief, /標準キューでは、送信した順に届くとは限りません/);
+    assert.doesNotMatch(brief, /設計メモ|エミュレーター|アプリ内で再現/);
+    const canvas = await page.locator(".design-area").boundingBox();
+    const experiments = await page.locator(".run-area").boundingBox();
+    assert.ok(canvas && experiments && experiments.x >= canvas.x + canvas.width - 1);
     assert.doesNotMatch(await page.locator(".world-boss-columns").innerText(), /教材/);
   });
 });
