@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { instructions, type GuideStep } from "./guideProgress.ts";
 import type { Challenge } from "../../domain/challenge.ts";
 import "./guide.css";
@@ -14,31 +13,10 @@ export const OrderGuide = ({
   onRead: () => void;
   onChangeStep: (followUp: boolean) => void;
 }) => {
-  const header = useRef<HTMLElement>(null);
   const [number, title, hint] = instructions[step];
   const done = step === "complete";
-  useEffect(() => {
-    const banner = header.current;
-    if (!banner) return;
-    if (step === "complete") {
-      window.scrollTo(0, 0);
-      return;
-    }
-    const target = banner.parentElement?.querySelector<HTMLElement>("[data-highlight=true]");
-    if (!target) return;
-    const rect = target.getBoundingClientRect();
-    if (
-      rect.top < banner.offsetHeight + 12 ||
-      rect.bottom > window.innerHeight - 65 ||
-      (step === "sqsQueue" && window.innerWidth <= 960)
-    )
-      target.scrollIntoView({
-        block: step === "snsTopic" || step === "sqsQueue" ? "start" : "center",
-        inline: "nearest",
-      });
-  }, [step]);
   return (
-    <header ref={header} className="order-guide">
+    <header className="order-guide">
       <div role="status">
         <strong>{done ? "✓ 完了" : number + " / " + instructions.complete[0]}</strong>
         <div>
@@ -59,7 +37,7 @@ export const OrderGuide = ({
       </div>
       <div className="guide-actions">
         {step === "requirements" && (
-          <button type="button" className="primary" onClick={onRead}>
+          <button type="button" id="guide-next" className="primary" onClick={onRead}>
             次へ →
           </button>
         )}

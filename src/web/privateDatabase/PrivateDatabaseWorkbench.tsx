@@ -1,6 +1,7 @@
-import { Celebration } from "../Celebration.tsx";
+import { ChallengeWorkbench } from "../ChallengeWorkbench.tsx";
+import { evaluated } from "../../domain/progress.ts";
 import { assessPrivateDatabase } from "../../domain/privateDatabase/assessment.ts";
-import { AssessmentPanel } from "../AssessmentPanel.tsx";
+
 import { databaseObservationOf } from "./assessmentObservation.ts";
 import { databaseChoices, type DatabaseRoles } from "../../domain/privateDatabase/roles.ts";
 import { DatabaseRolePanel } from "./DatabaseRolePanel.tsx";
@@ -56,14 +57,22 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
     ),
     followUp,
   );
+  const key = JSON.stringify([resourceKeyOf(configuration), roles]);
+  const next =
+    assessments.find((a) => a.status === "unmet")?.nextAction ??
+    assessments.find((a) => a.status === "unobserved")?.nextAction;
+  const action = readBackHistory.requestError
+    ? { text: "読み戻しに失敗しました。「調べる」を押してもう一度確認してください。" }
+    : next
+      ? {
+          text: next,
+          targetId: !roles.webId || !roles.databaseId ? "challenge-design" : "challenge-controls",
+        }
+      : followUp
+        ? { text: "管理画面の追加要件は、構成図と設定を照らし合わせて確認してください。" }
+        : null;
   return (
     <div className="workbench private-database-workbench">
-      {/* 管理画面の追加要件は自動判定の対象外。 */}
-      <Celebration
-        assessments={assessments}
-        stage={followUp ? "extra" : "basic"}
-        attempt={followUp ? undefined : JSON.stringify([resourceKeyOf(configuration), roles])}
-      />
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
       {environmentReady && progress.state === "unread" && progress.moduleLoadFailed && (
@@ -94,46 +103,59 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
           )}
         </div>
       )}
-      <div className="workbench-columns">
-        <RequirementPanel
-          challenge={privateDatabaseChallenge}
-          routes={privateDatabaseChallenge.routes}
-          followUp={followUp}
-          onChangeStep={setFollowUp}
-          note={REQUIREMENT_NOTE}
-        >
-          <AssessmentPanel assessments={assessments} />
-        </RequirementPanel>
-        <AreaCanvas
-          configuration={configuration}
-          application={application}
-          onChange={(next) => {
-            const nextChoices = databaseChoices(next, selectedRoles);
-            setSelectedRoles({
-              webId: nextChoices.web.manual,
-              databaseId: nextChoices.database.manual,
-            });
-            if (resourceKeyOf(configuration) !== resourceKeyOf(next))
-              readBackHistory.invalidateAssessment();
-            setConfiguration(next);
-          }}
-        />
-        <div>
-          <DatabaseRolePanel
-            choices={choices}
+      <ChallengeWorkbench
+        grading="automatic"
+        environment={environment.state}
+        scope={followUp ? "extra" : "basic"}
+        celebrate={followUp ? "none" : "requirements"}
+        progress={
+          readBackHistory.pending
+            ? { state: "pending", attemptId: key, message: "現在の構成を確認しています。" }
+            : evaluated({ attemptId: key, evaluatedFor: key, requirements: assessments }, action)
+        }
+        brief={
+          <RequirementPanel
+            challenge={privateDatabaseChallenge}
+            routes={privateDatabaseChallenge.routes}
+            followUp={followUp}
+            onChangeStep={setFollowUp}
+            note={REQUIREMENT_NOTE}
+          />
+        }
+        design={
+          <AreaCanvas
+            configuration={configuration}
+            application={application}
             onChange={(next) => {
-              readBackHistory.invalidateAssessment();
-              setSelectedRoles(next);
+              const nextChoices = databaseChoices(next, selectedRoles);
+              setSelectedRoles({
+                webId: nextChoices.web.manual,
+                databaseId: nextChoices.database.manual,
+              });
+              if (resourceKeyOf(configuration) !== resourceKeyOf(next))
+                readBackHistory.invalidateAssessment();
+              setConfiguration(next);
             }}
           />
-          <ReadBackPanel
-            configuration={configuration}
-            history={readBackHistory}
-            environmentReady={environmentReady}
-            applying={progress.state === "applying"}
-          />
-        </div>
-      </div>
+        }
+        controls={
+          <>
+            <DatabaseRolePanel
+              choices={choices}
+              onChange={(next) => {
+                readBackHistory.invalidateAssessment();
+                setSelectedRoles(next);
+              }}
+            />
+            <ReadBackPanel
+              configuration={configuration}
+              history={readBackHistory}
+              environmentReady={environmentReady}
+              applying={progress.state === "applying"}
+            />
+          </>
+        }
+      />
     </div>
   );
 };

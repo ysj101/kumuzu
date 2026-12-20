@@ -6,7 +6,7 @@ import { inBrowser, openInBrowserMode, useBrowserSession } from "./browser_harne
 
 useBrowserSession();
 
-// 根拠と次の操作は、要件ごとの詳細を開いたときだけ見える
+// 根拠は、要件ごとの詳細を開いたときだけ見える
 const openAssessments = async (record: Locator): Promise<void> => {
   const closed = record.locator(".assessment details:not([open]) > summary");
   while ((await closed.count()) > 0) await closed.first().click();
@@ -82,8 +82,8 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     const firstId = await current.getByText(/^実行ID:/).innerText();
     assert.match(await current.innerText(), /購入権の割り当てをまだ確認できていません/);
     const assessment = current.getByRole("region", { name: "要件ごとの達成状況" });
-    assert.equal(await assessment.getAttribute("aria-live"), "polite");
-    assert.equal(await assessment.getAttribute("aria-atomic"), "true");
+    assert.equal(await assessment.locator(".progress-summary").getAttribute("aria-live"), "polite");
+    assert.equal(await assessment.locator(".progress-summary").getAttribute("aria-atomic"), "true");
 
     // 同じイベントループ内の連続クリックでも操作を二度送らない。
     await page
@@ -107,15 +107,16 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     await openAssessments(current);
     await current.getByText(/操作3は期待する再送と異なる順序/).waitFor();
     await noCelebration(page);
-    const archivedText = await current.innerText();
+    const archivedText = await current.locator(".assessment > ul").innerText();
 
     await click("記録を残して同じ方式で再挑戦");
     const records = page.locator(".sale-record");
     assert.equal(await records.count(), 2);
+    assert.equal(await records.nth(1).locator("[aria-live], [role=status]").count(), 0);
     await openAssessments(current);
     await openAssessments(records.nth(1));
     assert.notEqual(await current.getByText(/^実行ID:/).innerText(), firstId);
-    assert.equal(await records.nth(1).innerText(), archivedText);
+    assert.equal(await records.nth(1).locator(".assessment > ul").innerText(), archivedText);
     assert.match(await current.innerText(), /確定 99.*確保中 0.*残り 1/);
     assert.match(await current.innerText(), /全7手順のうち0手順/);
     await page.getByRole("heading", { name: "追加要件", exact: true }).waitFor();
@@ -135,7 +136,7 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     await checkCelebration(page, "追加要件も達成！");
     await current.getByText(/A が申込を再送しても、状態は変わりませんでした/).waitFor();
     assert.match(await current.innerText(), /B の購入が確定したあと.*\nA は「返金要確認」/);
-    assert.equal(await records.nth(1).innerText(), archivedText);
+    assert.equal(await records.nth(1).locator(".assessment > ul").innerText(), archivedText);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
     await click("記録を残して同じ方式で再挑戦");
     assert.equal(await records.count(), 3);
@@ -161,8 +162,8 @@ test("#204: 購入権と購入確定の判定を操作後に読み上げる", as
     await openAssessments(record);
     await record.getByText(/購入権の割り当てをまだ確認できていません/).waitFor();
     const assessment = record.getByRole("region", { name: "要件ごとの達成状況" });
-    assert.equal(await assessment.getAttribute("aria-live"), "polite");
-    assert.equal(await assessment.getAttribute("aria-atomic"), "true");
+    assert.equal(await assessment.locator(".progress-summary").getAttribute("aria-live"), "polite");
+    assert.equal(await assessment.locator(".progress-summary").getAttribute("aria-atomic"), "true");
     await click("A・B の申込を受付");
     await click("購入権を割り当てる");
     await record.getByText(/先着で A だけが決済待ち/).waitFor();

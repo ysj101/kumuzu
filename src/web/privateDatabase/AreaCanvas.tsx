@@ -216,7 +216,7 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
   const boxOf = arrowBoxesOf(shown, offsetOf);
 
   return (
-    <section className="design-area" aria-label="構成">
+    <section id="challenge-design" tabIndex={-1} className="design-area" aria-label="構成">
       <div className="canvas-heading">
         <CanvasTitle />
         {configuration.elements.length > 0 && (

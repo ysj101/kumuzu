@@ -24,7 +24,7 @@ export const InputForm = ({
   const target = design.nodes.find((node) => node.id === targetId);
   return (
     <section className="run-section" aria-labelledby="input-heading">
-      <h2 id="input-heading">
+      <h2 id="input-heading" tabIndex={-1}>
         <RunIcon name="input" />
         入力を流す
       </h2>

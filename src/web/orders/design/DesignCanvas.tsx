@@ -88,7 +88,13 @@ export const DesignCanvas = ({
   };
 
   return (
-    <section ref={ref} className="design-area" aria-label="構成">
+    <section
+      ref={ref}
+      id="challenge-design"
+      tabIndex={-1}
+      className="design-area"
+      aria-label="構成"
+    >
       <CanvasHeading
         nodes={design.nodes.length}
         connections={design.connections.length}

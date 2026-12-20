@@ -59,7 +59,7 @@ test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の
     await view.startExperiment("E1");
     await scene.page.locator('.run-area .guide [data-state="next"]').waitFor();
     assert.match(
-      await scene.page.locator(".game-progress").innerText(),
+      await scene.page.locator(".current-assessment").innerText(),
       /アオイの端末で「攻撃する」/,
     );
     await view.press("aoi");
@@ -69,9 +69,10 @@ test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の
     }
     await assertShown(view, fixedOutcomeOf(E1_NORMAL, "referenceSync"));
     const { page } = scene;
-    const status = page.locator(".run-area .assessment li[data-assessment-status=achieved]");
+    const status = page.locator(".run-area .experiment-result li[data-assessment-status=achieved]");
     await status.waitFor();
     await checkCelebration(page, "実験成功！");
+    assert.match(await page.locator(".progress-summary").innerText(), /2 \/ 3 達成/);
     assert.match(await page.locator(".boss-result").innerText(), /HP 2・勝者 未確定/);
     assert.equal(await page.locator("[data-confirmed-hp]").isVisible(), false);
     await page.getByText("端末と比較", { exact: true }).click();
@@ -82,7 +83,8 @@ test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の
     assert.match(await status.innerText(), /初期HP 3/);
     await noCelebration(page);
     await page.getByRole("button", { name: "SQS キュー", exact: true }).click();
-    assert.equal(await page.locator(".assessment").count(), 0);
+    await page.locator(".current-assessment[data-state=stale]").getByText("変更前の結果").waitFor();
+    assert.doesNotMatch(await page.locator(".progress-summary").innerText(), /実験成功/);
   });
 });
 
@@ -91,7 +93,9 @@ test("E2（同期）：先に押したアオイを保留すると、レンが勝
     const view = await openWorldBoss(scene);
     await view.button("同期構成で実験を始める").waitFor();
     await view.startExperiment("E2");
-    await scene.page.locator(".run-area [data-assessment-status=achieved]").waitFor();
+    await scene.page
+      .locator(".run-area .experiment-result [data-assessment-status=achieved]")
+      .waitFor();
     await scene.page.locator(".run-area [data-winner=ren]").waitFor({ state: "attached" });
     assert.equal(await scene.page.locator(".run-area [data-held-attack-id]").count(), 0);
     await assertShown(view, fixedOutcomeOf(E2_LAST_HIT, "referenceSync"));
@@ -107,8 +111,8 @@ test("E2（非同期）：SQSを経由してもレンの確定後にアオイを
     await view.button("参照の非同期構成を読み込む").click();
     await view.startExperiment("E2");
     await page.locator(".boss-starter [data-execution-mode=async]").waitFor();
-    await page.locator(".run-area [data-assessment-status=achieved]").waitFor();
-    const goals = page.locator(".game-progress");
+    await page.locator(".run-area .experiment-result [data-assessment-status=achieved]").waitFor();
+    const goals = page.locator(".current-assessment");
     assert.match(await goals.innerText(), /アオイとレンの端末で「表示を更新」/);
     for (const player of playerIdSchema.options) {
       await view.terminal(player).getByRole("button", { name: "表示を更新" }).click();
@@ -147,8 +151,11 @@ test("非同期・通知の8接続で実験成功とゲームの3要件を確認
       .waitFor();
     await view.startExperiment("E2");
     await page.getByRole("heading", { name: "実験成功", exact: true }).waitFor();
-    const goals = page.locator(".game-progress");
-    assert.equal(await goals.locator('[data-goal="achieved"]').count(), 3);
+    const goals = page.locator(".current-assessment");
+    assert.equal(
+      await goals.locator(':scope > ul > li[data-assessment-status="achieved"]').count(),
+      3,
+    );
     assert.match(await goals.innerText(), /配線の変更や追加の操作は不要/);
     assert.match(await goals.innerText(), /最後の一撃はレン/);
     assert.match(await view.terminal("ren").innerText(), /最後の一撃/);

@@ -37,7 +37,7 @@ export const ConfigurationCanvas = ({
   const size = canvasSizeOf({ nodes: [...INITIAL_CONFIGURATION.nodes, ...configuration.nodes] });
 
   return (
-    <section className="design-area" aria-label="構成">
+    <section id="challenge-design" tabIndex={-1} className="design-area" aria-label="構成">
       <CanvasHeading
         hint={null}
         resetDisabled={configuration === EMPTY_BATTLE_DESIGN && !editing}

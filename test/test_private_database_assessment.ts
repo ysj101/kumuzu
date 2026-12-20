@@ -396,3 +396,19 @@ test("両方の役割が確定したときだけ、外部からのDB接続を含
     { from: { kind: "ec2Instance", id: WEB_SERVER.id }, to: DATABASE_SERVER.id, port: 5432 },
   ]);
 });
+
+test("役割を元に戻した後に届いた古い応答は履歴に残っても、次の判定に混ぜない", () => {
+  const current = history();
+  const inspect = () => databaseObservationOf(configuration, current, applied, true, roles);
+  current.pending = "reachability";
+  current.assessmentStart = current.records.length;
+  assert.equal(inspect().status, "unobserved");
+  current.records.push(record([webCheck]));
+  current.assessmentStart = current.records.length;
+  current.pending = null;
+  assert.equal(inspect().status, "unobserved");
+  current.records.push(record([dbCheck]));
+  const latest = inspect();
+  assert.equal(latest.status, "observed");
+  assert.deepEqual(latest.verdicts, [dbCheck]);
+});

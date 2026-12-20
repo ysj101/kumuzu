@@ -19,7 +19,8 @@ import type { ExecutionEnvironment } from "../runtime/executionEnvironment.ts";
 import { WorkbenchHeader } from "../WorkbenchHeader.tsx";
 import { ComponentGlyph } from "./ComponentGlyph.tsx";
 import { AttackOrders } from "./ObservationHistory.tsx";
-import { WorldBossAssessments } from "./WorldBossAssessments.tsx";
+import { ChallengeWorkbench } from "../ChallengeWorkbench.tsx";
+import { lessonProgress } from "./battleProgress.ts";
 import { TroubleNotice } from "./TroubleNotice.tsx";
 import type { WorldBossRunState, LessonAction } from "./useWorldBossRun.ts";
 import "./firstBattle.css";
@@ -212,125 +213,157 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
       <WorkbenchHeader onLeave={() => void leave()} />
       <EnvironmentNotice environment={environment} />
       <main>
-        <h1>{WORLD_BOSS_CHALLENGE.title}</h1>
-        <p>
-          ボスの残りHPは1です。
-          <br />
-          HPの計算を止めている間も攻撃を受け付けてください。
-          <br />
-          計算を再開したら、最後の一撃を記録してください。
-        </p>
-        <section className="lesson-board" aria-label="攻撃の構成">
-          <header>
-            <h2>{queued ? "SQS経由" : "DynamoDBに直結"}</h2>
-            <span>
-              <Boss defeated={savedBoss(record)?.confirmedHp === 0} />
-              {record ? saved : "初期HP 1"}
-            </span>
-          </header>
-          <Route queued={queued} record={record} />
-          <p className="hint">部品を開くと実行記録を確認できます。</p>
-        </section>
-        <div className="lesson-controls" aria-live="polite">
-          {trouble ? (
+        <ChallengeWorkbench
+          grading="automatic"
+          scope={extended ? "race" : "basic"}
+          celebrate={trouble ? "none" : "requirements"}
+          layout="lesson"
+          environment={environment.state}
+          progress={
+            trouble
+              ? { state: "idle", next: { text: "実験を最初からやり直してください。" } }
+              : basic
+                ? extended
+                  ? lessonProgress(race?.run ?? basic.run, race, "race")
+                  : lessonProgress(basic.run, basic, "queued")
+                : {
+                    state: "idle",
+                    next: {
+                      text: insert
+                        ? "受付の後にSQSを追加してください。"
+                        : queued
+                          ? "集計を止めて攻撃を送ってください。"
+                          : "まず、直接つないだ構成で攻撃してください。",
+                    },
+                  }
+          }
+          brief={
             <>
-              <TroubleNotice trouble={trouble} />
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setDirect(null);
-                  setPaused(null);
-                  setResumed(null);
-                  setRace(null);
-                  setExtended(false);
-                  setConfiguration(REFERENCE_SYNC_CONFIGURATION);
-                  void session.reloadRecord();
-                }}
-              >
-                最初からやり直す
-              </button>
+              <h1>{WORLD_BOSS_CHALLENGE.title}</h1>
+              <p>
+                ボスの残りHPは1です。
+                <br />
+                HPの計算を止めている間も攻撃を受け付けてください。
+                <br />
+                計算を再開したら、最後の一撃を記録してください。
+              </p>
             </>
-          ) : (
+          }
+          design={
+            <section className="lesson-board" aria-label="攻撃の構成">
+              <header>
+                <h2>{queued ? "SQS経由" : "DynamoDBに直結"}</h2>
+                <span>
+                  <Boss defeated={savedBoss(record)?.confirmedHp === 0} />
+                  {record ? saved : "初期HP 1"}
+                </span>
+              </header>
+              <Route queued={queued} record={record} />
+              <p className="hint">部品を開くと実行記録を確認できます。</p>
+            </section>
+          }
+          controls={
             <>
-              {insert ? (
-                <button onClick={() => setConfiguration(REFERENCE_ASYNC_CONFIGURATION)}>
-                  受付の後にSQSを追加
-                </button>
-              ) : (
-                !resumed && (
-                  <button
-                    disabled={busy || environment.state !== "ready"}
-                    onClick={() => void execute()}
-                  >
-                    {busy
-                      ? "実行中…"
-                      : !queued
-                        ? "攻撃を1件送る"
-                        : !paused
-                          ? "集計を止めて同じ攻撃を送る"
-                          : "集計を再開"}
-                  </button>
-                )
-              )}
-            </>
-          )}
-        </div>
-        {basic && (
-          <WorldBossAssessments run={basic.run} record={basic} kind="queued" current={!extended} />
-        )}
-        {direct && resumed && paused && (
-          <section className="lesson-compare">
-            <h2>同じ攻撃の結果を比べる</h2>
-            <table>
-              <thead>
-                <tr>
-                  <th>構成</th>
-                  <th>応答</th>
-                  <th>応答時の保存結果</th>
-                  <th>再開後</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th>Lambda（受付） → DynamoDB</th>
-                  <td>{attackResponseReadingOf(direct, AOI_FIRST_ATTACK_ID).text}</td>
-                  <td>{savedState(direct)}</td>
-                  <td>停止なし</td>
-                </tr>
-                <tr>
-                  <th>Lambda（受付） → SQS → Lambda（集計） → DynamoDB</th>
-                  <td>{attackResponseReadingOf(paused, AOI_FIRST_ATTACK_ID).text}</td>
-                  <td>{savedState(paused)}</td>
-                  <td>{savedState(resumed)}</td>
-                </tr>
-              </tbody>
-            </table>
-            <button disabled={busy} onClick={() => setExtended(!extended)}>
-              {extended ? "基本要件に戻る" : "発展課題を開く"}
-            </button>
-            {extended && (
-              <>
-                <h2>発展課題 2人が同時に攻撃したら？</h2>
-                <button disabled={busy || !!trouble} onClick={() => void execute()}>
-                  2人の攻撃を同時に送る
-                </button>
-                <WorldBossAssessments run={race?.run ?? resumed.run} record={race} kind="race" />
-                {race && !trouble && (
+              <div className="lesson-controls">
+                {trouble ? (
                   <>
-                    <p>{savedState(race)}</p>
-                    <AttackOrders
-                      observations={race.observations}
-                      labels={attackLabelsOf(race.observations)}
-                    />
+                    <TroubleNotice trouble={trouble} />
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        setDirect(null);
+                        setPaused(null);
+                        setResumed(null);
+                        setRace(null);
+                        setExtended(false);
+                        setConfiguration(REFERENCE_SYNC_CONFIGURATION);
+                        void session.reloadRecord();
+                      }}
+                    >
+                      最初からやり直す
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {insert ? (
+                      <button onClick={() => setConfiguration(REFERENCE_ASYNC_CONFIGURATION)}>
+                        受付の後にSQSを追加
+                      </button>
+                    ) : (
+                      !resumed && (
+                        <button
+                          disabled={busy || environment.state !== "ready"}
+                          onClick={() => void execute()}
+                        >
+                          {busy
+                            ? "実行中…"
+                            : !queued
+                              ? "攻撃を1件送る"
+                              : !paused
+                                ? "集計を止めて同じ攻撃を送る"
+                                : "集計を再開"}
+                        </button>
+                      )
+                    )}
                   </>
                 )}
-              </>
-            )}
-          </section>
-        )}
-        <button className="quiet" disabled={busy} onClick={onExplore}>
-          構成を自分で試す
-        </button>
+              </div>
+              {direct && resumed && paused && (
+                <section className="lesson-compare">
+                  <h2>同じ攻撃の結果を比べる</h2>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>構成</th>
+                        <th>応答</th>
+                        <th>応答時の保存結果</th>
+                        <th>再開後</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th>Lambda（受付） → DynamoDB</th>
+                        <td>{attackResponseReadingOf(direct, AOI_FIRST_ATTACK_ID).text}</td>
+                        <td>{savedState(direct)}</td>
+                        <td>停止なし</td>
+                      </tr>
+                      <tr>
+                        <th>Lambda（受付） → SQS → Lambda（集計） → DynamoDB</th>
+                        <td>{attackResponseReadingOf(paused, AOI_FIRST_ATTACK_ID).text}</td>
+                        <td>{savedState(paused)}</td>
+                        <td>{savedState(resumed)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <button disabled={busy} onClick={() => setExtended(!extended)}>
+                    {extended ? "基本要件に戻る" : "発展課題を開く"}
+                  </button>
+                  {extended && (
+                    <>
+                      <h2>発展課題 2人が同時に攻撃したら？</h2>
+                      <button disabled={busy || !!trouble} onClick={() => void execute()}>
+                        2人の攻撃を同時に送る
+                      </button>
+
+                      {race && !trouble && (
+                        <>
+                          <p>{savedState(race)}</p>
+                          <AttackOrders
+                            observations={race.observations}
+                            labels={attackLabelsOf(race.observations)}
+                          />
+                        </>
+                      )}
+                    </>
+                  )}
+                </section>
+              )}
+              <button className="quiet" disabled={busy} onClick={onExplore}>
+                構成を自分で試す
+              </button>
+            </>
+          }
+        />
       </main>
     </div>
   );

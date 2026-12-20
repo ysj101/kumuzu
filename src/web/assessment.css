@@ -5,6 +5,9 @@
 
 .assessment ul {
   display: grid;
+  list-style: none;
+  padding: 0;
+  margin: 0;
   gap: var(--space-1);
 }
 
@@ -50,12 +53,51 @@
   font-size: 14px;
 }
 
-.assessment-action {
-  padding-block: var(--space-2);
-  border-top: 1px dashed var(--line);
+[data-execution] {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-
-.assessment-action strong {
-  display: block;
+.current-assessment {
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
   color: var(--ink);
+}
+.assessment li > p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.requirement-list > summary {
+  font-weight: 700;
+}
+.progress-summary {
+  display: grid;
+  gap: var(--space-1);
+}
+.progress-summary h3 {
+  font-size: 16px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.progress-summary h4[data-status="achieved"] {
+  color: var(--observed);
+}
+.progress-summary p {
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.progress-jump {
+  display: none;
+}
+@media (max-width: 960px) {
+  .sale-grid[data-workbench] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .progress-jump {
+    display: block;
+    justify-self: start;
+    margin: 8px 16px;
+    font-size: 14px;
+  }
 }

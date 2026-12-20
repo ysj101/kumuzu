@@ -15,11 +15,11 @@ test("貼り付けた要件文は、全文を目的に、最初の行を題に�
   });
 });
 
-test("前後の空白と空行は落とし、題は最初の空でない行から取る", () => {
+test("本文の前後の空白と空行を残し、題は最初の空でない行から取る", () => {
   const challenge = challengeFromPastedText("\r\n   \r\n  要件 A  \r\n詳細\n\n");
 
   assert.equal(challenge?.title, "要件 A");
-  assert.equal(challenge?.goal, "要件 A  \r\n詳細");
+  assert.equal(challenge?.goal, "\r\n   \r\n  要件 A  \r\n詳細\n\n");
 });
 
 test("空または空白だけの入力は、お題にしない", () => {
