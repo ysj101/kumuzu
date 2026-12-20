@@ -1,3 +1,4 @@
+import { checkCelebration, noCelebration } from "./celebration.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Locator, Page } from "playwright";
@@ -314,6 +315,7 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
     await panel.getByText(/通信は流さず、エミュレーターから読んだ/).waitFor();
     const { web } = await publishWebAndConnectDatabase(page, canvas);
     await assertAutomaticChecks(page, panel);
+    await checkCelebration(page, "基本要件クリア！");
 
     const roles = page.getByRole("region", { name: "Web と DB の役割" });
     assert.equal(await roles.locator("select").count(), 0);
@@ -353,6 +355,7 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
     assert.match(webToDatabase.stages.join("\n"), /グループ sg-\S+ から TCP 5432 を許可/);
 
     await assertTrafficProgress(page, ["達成", "達成", "達成"]);
+    await noCelebration(page);
     // 判断は、同じ結果に並ぶ所属と経路から決まる
     assert.equal((await serverFactIn(entryOf(panel, 4), "server-2")).route, "なし");
     assert.match((await entryOf(panel, 4).getAttribute("aria-label")) ?? "", /構成 1/);

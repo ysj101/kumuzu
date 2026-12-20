@@ -275,7 +275,9 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
             </>
           )}
         </div>
-        {basic && <WorldBossAssessments run={basic.run} record={basic} kind="queued" />}
+        {basic && (
+          <WorldBossAssessments run={basic.run} record={basic} kind="queued" current={!extended} />
+        )}
         {direct && resumed && paused && (
           <section className="lesson-compare">
             <h2>同じ攻撃の結果を比べる</h2>

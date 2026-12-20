@@ -1,3 +1,4 @@
+import { checkCelebration, noCelebration } from "./celebration.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Locator, Page } from "playwright";
@@ -79,8 +80,10 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     assert.equal(await roles.locator("select").count(), 0);
     const first = `browser-test-${Date.now()}-1`;
     await orders.publish(first);
+    await noCelebration(page);
     assert.equal(await orders.observationOf("shipping"), "unobserved");
     assert.match(await orders.receive("shipping"), new RegExp(first));
+    await checkCelebration(page, "基本要件クリア！", "escape");
     assert.equal(await statusOf("基本要件"), "achieved");
     assert.doesNotMatch(await roles.innerText(), /監査|追加要件/);
     assert.doesNotMatch(await assessment.innerText(), /追加要件/);
@@ -97,6 +100,7 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     assert.equal(await stepTwo.count(), 0);
     assert.doesNotMatch(await roles.innerText(), /監査|追加要件/);
     assert.doesNotMatch(await assessment.innerText(), /追加要件/);
+    await noCelebration(page);
     await page.goForward();
     await stepTwo.waitFor();
     await orders.button("← STEP 1 に戻る").click();
@@ -120,6 +124,7 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     await select.selectOption({ index: 1 });
     assert.equal(await statusOf("基本要件"), "achieved");
     assert.equal(await statusOf("追加要件"), "unmet");
+    await noCelebration(page);
     await orders.button("監査の受信を停止").click();
     assert.ok(await orders.button("監査の受信を停止中").isDisabled());
     assert.equal(await roles.locator("select").count(), 1);
@@ -133,10 +138,12 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     assert.match(await orders.receive("audit"), new RegExp(second));
 
     assert.equal(await statusOf("追加要件"), "achieved");
+    await checkCelebration(page, "追加要件も達成！");
     await orders.button("← STEP 1 に戻る").click();
     assert.equal(await orders.button("監査の受信を停止").count(), 0);
     await orders.button("追加要件に挑戦する →").click();
     assert.equal(await statusOf("追加要件"), "achieved");
+    await noCelebration(page);
     const history = page.getByRole("region", { name: "実行履歴" });
     await history.getByText(first).first().waitFor();
     assert.equal(await history.locator("details").count(), 0);
@@ -228,6 +235,7 @@ test("初回ガイドでSNSからSQSへ届け、受信後は同じ構成でガ�
     assert.equal(await next.count(), 0);
     await receive.click();
     await next.waitFor();
+    await checkCelebration(page, "基本要件クリア！");
     assert.match(await page.getByRole("region", { name: "結果を調べる" }).innerText(), /A-001/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
     await orders.button("orders から shipping への接続を構成図から削除").click();
@@ -284,6 +292,7 @@ test("配送と監査を再度調べて空でも、同じ注文で達成した�
     await orders.receive("audit");
     const achieved = page.locator('[data-assessment-status="achieved"]');
     assert.equal(await achieved.count(), 2);
+    await checkCelebration(page, "追加要件も達成！");
     for (const queue of ["shipping", "audit"]) {
       await orders.receive(queue);
       await page
@@ -291,6 +300,7 @@ test("配送と監査を再度調べて空でも、同じ注文で達成した�
         .getByText(/メッセージは無かった/)
         .waitFor();
       assert.equal(await achieved.count(), 2);
+      await noCelebration(page);
     }
     await orders.publish("A-002");
     assert.equal(await achieved.count(), 0);

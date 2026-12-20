@@ -1,3 +1,4 @@
+import { checkCelebration, noCelebration } from "./celebration.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Locator } from "playwright";
@@ -98,12 +99,14 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     await current.getByText(/先着で A だけが決済待ち/).waitFor();
     await click("決済成功");
     await current.getByText(/A の購入が確定/).waitFor();
+    await checkCelebration(page, "基本要件クリア！", "auto");
     await click("追加要件を開く");
     await current
       .getByText("追加要件：再送・期限切れ・再割り当て後の遅延通知", { exact: true })
       .waitFor();
     await openAssessments(current);
     await current.getByText(/操作3は期待する再送と異なる順序/).waitFor();
+    await noCelebration(page);
     const archivedText = await current.innerText();
 
     await click("記録を残して同じ方式で再挑戦");
@@ -122,14 +125,21 @@ test("#204 #205 #206: 通常決済後に判定を残し、同方式の新しい�
     await click("15秒経過・予約期限切れ");
     await click("次の人に割り当てる");
     await click("決済成功");
+    await noCelebration(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 375, height: 812 });
     await click("30秒後に成功通知");
+    const banner = page.locator(".celebration");
+    await banner.waitFor({ timeout: 5000 });
+    assert.equal(await banner.evaluate((el) => el.getAnimations({ subtree: true }).length), 0);
+    await checkCelebration(page, "追加要件も達成！");
     await current.getByText(/A が申込を再送しても、状態は変わりませんでした/).waitFor();
     assert.match(await current.innerText(), /B の購入が確定したあと.*\nA は「返金要確認」/);
     assert.equal(await records.nth(1).innerText(), archivedText);
-    await page.setViewportSize({ width: 375, height: 812 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
     await click("記録を残して同じ方式で再挑戦");
     assert.equal(await records.count(), 3);
+    await noCelebration(page);
     await openAssessments(current);
     assert.match(await current.innerText(), /全7手順のうち0手順/);
     assert.doesNotMatch(await current.innerText(), /B の購入が確定したあと/);

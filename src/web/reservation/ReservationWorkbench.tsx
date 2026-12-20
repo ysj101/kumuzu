@@ -1,3 +1,4 @@
+import { Celebration } from "../Celebration.tsx";
 import { ApplicationDiagram } from "./ApplicationDiagram.tsx";
 import { useRef, useState } from "react";
 import { assessReservation } from "../../domain/reservation/assessment.ts";
@@ -174,6 +175,11 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
     : [];
   return (
     <main className="reservation">
+      <Celebration
+        assessments={run?.assessments ?? []}
+        stage={extended ? "extra" : "basic"}
+        attempt={run?.id}
+      />
       <header>
         <Brand onHome={onLeave} />
         <button onClick={onLeave}>お題を選び直す</button>

@@ -1,3 +1,4 @@
+import { checkCelebration, noCelebration } from "./celebration.ts";
 import { stopWasm } from "./stopWasm.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -65,6 +66,7 @@ test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の
     const { page } = scene;
     const status = page.locator(".requirement .assessment li[data-assessment-status=achieved]");
     await status.waitFor();
+    await checkCelebration(page, "実験成功！");
     assert.match(await page.locator(".boss-result").innerText(), /HP 2・勝者 未確定/);
     assert.equal(await page.locator("[data-confirmed-hp]").isVisible(), false);
     await page.getByText("端末と比較", { exact: true }).click();
@@ -73,6 +75,7 @@ test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の
     assert.equal(await status.locator("p").first().isVisible(), false);
     await status.locator("summary").click();
     assert.match(await status.innerText(), /初期HP 3/);
+    await noCelebration(page);
     await page.getByRole("button", { name: "SQS キュー", exact: true }).click();
     assert.equal(await page.locator(".assessment").count(), 0);
   });
@@ -245,6 +248,7 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     assert.match(await board.innerText(), /attack-aoi-1.*MessageId/);
     await button("集計を再開").click();
     await button("発展課題を開く").waitFor();
+    await checkCelebration(page, "基本要件クリア！");
     const raceStatus = page.getByText("同時攻撃の勝者");
     assert.equal(await raceStatus.count(), 0);
     assert.equal(await button("2人の攻撃を同時に送る").count(), 0);
@@ -263,10 +267,13 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     await button("2人の攻撃を同時に送る").click();
     await page.getByRole("heading", { name: "押した順・受付に届いた順・確定した順" }).waitFor();
     assert.match(await board.innerText(), /HP 0・勝者 (アオイ|レン)/);
+    await checkCelebration(page, "発展課題クリア！");
     await button("基本要件に戻る").click();
+    await noCelebration(page);
     assert.equal(await raceStatus.count(), 0);
     assert.equal(await button("2人の攻撃を同時に送る").count(), 0);
     await button("発展課題を開く").click();
+    await noCelebration(page);
     await page.getByRole("heading", { name: "押した順・受付に届いた順・確定した順" }).waitFor();
     await button("構成を自分で試す").click();
     assert.equal(await page.locator("button[data-rerun-source]").count(), 3);
