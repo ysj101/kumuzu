@@ -19,6 +19,14 @@ export default defineConfig(({ mode }) => {
       {
         name: "challenge-pages",
         apply: "build",
+        // import に失敗した URL をブラウザが記憶しても、同じ版にクエリを付けて再試行できるようにする。
+        transformIndexHtml(_, { bundle }) {
+          const sdk = Object.values(bundle ?? {}).find(
+            (file) =>
+              file.type === "chunk" && file.facadeModuleId?.endsWith("/sdkPrivateNetwork.ts"),
+          );
+          if (sdk) return [{ tag: "meta", attrs: { name: "kumuzu-ec2", content: sdk.fileName } }];
+        },
         async writeBundle({ dir }, bundle) {
           // GitHub Pages は任意のパスをルートの index.html に書き換えない。
           if (!dir || !bundle["index.html"]) return;

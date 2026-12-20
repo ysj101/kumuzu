@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: pages
@@ -60,9 +61,31 @@ jobs:
       - run: pnpm test:static
         env:
           KUMUZU_STATIC_BASE: ${{ env.BASE_PATH }}
+      # 失敗したビルドや PR の成果物は使わない。履歴のない旧タグへのロールバックも許す。
+      - name: 前回の公開版から旧タブ用のファイルを引き継ぐ
+        if: hashFiles('scripts/retainPagesAssets.ts') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          run=$(gh api "$api/workflows/deploy.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+          if [[ -n "$run" ]]; then
+            artifact=$(gh api "$api/runs/$run/artifacts" --jq '.artifacts[] | select(.name == "github-pages" and .expired == false) | .id')
+          fi
+          if [[ -n "${artifact:-}" ]]; then
+            gh run download "$run" --name github-pages --dir "$RUNNER_TEMP/pages-archive"
+            mkdir "$RUNNER_TEMP/previous"
+            tar -xf "$RUNNER_TEMP/pages-archive/artifact.tar" -C "$RUNNER_TEMP/previous"
+            node scripts/retainPagesAssets.ts "$RUNNER_TEMP/previous"
+          else
+            echo "::warning::前回の公開成果物がないため、最新版から履歴を開始します"
+            node scripts/retainPagesAssets.ts
+          fi
       - uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: dist
+          retention-days: 7
 
   deploy:
     name: GitHub Pages へ配る

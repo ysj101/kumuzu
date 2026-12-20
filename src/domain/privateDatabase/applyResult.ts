@@ -25,6 +25,7 @@ export type AppliedStep = z.infer<typeof appliedStepSchema>;
 
 // elements のキーは構成の要素 ID。steps は実行した順で、失敗した手順より後は実行しない
 export const privateDatabaseApplyResultSchema = z.object({
+  moduleLoadFailed: z.literal(true).optional(),
   elements: z.record(z.string(), elementApplyStateSchema),
   steps: z.array(appliedStepSchema),
 });
