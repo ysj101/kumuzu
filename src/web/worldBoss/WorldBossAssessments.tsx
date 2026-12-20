@@ -1,3 +1,4 @@
+import { Celebration } from "../Celebration.tsx";
 import {
   assessWorldBoss,
   type AssessmentRecord,
@@ -21,20 +22,29 @@ export const WorldBossAssessments = ({
   record,
   experimentId,
   kind = "free",
+  current = true,
 }: {
   run: WorldBossRun;
   record: AssessmentRecord | null;
   experimentId?: string;
+  current?: boolean;
   kind?: WorldBossAssessmentKind;
 }) => {
   const experiment = (["E1", "E2", "E3", "E4"] as const).find((id) => id === experimentId);
   const key = experiment ?? kind;
   const result = assessWorldBoss(run, record, key);
   return (
-    <AssessmentPanel
-      assessments={[
-        { ...result, title: shortTitle[key], reason: result.title + "。\n\n" + result.reason },
-      ]}
-    />
+    <>
+      <Celebration
+        assessments={[result]}
+        stage={experiment ? "experiment" : kind === "race" ? "race" : "basic"}
+        attempt={current ? run.runId : undefined}
+      />
+      <AssessmentPanel
+        assessments={[
+          { ...result, title: shortTitle[key], reason: result.title + "。\n\n" + result.reason },
+        ]}
+      />
+    </>
   );
 };

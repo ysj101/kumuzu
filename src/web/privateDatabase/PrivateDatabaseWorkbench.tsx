@@ -1,3 +1,4 @@
+import { Celebration } from "../Celebration.tsx";
 import { assessPrivateDatabase } from "../../domain/privateDatabase/assessment.ts";
 import { AssessmentPanel } from "../AssessmentPanel.tsx";
 import { databaseObservationOf } from "./assessmentObservation.ts";
@@ -35,8 +36,26 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
     roles,
     environmentReady && progress.state === "applied",
   );
+  const assessments = assessPrivateDatabase(
+    configuration,
+    roles,
+    databaseObservationOf(
+      configuration,
+      readBackHistory,
+      application.applied,
+      environmentReady,
+      roles,
+    ),
+    followUp,
+  );
   return (
     <div className="workbench private-database-workbench">
+      {/* 管理画面の追加要件は自動判定の対象外。 */}
+      <Celebration
+        assessments={assessments}
+        stage={followUp ? "extra" : "basic"}
+        attempt={followUp ? undefined : JSON.stringify([resourceKeyOf(configuration), roles])}
+      />
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
       <div className="workbench-columns">
@@ -47,20 +66,7 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
           onChangeStep={setFollowUp}
           note={REQUIREMENT_NOTE}
         >
-          <AssessmentPanel
-            assessments={assessPrivateDatabase(
-              configuration,
-              roles,
-              databaseObservationOf(
-                configuration,
-                readBackHistory,
-                application.applied,
-                environmentReady,
-                roles,
-              ),
-              followUp,
-            )}
-          />
+          <AssessmentPanel assessments={assessments} />
         </RequirementPanel>
         <AreaCanvas
           configuration={configuration}

@@ -1,3 +1,4 @@
+import { Celebration } from "../Celebration.tsx";
 import { RoleField } from "../RoleField.tsx";
 import { assessOrders, type AuditPause } from "../../domain/orders/assessment.ts";
 import { AssessmentPanel } from "../AssessmentPanel.tsx";
@@ -71,6 +72,11 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
       : "requirements";
   return (
     <div className="workbench orders-workbench">
+      <Celebration
+        assessments={assessments}
+        stage={requirements.followUp ? "extra" : "basic"}
+        attempt={records.findLast((r) => r.kind === "input")?.id}
+      />
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
 
