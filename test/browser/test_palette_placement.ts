@@ -61,6 +61,8 @@ test("パレットからの配置は中断や図外で追加せず、プレビ�
 test("「最後の一撃は誰のもの？」でもスクロールした構成図にDynamoDBを配置できる", async () => {
   await inBrowser("place-boss", async (scene) => {
     const { page } = scene;
+    // 構成図が縦に収まりきらない高さで、スクロール後の配置座標を検証する。
+    await page.setViewportSize({ width: 1600, height: 660 });
     await openInBrowserMode(scene);
     await page.getByRole("button", { name: /最後の一撃は誰のもの？/ }).click();
     await page.getByRole("button", { name: "対戦例を見る" }).click();

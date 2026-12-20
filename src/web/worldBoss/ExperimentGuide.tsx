@@ -30,13 +30,8 @@ type ExperimentGuideProps = {
 export const ExperimentGuide = ({ experiment, record, execution }: ExperimentGuideProps) => {
   const guide = experimentGuideOf(experiment.procedure.steps, record, execution);
   return (
-    <details className="run-section guide">
+    <details open className="run-section guide">
       <summary>実験手順・{experiment.title}</summary>
-      <p className="guide-question">
-        結果を予想してから進めましょう。
-        <br />
-        {experiment.question}
-      </p>
       <ol className="guide-steps">
         {guide.steps.map((step, index) => {
           const state = stateOf(step, index, guide.nextStepIndex);

@@ -5,7 +5,6 @@ import type { ReferenceConfiguration } from "../../domain/worldBoss/experimentEx
 import { referenceConfigurationSchema } from "../../domain/worldBoss/experimentExpectation.ts";
 import { REFERENCE_CONFIGURATION_LABEL } from "../../domain/worldBoss/referenceConfigurations.ts";
 import { rerunPlanOf } from "../../domain/worldBoss/rerunPlan.ts";
-import { UNDECLARED_LABEL } from "../../domain/worldBoss/runDeclaration.ts";
 import { configurationSummaryOf, lastWinnerReadingOf } from "../../domain/worldBoss/runReading.ts";
 import type { RunRecord } from "../../domain/worldBoss/runRecords.ts";
 import type { RerunReport } from "./useWorldBossRun.ts";
@@ -115,7 +114,6 @@ const RunRow = (props: RowProps) => {
       </td>
       <td data-configuration-summary>{configurationSummaryOf(record) ?? "解決できません"}</td>
       <td>{run.initialHp}</td>
-      <td>{run.declaration.lastHitRule ?? UNDECLARED_LABEL}</td>
       <WinnerCell record={record} />
       <td>{run.rerunOfRunId === null ? "—" : <RunIdCode runId={run.rerunOfRunId} />}</td>
       <td className="compare-choice">
@@ -183,7 +181,6 @@ const HEADINGS = [
   "実行ID",
   "構成",
   "初期HP",
-  "宣言した「最後」",
   "勝者（最後に DB を読み出した時点）",
   "再実行元",
   "比較に置く",
