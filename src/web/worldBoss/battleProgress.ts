@@ -78,7 +78,7 @@ function advice({ run, record, experiment, result }: Props, stale: PlayerId[], c
       .toSorted((a, b) => a.sequence - b.sequence)
       .at(-1);
     if (worker?.point === "workerStopped")
-      return "Lambda（集計）で「集計ワーカーを再開」を押してください。";
+      return "「集計の停止・再開」で「集計ワーカーを再開」を押してください。";
   }
   if (!latest)
     return events.some((e) => e.point === "pressed")

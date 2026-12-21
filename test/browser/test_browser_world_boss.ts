@@ -54,7 +54,7 @@ const assertShown = async (
 test("E1（同期・読直し）：アオイの攻撃が確定し、両端末の表示が期待と一致する", async () => {
   await inBrowser("E1", async (scene) => {
     const view = await openWorldBoss(scene);
-    await scene.page.getByText("構成例を読み込む").click();
+    await scene.page.getByText("構成例を読み込む", { exact: true }).click();
     await view.button("参照の同期構成を読み込む").click();
     await view.startExperiment("E1");
     await scene.page.locator('.run-area .guide [data-state="next"]').waitFor();
@@ -99,6 +99,7 @@ test("E2（同期）：先に押したアオイを保留すると、レンが勝
     await scene.page.locator(".run-area [data-winner=ren]").waitFor({ state: "attached" });
     assert.equal(await scene.page.locator(".run-area [data-held-attack-id]").count(), 0);
     await assertShown(view, fixedOutcomeOf(E2_LAST_HIT, "referenceSync"));
+    assert.equal(await scene.page.locator("#tally-worker-heading").count(), 0);
     assert.match(await view.historyText(), /実験装置で保留.*実験装置で解放/);
   });
 });
@@ -149,6 +150,15 @@ test("非同期・通知の8接続で実験成功とゲームの3要件を確認
     await page
       .locator(".boss-starter [data-execution-mode=async][data-display-method=notification]")
       .waitFor();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.evaluate(() => {
+      document.addEventListener("animationstart", (event) => {
+        if (event.animationName === "celebrate-pop")
+          document.body.dataset.celebrations = String(
+            Number(document.body.dataset.celebrations ?? 0) + 1,
+          );
+      });
+    });
     await view.startExperiment("E2");
     await page.getByRole("heading", { name: "実験成功", exact: true }).waitFor();
     const goals = page.locator(".current-assessment");
@@ -160,9 +170,13 @@ test("非同期・通知の8接続で実験成功とゲームの3要件を確認
     assert.match(await goals.innerText(), /最後の一撃はレン/);
     assert.match(await view.terminal("ren").innerText(), /最後の一撃/);
     assert.match(await view.terminal("aoi").innerText(), /討伐後のため不成立/);
+    await page.locator('body[data-celebrations="1"]').waitFor({ timeout: 5000 });
     await checkCelebration(page, "実験成功！");
     await view.readDatabase();
     await noCelebration(page);
+    await view.startExperiment("E2");
+    await page.locator('body[data-celebrations="2"]').waitFor({ timeout: 5000 });
+    await checkCelebration(page, "実験成功！");
     await view.press("aoi");
     await goals.getByText(/順番か回数/).waitFor();
     assert.doesNotMatch(await goals.innerText(), /追加の操作は不要/);
@@ -176,7 +190,9 @@ test("E3（非同期）：止めているあいだは受付済みで確定しな
   await inBrowser("E3", async (scene) => {
     const view = await openWorldBoss(scene);
     await view.startExperiment("E3");
-    await scene.page.locator("[data-worker-state=running]").waitFor();
+    const controls = scene.page.getByRole("region", { name: "集計の停止・再開" });
+    await controls.locator("[data-worker-state=running]").waitFor();
+    assert.match(await controls.innerText(), /Lambda（集計）だけを止めて.*受付.*SQS キュー/);
     await view.button("集計ワーカーを停止").click();
     await scene.page.locator("[data-worker-state=stopped]").waitFor();
     await view.press("aoi");
@@ -452,6 +468,10 @@ test("「最後の一撃は誰のもの？」で部品の役割と要件が最�
     await role.waitFor();
     const brief = await page.getByRole("complementary", { name: "お題の要件" }).innerText();
     assert.match(brief, /協力ゲーム/);
+    assert.doesNotMatch(brief, /最初の構成/);
+    assert.match(brief, /同期.*直接つなぎます/);
+    assert.match(brief, /非同期.*SQS キュー → Lambda（集計）→ DynamoDB/);
+    assert.match(brief, /通知.*AppSync Events.*両端末/);
     assert.match(brief, /標準キューでは、送信した順に届くとは限りません/);
     assert.doesNotMatch(brief, /設計メモ|エミュレーター|アプリ内で再現/);
     const canvas = await page.locator(".design-area").boundingBox();

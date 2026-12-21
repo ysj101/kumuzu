@@ -74,9 +74,9 @@ const instructionOf = (steps: ExperimentStep[], step: ExperimentStep): string =>
     case "observe":
       return `${READ_DATABASE}DB の確定状態、二人の端末の表示、押した順と確定した順を見比べる`;
     case "stopWorker":
-      return "Lambda（集計）で「集計ワーカーを停止」を押す";
+      return "「集計の停止・再開」で「集計ワーカーを停止」を押す";
     case "resumeWorker":
-      return "Lambda（集計）で「集計ワーカーを再開」を押す";
+      return "「集計の停止・再開」で「集計ワーカーを再開」を押す";
     case "holdNotifications":
       return `実験装置の「${notificationHoldActionOf(step.playerId)}」を押す`;
     case "releaseNotifications":
