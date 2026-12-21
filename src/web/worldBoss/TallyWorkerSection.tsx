@@ -58,11 +58,11 @@ export const TallyWorkerSection = ({ run, onOperated }: TallyWorkerSectionProps)
 
   return (
     <section className="run-section" aria-labelledby="tally-worker-heading">
-      <h2 id="tally-worker-heading">{COMPONENT_KIND_LABEL.tallyWorker}</h2>
-      <details>
-        <summary>キューの詳細</summary>
-        <QueueBindingNote run={run} />
-      </details>
+      <h2 id="tally-worker-heading">集計の停止・再開</h2>
+      <p>
+        非同期の実験では、Lambda（集計）だけを止めて、受付が続く様子を確認できます。停止中の攻撃はSQS
+        キューにたまり、再開すると集計が進みます。
+      </p>
       <WorkerFact status={worker.status} />
       <div className="attack-buttons">
         <button
@@ -82,6 +82,10 @@ export const TallyWorkerSection = ({ run, onOperated }: TallyWorkerSectionProps)
           集計ワーカーを再開
         </button>
       </div>
+      <details>
+        <summary>キューの詳細</summary>
+        <QueueBindingNote run={run} />
+      </details>
       {worker.failure !== null && (
         <p className="fact fact-failed" role="alert">
           {worker.failure}

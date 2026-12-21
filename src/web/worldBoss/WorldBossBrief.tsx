@@ -26,15 +26,31 @@ export const WorldBossBrief = ({ onExample }: { onExample: () => void }) => (
       <li>攻撃が命中するたびにHPを1減らし、両端末に同じ残りHPを表示する。</li>
       <li>DBでHPを0にした攻撃を最後の一撃とし、勝者を1人だけ記録する。</li>
     </ul>
-    <h2 className="requirement-heading">最初の構成</h2>
+    <h2 className="requirement-heading">攻撃の処理方法を選ぶ</h2>
     <p>
-      両端末をLambda（受付）につなぎ、そこからDynamoDB
-      テーブルにつなぎます。各端末で「表示を更新」を押すと、保存したHPを読み直せます。
+      構成図の「構成例を読み込む」で同期か非同期を選べます。どちらも両端末をLambda（受付）につなぎます。
     </p>
-    <p>
-      集計を止めても攻撃を受け付けるには、受付からテーブルへの線を外し、SQS
-      キューとLambda（集計）をこの順につなぎます。
-    </p>
+    <ul>
+      <li>
+        <strong>同期</strong> 受付でHPと勝者を確定します。Lambda（受付）をDynamoDB
+        テーブルに直接つなぎます。
+      </li>
+      <li>
+        <strong>非同期</strong> 集計を止めても攻撃を受け付けられます。Lambda（受付）→ SQS キュー →
+        Lambda（集計）→ DynamoDB テーブルの順につなぎます。
+      </li>
+    </ul>
+    <h2 className="requirement-heading">端末に残りHPを表示する</h2>
+    <ul>
+      <li>
+        <strong>読直し</strong> 各端末で「表示を更新」を押すと、保存したHPを読み直せます。
+      </li>
+      <li>
+        <strong>通知</strong>{" "}
+        HPを自動で更新するには、同期ならLambda（受付）、非同期ならLambda（集計）をAppSync
+        Eventsにつなぎ、そこから両端末につなぎます。
+      </li>
+    </ul>
     <h2 className="requirement-heading">部品の役割</h2>
     <p>端末は攻撃を送り、ボスのHPを表示します。</p>
     <dl className="part-roles">

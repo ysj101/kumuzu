@@ -32,7 +32,8 @@ export function Celebration({ assessments, stage, attempt }: Props) {
       return;
     }
     seen.current.add(completion);
-    if (!switched) setVisible(completion);
+    // 実験の切り替えには新しい実行IDが伴う。開始と成功が同じ描画にまとまっても祝う。
+    if (!switched || stage === "experiment") setVisible(completion);
   }, [completion, stage]);
 
   useEffect(() => {
