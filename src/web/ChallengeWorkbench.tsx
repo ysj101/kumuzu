@@ -10,7 +10,6 @@ type WorkbenchProps = Grading & {
   observations?: ReactNode;
   history?: ReactNode;
   layout?: "columns" | "pair" | "lesson";
-  guide?: string | undefined;
   columnsClass?: string;
   runClass?: string;
   runLabel?: string;
@@ -52,7 +51,6 @@ export function ChallengeWorkbench(props: WorkbenchProps) {
             ? "sale-grid"
             : "lesson-flow"
       }
-      data-guide={props.guide}
       data-workbench={props.grading}
     >
       {brief}

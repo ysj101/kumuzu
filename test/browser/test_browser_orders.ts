@@ -182,84 +182,65 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
   });
 });
 
-test("PCでは画面を高くしてもガイド欄は伸びず、構成図が広がる", async () => {
-  await inBrowser("orders-guide-height", async ({ page, origin }) => {
-    await page.goto(origin + "/challenges/orders/guide/?mode=browser");
-    const guide = page.locator(".order-guide");
-    await guide.getByRole("button", { name: /次へ/ }).click();
-    const measure = async (height: number) => {
-      await page.setViewportSize({ width: 1440, height });
-      return {
-        guide: await guide.evaluate((el) => el.clientHeight),
-        design: await page.locator(".design-area").evaluate((el) => el.clientHeight),
-      };
-    };
-    const small = await measure(800);
-    const large = await measure(1100);
-    assert.equal(large.guide, small.guide);
-    assert.ok(large.design > small.design);
-  });
-});
-
-test("初回ガイドでSNSからSQSへ届け、受信後は同じ構成でガイドなしの追加要件に進む", async () => {
+test("注文入門では第1問だけお手本を表示し、配送キューを引き継いで監査を追加できる", async () => {
   await inBrowser("orders-guide", async (scene) => {
     const { page, origin } = scene;
+    const orders = ordersPage(page);
+    const { button } = orders;
     await page.setViewportSize({ width: 375, height: 812 });
     await openInBrowserMode(scene);
-    const orders = ordersPage(page);
-    await orders.button("初めての人はここから").click();
-    assert.equal(page.url(), origin + "/challenges/orders/guide/?mode=browser");
-    const guide = page.locator(".order-guide");
-    await guide.getByRole("heading", { name: "要件を読む" }).waitFor();
-    assert.equal(await guide.locator("strong").textContent(), "1 / 7");
-    assert.equal(await guide.getByRole("listitem").count(), 2);
-    await guide.getByRole("button", { name: /次へ/ }).click();
-    await guide.getByRole("heading", { name: "注文の発信元を置こう" }).waitFor();
-    assert.equal(await guide.locator("strong").textContent(), "2 / 7");
-    const destination = page.getByRole("button", { name: /ここに配置/ });
-    await destination.click();
-    await page.locator(".request-source button").click();
-    await orders.button("ここへつなぐ").click();
-    await orders.button("SQS キュー").click();
-    const topic = page.getByRole("article", { name: /SNS トピック orders/ });
-    const shipping = page.getByRole("article", { name: /SQS キュー shipping/ });
-    const publish = orders.button("トピックへ発行");
-    assert.equal(await publish.isEnabled(), false);
-    await topic.getByRole("button", { name: "つなぐ" }).click();
-    await shipping.getByRole("button", { name: "ここへつなぐ" }).click();
-    await publish.click({ timeout: APPLY_TIMEOUT_MS });
-    const receive = orders.button("受信して調べる");
-    await page.getByRole("heading", { name: "配送担当はもう受け取った？" }).waitFor();
-    assert.equal(await orders.observationOf("shipping"), "unobserved");
-    const next = orders.button(/実際にやってみよう/);
-    assert.equal(await next.count(), 0);
-    await receive.click();
-    await next.waitFor();
-    await checkCelebration(page, "基本要件クリア！");
-    assert.match(await page.getByRole("region", { name: "結果を調べる" }).innerText(), /A-001/);
+    await button("初めての人はここから").click();
+    await page.getByRole("region", { name: "お手本の構成図" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
-    await orders.button("orders から shipping への接続を構成図から削除").click();
-    assert.equal(await orders.observationOf("shipping"), "unobserved");
-    await orders.connect(topic, shipping, 1);
-    await publish.click({ timeout: APPLY_TIMEOUT_MS });
-    assert.equal(await next.count(), 0);
-    await receive.click();
-    await next.click();
-    await page.getByRole("heading", { name: "追加要件" }).waitFor();
-    assert.equal(page.url(), origin + "/challenges/orders/follow-up/?mode=browser");
-    assert.equal(await page.locator("[data-guide], [data-highlight], .guide-placement").count(), 0);
-    assert.equal(await orders.observationOf("shipping"), "observed");
+    await button("注文する").click();
+    await page.getByText(/保存済み.*1件/).waitFor();
+    const field = page.getByRole("textbox", { name: "注文ID" });
+    await field.fill("unknown");
+    await button("注文を照会する").click();
+    await page.getByText("この注文IDは注文DBにありません。").waitFor();
+    assert.equal(await button(/第2問へ/).count(), 0);
+    await field.fill("A-001");
+    await button("注文を照会する").click();
+    await button("もう1件注文する").click();
+    await button("注文を照会する").click();
+    await button("配送担当に直接知らせる").click();
+    await page.getByText(/配送担当が応答しません/).waitFor();
+    await button(/第2問へ/).click();
     await page.setViewportSize({ width: 1280, height: 812 });
+    assert.equal(await page.locator(".order-example,article").count(), 0);
+    assert.equal(await button("SNS トピック").count(), 0);
+    const shipping = await orders.add("SQS キュー", "shipping");
+    await page.locator(".request-source button").click();
+    await button("ここへつなぐ").click();
+    await button("キューへ送信").click();
+    await button("配送の受信を再開").waitFor();
+    assert.ok(await button("受信して調べる").isDisabled());
+    assert.equal(await button(/第3問へ/).count(), 0);
+    await button("配送の受信を再開").click();
+    assert.match(await orders.receive("shipping"), /A-002/);
+    await button(/第3問へ/).click();
+    assert.equal(await page.locator(".order-example").count(), 0);
+    assert.equal(await orders.observationOf("shipping"), "observed");
+    await page.locator(".request-source button").click();
+    const topic = await orders.add("SNS トピック", "orders");
+    await page.locator(".request-source button").click();
+    await topic.getByRole("button", { name: "ここへつなぐ" }).click();
     const audit = await orders.add("SQS キュー", "audit");
+    await orders.connect(topic, shipping, 1);
     await orders.connect(topic, audit, 2);
+    await page.getByRole("combobox", { name: "配送" }).selectOption({ index: 1 });
+    await button("監査の受信を停止").click();
     await orders.publish("A-002");
     assert.match(await orders.receive("shipping"), /A-002/);
+    assert.equal(await page.getByText("注文入門をクリア！").count(), 0);
+    await button("監査の受信を再開").click();
     assert.match(await orders.receive("audit"), /A-002/);
-
+    await page.getByText("注文入門をクリア！").waitFor();
+    const publish = button("トピックへ発行");
     await orders.button("構成図をリセット").click();
     await orders.button("リセットする").click();
     await page.getByText("0 要素 / 0 接続").waitFor();
-    assert.equal(page.url(), origin + "/challenges/orders/follow-up/?mode=browser");
+    assert.equal(page.url(), origin + "/challenges/orders/guide/audit/?mode=browser");
     assert.doesNotMatch(
       await page.getByRole("region", { name: "結果を調べる" }).innerText(),
       /A-002/,

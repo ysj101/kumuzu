@@ -10,12 +10,15 @@ export type Screen =
   | { screen: "picker" }
   | { screen: "catalog" }
   | { screen: "ordersGuide" }
+  | { screen: "ordersLesson"; followUp: boolean; orderId?: string }
   | { screen: "design"; challenge: Challenge; followUp: boolean }
   | { screen: "worldBoss"; advanced: boolean }
   | { screen: "privateDatabase" };
 
 const catalog = "challenges/";
 const guide = "challenges/orders/guide/";
+const delivery = guide + "delivery/";
+const audit = guide + "audit/";
 const boss = "challenges/world-boss/";
 const bossDesign = boss + "design/";
 const custom = "challenges/custom/";
@@ -31,6 +34,8 @@ export const challengePaths = [
     followUp ? [builtinPath(slug), builtinPath(slug, true)] : [builtinPath(slug)],
   ),
   guide,
+  delivery,
+  audit,
   boss,
   bossDesign,
   custom,
@@ -40,6 +45,8 @@ export const challengePaths = [
 
 export function pathOf(view: Screen): string {
   switch (view.screen) {
+    case "ordersLesson":
+      return view.followUp ? audit : delivery;
     case "ordersGuide":
       return guide;
     case "catalog":
@@ -62,6 +69,8 @@ export function screenAt(pathname: string, base: string, state: unknown): Screen
   if (!pathname.startsWith(base)) return picker;
   const path = pathname.slice(base.length).replace(/\/?$/, "/");
   if (path === catalog) return { screen: "catalog" };
+  if (path === delivery || path === audit)
+    return { screen: "ordersLesson", followUp: path === audit };
   if (path === guide) return { screen: "ordersGuide" };
   if (path === boss || path === bossDesign)
     return { screen: "worldBoss", advanced: path === bossDesign };

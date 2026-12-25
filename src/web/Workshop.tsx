@@ -34,14 +34,16 @@ function Block({
   x,
   y,
   scale = 1,
-  topic = false,
+  face = false,
+  label,
   flip = false,
 }: {
   color: Color;
   x: number;
   y: number;
   scale?: number;
-  topic?: boolean;
+  face?: boolean;
+  label: string;
   flip?: boolean;
 }) {
   const [top, front, side] = palettes[color];
@@ -64,7 +66,7 @@ function Block({
           <path d="M-13-12q8-5 18-4" stroke="white" opacity=".8" fill="none" />
         </g>
       ))}
-      {topic && (
+      {face && (
         <g transform="translate(-50 -19) skewY(26.565)" fill="currentColor" stroke="none">
           <g className="eyes">
             <rect x="-29" y="-15" width="11" height="23" rx="6" />
@@ -85,10 +87,10 @@ function Block({
           stroke="none"
           fill="currentColor"
         >
-          {topic ? "SNS" : "SQS"}
+          {label}
         </text>
       </g>
-      {!topic && (
+      {!face && (
         <g
           transform={flip ? "translate(50 -18) skewY(-26.565)" : "translate(-50 -18) skewY(26.565)"}
         >
@@ -108,7 +110,7 @@ export function Workshop() {
         className="demo"
         type="button"
         onClick={() => setRun(run + 1)}
-        aria-label="デモ再生。SNSから2つのSQSへメッセージを流す"
+        aria-label="デモ再生。お客さんから注文を受け、Webサーバーが注文DBに保存する"
       >
         <svg
           viewBox="0 0 640 500"
@@ -155,16 +157,18 @@ export function Workshop() {
             </g>
           ))}
           <g key={run} className={run ? "playing" : undefined}>
+            <g className="server">
+              <Block color="violet" x={320} y={203} scale={1.16} face label="EC2" />
+            </g>
             <g className="sender">
-              <Block color="violet" x={320} y={203} scale={1.16} topic />
+              <Block color="gold" x={137} y={322} scale={0.79} flip label="注文" />
             </g>
             <g className="receiver">
-              <Block color="gold" x={137} y={322} scale={0.79} flip />
-              <Block color="mint" x={503} y={322} scale={0.79} />
+              <Block color="mint" x={503} y={322} scale={0.79} label="RDS" />
             </g>
             {[false, true].map((right) => (
               <g key={String(right)} transform={right ? "translate(640 0) scale(-1 1)" : undefined}>
-                <g className="packet">
+                <g className={right ? "packet save" : "packet order"}>
                   <g transform="translate(218 246) rotate(-22)" strokeWidth="3">
                     <rect x="-24" y="-17" width="48" height="34" rx="5" fill="#ff94b4" />
                     <path d="m-22-13 22 17 22-17" fill="#ffc8d8" />
@@ -184,7 +188,8 @@ export function Workshop() {
         </svg>
       </button>
       <figcaption aria-live="polite">
-        {run > 0 && `デモ ${run}回目。SNSから2つのキューに同じメッセージを配信する例です。`}
+        お客さん → Webサーバー（EC2）→ 注文DB（RDS）
+        <span role="status">{run > 0 && `デモ ${run}回目。注文を保存しました。`}</span>
       </figcaption>
     </figure>
   );
@@ -213,8 +218,8 @@ export function StepArt({ index }: { index: number }) {
         </g>
       ) : index === 1 ? (
         <g strokeWidth="7">
-          <Block color="violet" x={64} y={49} scale={0.31} topic />
-          <Block color="mint" x={32} y={68} scale={0.29} flip />
+          <Block color="violet" x={64} y={49} scale={0.31} face label="EC2" />
+          <Block color="mint" x={32} y={68} scale={0.29} flip label="RDS" />
         </g>
       ) : (
         <g transform="rotate(9 50 45)">

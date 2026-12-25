@@ -3,14 +3,14 @@ import type { Design } from "../../../domain/orders/design.ts";
 import { InputForm } from "./InputForm.tsx";
 import { QueueObservations } from "./QueueObservations.tsx";
 import { RunHistoryList } from "./RunHistoryList.tsx";
-import type { GuideStep } from "../guideProgress.ts";
 import type { RunHistoryState } from "./useRunHistory.ts";
 
 type RunPanelProps = {
   targetId: string | null;
   pausedQueueId: string | null;
   children?: ReactNode;
-  step?: GuideStep;
+  queueOnly: boolean;
+  deliveryStopped: boolean;
   history: RunHistoryState;
   design: Design;
   sampleInput: string;
@@ -21,7 +21,8 @@ export const RunPanel = ({
   pausedQueueId,
   design,
   sampleInput,
-  step,
+  queueOnly,
+  deliveryStopped,
   history,
   children,
 }: RunPanelProps) => {
@@ -36,16 +37,15 @@ export const RunPanel = ({
         design={design}
         sampleInput={sampleInput}
         targetId={targetId}
-        busy={history.busy || (!!step && step !== "publish")}
-        highlight={step === "publish"}
+        busy={history.busy}
+        queueOnly={queueOnly}
         onSend={(nodeId, payload) => void history.sendInput(design, nodeId, payload)}
       />
       <QueueObservations
         pausedQueueId={pausedQueueId}
         design={design}
         records={history.records}
-        busy={history.busy || (!!step && step !== "receive")}
-        highlight={step === "receive"}
+        busy={history.busy || deliveryStopped}
         onReceive={(nodeId) => {
           if (nodeId !== pausedQueueId) void history.receiveFrom(design, nodeId);
         }}

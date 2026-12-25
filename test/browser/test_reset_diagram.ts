@@ -18,14 +18,14 @@ const reset = async (page: Page) => {
 test("注文ガイドでキャンセルなら構成を保ち、リセットなら先頭からやり直せる", async () => {
   await inBrowser("reset-guide", async ({ page, origin }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(origin + "/challenges/orders/guide/?mode=browser");
-    await button(page, "次へ →").click();
+    await page.goto(origin + "/challenges/orders/guide/audit/?mode=browser");
+
     await button(page, "SNS トピック").click();
     await page.locator(".request-source button").click();
     await button(page, "ここへつなぐ").click();
     await button(page, "SQS キュー").click();
     await page
-      .getByRole("article", { name: /SNS トピック orders/ })
+      .getByRole("article", { name: /SNS トピック/ })
       .getByRole("button", { name: "つなぐ" })
       .click();
     await button(page, "ここへつなぐ").click();
@@ -33,11 +33,11 @@ test("注文ガイドでキャンセルなら構成を保ち、リセットな�
     await button(page, "キャンセル").click();
     await page.getByText("2 要素 / 1 接続").waitFor();
     await reset(page);
-    await page.getByRole("heading", { name: "注文の発信元を置こう" }).waitFor();
+    await page.getByRole("heading", { name: "監査担当にも届けよう" }).waitFor();
     await page.getByText("0 要素 / 0 接続").waitFor();
     assert.equal(await button(page, "受信して調べる").count(), 0);
     await button(page, "SNS トピック").click();
-    await page.getByRole("heading", { name: "注文をSNSにつなごう" }).waitFor();
+    await page.getByRole("article", { name: /SNS トピック/ }).waitFor();
   });
 });
 

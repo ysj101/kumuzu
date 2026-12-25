@@ -174,6 +174,8 @@ test("静的サイトでお題別のHTMLを配信し、直接開いて再読み�
     for (const pathName of [
       "challenges/orders/",
       "challenges/orders/guide/",
+      "challenges/orders/guide/delivery/",
+      "challenges/orders/guide/audit/",
       "challenges/orders/follow-up/",
       "challenges/world-boss/",
       "challenges/world-boss/design/",
@@ -197,11 +199,12 @@ test("静的サイトでお題別のHTMLを配信し、直接開いて再読み�
     await page.getByRole("button", { name: "お題を選び直す" }).click();
     assert.equal(page.url(), state.origin + BASE);
     await page.goto(state.origin + BASE + "challenges/orders/guide/");
-    await page.getByRole("button", { name: /次へ/ }).click();
-    await page.getByRole("button", { name: "SNS トピック", exact: true }).click();
-    await page.getByRole("button", { name: "ガイドを終了" }).click();
-    assert.equal(page.url(), state.origin + BASE + "challenges/orders/");
-    await page.getByRole("article", { name: /SNS トピック orders/ }).waitFor();
+    await page.getByRole("button", { name: "注文する", exact: true }).click();
+    await page.getByRole("button", { name: "注文を照会する" }).click();
+    await page.getByRole("button", { name: /第2問へ/ }).click();
+    assert.equal(page.url(), state.origin + BASE + "challenges/orders/guide/delivery/");
+    await page.getByRole("button", { name: "SQS キュー", exact: true }).click();
+    await page.getByRole("article", { name: /SQS キュー/ }).waitFor();
     await page.goto(state.origin + BASE + "challenges/orders/follow-up/");
     await page.getByRole("heading", { name: "追加要件" }).waitFor();
     await page.goto(state.origin + BASE + "challenges/orders/");

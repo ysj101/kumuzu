@@ -1,8 +1,5 @@
 import { RemoveButton } from "../../design/RemoveButton.tsx";
-import { REQUEST } from "../guideProgress.ts";
 import { ConnectButton } from "../../design/ConnectButton.tsx";
-import type { GuideStep } from "../guideProgress.ts";
-import { PlacementHint, usePlacement } from "./PlacementHint.tsx";
 import { PaletteItem } from "../../design/PaletteItem.tsx";
 import { CanvasHeading, EmptyCanvas } from "../../design/CanvasHeading.tsx";
 import { useState } from "react";
@@ -31,12 +28,13 @@ import { NodeCard } from "./NodeCard.tsx";
 import { ServiceGlyph } from "../../design/ServiceGlyph.tsx";
 import type { DesignApplication } from "./useAppliedDesign.ts";
 
+const REQUEST = "user-request";
 const PALETTE_GLYPH_SIZE_PX = 48;
 
 type DesignCanvasProps = {
   targetId: string | null;
   onTarget: (id: string | null) => void;
-  step?: GuideStep;
+  queueOnly: boolean;
   connectingFrom: string | null;
   setConnectingFrom: (id: string | null) => void;
   design: Design;
@@ -50,18 +48,13 @@ export const DesignCanvas = ({
   onTarget,
   application,
   onChange,
-  step,
+  queueOnly,
   connectingFrom,
   setConnectingFrom,
 }: DesignCanvasProps) => {
-  const placing = step === "snsTopic" || step === "sqsQueue" ? step : undefined;
-  const { ref, position, start, width } = usePlacement(placing);
   const add = (kind: ServiceKind, point?: Point) => {
     const id = newElementId();
-    const updated = addNode(design, id, kind, placing ? position : point);
-    onChange(
-      placing ? renameNode(updated, id, kind === "snsTopic" ? "orders" : "shipping") : updated,
-    );
+    onChange(addNode(design, id, kind, point));
   };
   const [refusal, setRefusal] = useState<string | null>(null);
   const { applied, configurationKey, retry } = application;
@@ -73,7 +66,6 @@ export const DesignCanvas = ({
       return;
     }
     if (source === REQUEST) {
-      if (step && design.nodes.find((n) => n.id === targetNodeId)?.kind !== "snsTopic") return;
       onTarget(targetNodeId);
       setConnectingFrom(null);
       setRefusal(null);
@@ -88,13 +80,7 @@ export const DesignCanvas = ({
   };
 
   return (
-    <section
-      ref={ref}
-      id="challenge-design"
-      tabIndex={-1}
-      className="design-area"
-      aria-label="構成"
-    >
+    <section id="challenge-design" tabIndex={-1} className="design-area" aria-label="構成">
       <CanvasHeading
         nodes={design.nodes.length}
         connections={design.connections.length}
@@ -106,17 +92,14 @@ export const DesignCanvas = ({
         }}
       />
       <div className="palette">
-        {serviceKindSchema.options.map((kind) => (
-          <PaletteItem
-            key={kind}
-            disabled={!!step && placing !== kind}
-            highlighted={placing === kind}
-            onAdd={(point) => add(kind, point)}
-          >
-            <ServiceGlyph kind={kind} sizePx={PALETTE_GLYPH_SIZE_PX} />
-            {SERVICE_KIND_LABEL[kind]}
-          </PaletteItem>
-        ))}
+        {serviceKindSchema.options
+          .filter((kind) => !queueOnly || kind === "sqsQueue")
+          .map((kind) => (
+            <PaletteItem key={kind} onAdd={(point) => add(kind, point)}>
+              <ServiceGlyph kind={kind} sizePx={PALETTE_GLYPH_SIZE_PX} />
+              {SERVICE_KIND_LABEL[kind]}
+            </PaletteItem>
+          ))}
         {connectingFrom !== null && (
           <p className="connecting-hint" role="status">
             終点にする要素の「ここへつなぐ」を押してください。
@@ -141,21 +124,18 @@ export const DesignCanvas = ({
           </strong>
           {target && <span>→ {target.label}</span>}
           {target ? (
-            !step && (
-              <RemoveButton
-                label={`ユーザーリクエストから ${target.label} への接続`}
-                onRemove={() => {
-                  setConnectingFrom(null);
-                  onTarget(null);
-                }}
-              />
-            )
+            <RemoveButton
+              label={`ユーザーリクエストから ${target.label} への接続`}
+              onRemove={() => {
+                setConnectingFrom(null);
+                onTarget(null);
+              }}
+            />
           ) : design.nodes.length === 0 ? (
-            <span>まずSNSかSQSを配置</span>
+            <span>{queueOnly ? "まずSQSを配置" : "まずSNSかSQSを配置"}</span>
           ) : (
-            (!step || step === "request" || step === "requestTarget") &&
             (!connectingFrom || connectingFrom === REQUEST) && (
-              <span data-highlight={step === "request" || undefined}>
+              <span>
                 <ConnectButton
                   connectingRole={connectingRoleOf(connectingFrom, REQUEST)}
                   onStartConnecting={() => setConnectingFrom(REQUEST)}
@@ -170,20 +150,10 @@ export const DesignCanvas = ({
           className="canvas"
           style={{
             minWidth: size.width,
-            minHeight: placing ? Math.max(size.height, position.y + 206) : size.height,
+            minHeight: size.height,
           }}
         >
-          {placing ? (
-            <PlacementHint
-              kind={placing}
-              position={position}
-              start={start}
-              width={width}
-              onPlace={() => add(placing)}
-            />
-          ) : (
-            design.nodes.length === 0 && <EmptyCanvas />
-          )}
+          {design.nodes.length === 0 && <EmptyCanvas />}
           <svg
             className="connection-layer"
             width={size.width}
@@ -221,7 +191,6 @@ export const DesignCanvas = ({
             <NodeCard
               key={node.id}
               node={node}
-              step={step}
               status={nodeStatusOf(applied, configurationKey, node.id)}
               connectingRole={connectingRoleOf(connectingFrom, node.id)}
               onRename={(label) => onChange(renameNode(design, node.id, label))}

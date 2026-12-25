@@ -8,7 +8,7 @@ type InputFormProps = {
   sampleInput: string;
   busy: boolean;
   targetId: string | null;
-  highlight?: boolean;
+  queueOnly: boolean;
   onSend: (nodeId: string, payload: string) => void;
 };
 
@@ -18,7 +18,7 @@ export const InputForm = ({
   busy,
   onSend,
   targetId,
-  highlight,
+  queueOnly,
 }: InputFormProps) => {
   const [payload, setPayload] = useState(sampleInput);
   const target = design.nodes.find((node) => node.id === targetId);
@@ -29,7 +29,9 @@ export const InputForm = ({
         入力を流す
       </h2>
       {target === undefined ? (
-        <p className="hint">構成図の「注文する」をSNSまたはSQSにつなぐと送信できます。</p>
+        <p className="hint">
+          構成図の「注文する」を{queueOnly ? "SQS" : "SNSまたはSQS"}につなぐと送信できます。
+        </p>
       ) : (
         <>
           <p>
@@ -47,7 +49,7 @@ export const InputForm = ({
           <button
             type="button"
             className="primary"
-            data-highlight={highlight || undefined}
+
             disabled={busy || payload === ""}
             onClick={() => onSend(target.id, payload)}
           >
