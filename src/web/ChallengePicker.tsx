@@ -143,9 +143,7 @@ export const ChallengePicker = ({
             <span>動かして試す。</span>
           </h1>
           <p>
-            要件に合わせてAWSのサービスを組み合わせよう。
-            <br className="wide-break" />
-            なぜその構成を選んだのか、考えてみよう。
+            まずはお手本で、注文がどこに保存されるかを確かめよう。次は自分で構成を組んで、配送担当に注文を届けよう。
           </p>
           <div className="actions">
             <button className="start" onClick={onStartGuide} disabled={designUnsupported !== null}>

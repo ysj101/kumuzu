@@ -16,7 +16,11 @@
 
 ## <img src="docs/readme/play.svg" alt="" width="30" align="absmiddle"> 遊び方
 
-「注文を送れた」と「配送担当に届いた」は同じでしょうか？ [注文配送ガイド](https://ysj101.github.io/kumuzu/challenges/orders/guide/) で、注文が通る道を作って確かめてみましょう。
+[注文入門](https://ysj101.github.io/kumuzu/challenges/orders/guide/) は全3問です。お手本の構成図は第1問だけに表示します。
+
+1. Webサーバーが注文を保存する様子を見て、注文IDで内容を照会します。EC2とRDSの動きは画面内で再現します。
+2. 配送担当が不在の間に注文をSQSに預け、戻ってから受け取れるか試します。
+3. 前の構成を自由に組み替え、SNSで配送担当と監査担当に同じ注文を届けます。
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/readme/steps-mobile.svg">

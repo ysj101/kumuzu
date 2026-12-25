@@ -29,6 +29,10 @@ test("狭い画面でデモを試してお題から設計画面に進める", as
     await openInBrowserMode(scene);
     const demo = page.getByRole("button", { name: /デモ再生/ });
     assert.doesNotMatch(await demo.innerText(), /デモでメッセージを流す|もう一度流す/);
+    assert.match(
+      await page.locator(".workshop figcaption").innerText(),
+      /お客さん.*Webサーバー.*注文DB/,
+    );
     const height = await demo.evaluate((el) => el.getBoundingClientRect().height);
     await demo.click();
     assert.doesNotMatch(await demo.innerText(), /デモでメッセージを流す|もう一度流す/);

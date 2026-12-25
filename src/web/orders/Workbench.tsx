@@ -3,7 +3,7 @@ import { evaluated, type Grading, type NextAction } from "../../domain/progress.
 import { RoleField } from "../RoleField.tsx";
 import { assessOrders, type AuditPause } from "../../domain/orders/assessment.ts";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import type { Challenge } from "../../domain/challenge.ts";
 import { EMPTY_DESIGN, type Design } from "../../domain/orders/design.ts";
 import { DesignCanvas } from "./design/DesignCanvas.tsx";
@@ -16,8 +16,8 @@ import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 
 import "./runs/results.css";
 import { useRunHistory } from "./runs/useRunHistory.ts";
-import { guideStep, instructions } from "./guideProgress.ts";
-import { OrderGuide } from "./OrderGuide.tsx";
+import { deliveryStage } from "./guideProgress.ts";
+import { OrderBrief } from "./OrderBrief.tsx";
 import { orderChoices, type OrderRoles } from "../../domain/orders/roles.ts";
 
 const REQUIREMENT_NOTE = "「注文する」を入力先につなぎます。\nアプリが実行記録をもとに判定します。";
@@ -29,6 +29,9 @@ type WorkbenchProps = Omit<RequirementPanelProps, "challenge" | "note"> & {
 };
 
 export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) => {
+  useLayoutEffect(() => {
+    if (guided) document.querySelector(".orders-workbench .workbench-columns")?.scrollTo(0, 0);
+  }, [guided, requirements.followUp]);
   const environment = useExecutionEnvironment();
   const [design, setDesign] = useState<Design>(EMPTY_DESIGN);
   const application = useAppliedDesign(design, environment.state === "ready");
@@ -68,28 +71,44 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
     ? assessOrders(design, records, roles, requirements.followUp, pauses)
     : [];
   const [source, setSource] = useState<string | null>(null);
-  const [requirementsRead, setRequirementsRead] = useState(false);
-  const step = !guided
-    ? undefined
-    : requirementsRead
-      ? guideStep(design, records, application, source, targetId)
-      : "requirements";
+  const queueOnly = guided && !requirements.followUp;
+  const [resumedId, setResumedId] = useState<string | null>(null);
   const input = records.findLast((r) => r.kind === "input");
+  const stage = deliveryStage(input, resumedId);
+  const deliveryStopped = queueOnly && stage !== "resumed";
+  if (deliveryStopped && assessments[0]?.status === "achieved") {
+    assessments[0] = {
+      ...assessments[0],
+      status: "unobserved",
+      reason: "配送担当が不在の間にキューに直接送り、受信を再開してから調べてください。",
+    };
+  }
+  const complete = assessments.length > 0 && assessments.every((a) => a.status === "achieved");
   const nextAction = (): NextAction | null => {
-    if (step === "requirements")
-      return { text: "要件を読んで「次へ」を押してください。", targetId: "guide-next" };
-    if (step && step !== "complete") {
-      const [, title, hint] = instructions[step];
+    if (queueOnly && design.nodes.some((n) => n.id === targetId && n.kind === "snsTopic"))
       return {
-        text: hint ?? title,
-        targetId:
-          step === "publish"
-            ? "input-heading"
-            : step === "receive"
-              ? "observe-heading"
-              : "challenge-design",
+        text: "第2問では、入力先をキューに変更して新しい注文を直接送ってください。",
+        targetId: "challenge-design",
       };
-    }
+    if (queueOnly && stage === "stored")
+      return {
+        text: "SQSが注文を受け付けました。配送担当の受信を再開してください。",
+        targetId: "challenge-controls",
+      };
+    if (queueOnly && stage === "resumed" && !complete)
+      return {
+        text: "「受信して調べる」で注文IDを確認してください。",
+        targetId: "observe-heading",
+      };
+    if (
+      guided &&
+      requirements.followUp &&
+      design.nodes.some((n) => n.id === targetId && n.kind === "sqsQueue")
+    )
+      return {
+        text: "今の入力先は1つのキューです。1回で複数の宛先に知らせるには、入力先をどう変えますか？",
+        targetId: "challenge-design",
+      };
     if (choices.delivery.candidates.length > 1 && !roles.delivery)
       return {
         text: "配送先が未選択です。「配送」でキューを選ぶと、受信済みの注文も判定します。",
@@ -121,7 +140,7 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
     ? {
         grading: "automatic",
         scope: requirements.followUp ? "extra" : "basic",
-        celebrate: step && step !== "complete" ? "none" : "requirements",
+        celebrate: "requirements",
         progress: history.requestError
           ? {
               state: "idle",
@@ -150,15 +169,10 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
         {...grading}
         environment={environment.state}
         runClass="design-runs"
-        guide={step}
+
         brief={
-          step ? (
-            <OrderGuide
-              step={step}
-              challenge={requirements.challenge}
-              onRead={() => setRequirementsRead(true)}
-              onChangeStep={requirements.onChangeStep}
-            />
+          guided ? (
+            <OrderBrief audit={requirements.followUp} />
           ) : (
             <RequirementPanel
               {...requirements}
@@ -170,7 +184,7 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
           <DesignCanvas
             targetId={targetId}
             onTarget={changeTarget}
-            step={step}
+            queueOnly={queueOnly}
             connectingFrom={source}
             setConnectingFrom={setSource}
             design={design}
@@ -192,54 +206,114 @@ export const Workbench = ({ onLeave, guided, ...requirements }: WorkbenchProps) 
           />
         }
         controls={
-          <RunPanel
-            step={step}
-            targetId={targetId}
-            history={history}
-            pausedQueueId={paused ? roles.audit : null}
-            design={design}
-            sampleInput={requirements.challenge.sampleInput}
-          >
-            {automatic && (
-              <section id="order-roles" tabIndex={-1} className="run-section" aria-label="判定対象">
-                <RoleField
-                  label="配送"
-                  choice={choices.delivery}
-                  empty="注文の入力先から届くキューをつないでください。"
-                  onSelect={(delivery) => setSelectedRoles({ delivery })}
-                />
-                {requirements.followUp && (
-                  <RoleField
-                    label="監査"
-                    choice={choices.audit}
-                    empty={
-                      roles.delivery
-                        ? "別のキューを同じSNSにつないでください。"
-                        : "先に配送先を決めてください。"
-                    }
-                    onSelect={(audit) => setSelectedRoles({ ...selectedRoles, audit })}
-                  />
-                )}
-                {roles.audit && (
-                  <div className="audit-control">
-                    <button
-                      type="button"
-                      className="quiet"
-                      disabled={history.busy}
-                      onClick={toggleAudit}
-                    >
-                      {paused ? "監査の受信を再開" : "監査の受信を停止"}
-                    </button>
-                    <p className="hint" role="status">
-                      {paused
-                        ? "監査の受信を停止中です。購読は続いています。注文を発行し、配送で受信してから再開してください。"
-                        : "監査の受信を停止 → 注文を発行 → 配送で受信 → 監査を再開して受信の順で試してください。"}
-                    </p>
-                  </div>
+          <>
+            {queueOnly && (
+              <section className="run-section">
+                {deliveryStopped ? (
+                  <>
+                    <p role="status">配送担当は不在です。注文を送っても、まだ受信しません。</p>
+                    {stage === "stored" && (
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={history.busy}
+                        onClick={() => setResumedId(input?.id ?? null)}
+                      >
+                        配送の受信を再開
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <p role="status">
+                    配送担当が戻りました。後から注文を取り出せるか確かめましょう。
+                  </p>
                 )}
               </section>
             )}
-          </RunPanel>
+            {guided && complete && !history.busy && !history.requestError && (
+              <section className="run-section">
+                {queueOnly ? (
+                  <>
+                    <p>不在中に預けた注文を、配送担当が後から受け取れました。</p>
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => {
+                        setSource(null);
+                        requirements.onChangeStep(true);
+                      }}
+                    >
+                      第3問へ進む →
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <h2>注文入門をクリア！</h2>
+                    <p>
+                      SNSが同じ注文を両方に配り、それぞれのSQSキューで、担当者が受け取るまで保管できました。
+                    </p>
+                    <button className="quiet" onClick={onLeave}>
+                      トップへ戻る
+                    </button>
+                  </>
+                )}
+              </section>
+            )}
+            <RunPanel
+              queueOnly={queueOnly}
+              deliveryStopped={deliveryStopped}
+              targetId={targetId}
+              history={history}
+              pausedQueueId={paused ? roles.audit : null}
+              design={design}
+              sampleInput={requirements.challenge.sampleInput}
+            >
+              {automatic && (
+                <section
+                  id="order-roles"
+                  tabIndex={-1}
+                  className="run-section"
+                  aria-label="判定対象"
+                >
+                  <RoleField
+                    label="配送"
+                    choice={choices.delivery}
+                    empty="注文の入力先から届くキューをつないでください。"
+                    onSelect={(delivery) => setSelectedRoles({ delivery })}
+                  />
+                  {requirements.followUp && (
+                    <RoleField
+                      label="監査"
+                      choice={choices.audit}
+                      empty={
+                        roles.delivery
+                          ? "別のキューを同じSNSにつないでください。"
+                          : "先に配送先を決めてください。"
+                      }
+                      onSelect={(audit) => setSelectedRoles({ ...selectedRoles, audit })}
+                    />
+                  )}
+                  {roles.audit && (
+                    <div className="audit-control">
+                      <button
+                        type="button"
+                        className="quiet"
+                        disabled={history.busy}
+                        onClick={toggleAudit}
+                      >
+                        {paused ? "監査の受信を再開" : "監査の受信を停止"}
+                      </button>
+                      <p className="hint" role="status">
+                        {paused
+                          ? "監査の受信を停止中です。購読は続いています。注文を発行し、配送で受信してから再開してください。"
+                          : "監査の受信を停止 → 注文を発行 → 配送で受信 → 監査を再開して受信の順で試してください。"}
+                      </p>
+                    </div>
+                  )}
+                </section>
+              )}
+            </RunPanel>
+          </>
         }
       />
     </div>

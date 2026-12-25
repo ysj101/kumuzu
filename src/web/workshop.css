@@ -119,6 +119,10 @@
   border-radius: 42%;
 }
 .workshop figcaption {
+  font-weight: 700;
+  font-size: clamp(12px, 1vw, 16px);
+}
+.workshop figcaption span {
   position: absolute;
   clip-path: inset(50%);
   height: 1px;
@@ -173,11 +177,17 @@
   .playing .eyes {
     animation: blink 0.28s;
   }
-  .playing .packet {
-    animation: send 0.84s 0.12s ease-in-out backwards;
+  .playing .order {
+    animation: send 0.7s 0.12s ease-in-out reverse backwards;
+  }
+  .playing .server {
+    animation: jump 0.34s 0.7s;
+  }
+  .playing .save {
+    animation: send 0.7s 0.95s ease-in-out backwards;
   }
   .playing .receiver {
-    animation: jump 0.34s 0.89s;
+    animation: jump 0.34s 1.54s;
   }
 }
 .steps {
