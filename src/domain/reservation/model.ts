@@ -60,3 +60,76 @@ export function removeTable(d: Diagram, id: string): Diagram {
   }
   return next;
 }
+export const actions = {
+  race: "2人で残り1個に申し込む",
+  pay: "決済成功を通知",
+  resend: "同じ申込を再送",
+  fail: "決済失敗を通知",
+  expire: "15秒で予約を解放",
+  boundary: "15秒ちょうどに成功を通知",
+  next: "次の人が予約",
+  early: "先の人の成功を通知",
+  late: "30秒後に先の人の成功を通知",
+  duplicate: "同じ決済通知を再送",
+};
+const action = z.enum(actionsKeys());
+function actionsKeys() {
+  return Object.keys(actions).filter((k): k is keyof typeof actions => Object.hasOwn(actions, k));
+}
+export type Action = keyof typeof actions;
+export const command = z.object({
+  id: z.uuid(),
+  design: diagram.refine((d) => !missing(d)),
+  first: buyer,
+  version: z.number().int().min(0).max(12),
+  action,
+});
+export const step = z.object({
+  action,
+  time: z.number(),
+  before: slot,
+  after: slot,
+  table: z.string(),
+  accepted: z.array(buyer),
+  notes: z.array(z.string()),
+  refunds: z.array(buyer),
+  result: z.enum(["ok", "rejected", "missing", "repeat"]),
+});
+export type Step = z.infer<typeof step>;
+export const recordSchema = z.object({
+  id: z.uuid(),
+  design: diagram,
+  first: buyer,
+  history: z.array(step),
+});
+export type Trial = z.infer<typeof recordSchema>;
+export const other = (first: Buyer) => (first === "A" ? "B" : "A");
+export function choices(history: Step[]): Action[] {
+  const last = history.at(-1);
+  if (!last) return ["race"];
+  switch (last.action) {
+    case "race":
+    case "resend":
+      return last.accepted.length !== 1
+        ? []
+        : last.action === "race"
+          ? ["pay", "resend", "expire", "fail", "boundary"]
+          : ["pay", "expire", "fail", "boundary"];
+    case "expire":
+    case "fail":
+      return ["next"];
+    case "next":
+      return ["pay", "early"];
+    case "early":
+      return last.after.state === "held" ? ["pay"] : [];
+    case "pay":
+      return history.some((s) => s.action === "next") && !history.some((s) => s.action === "early")
+        ? ["late", "duplicate"]
+        : ["duplicate"];
+    case "late":
+    case "boundary":
+      return ["duplicate"];
+    default:
+      return [];
+  }
+}
