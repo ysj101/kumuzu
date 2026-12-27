@@ -30,3 +30,7 @@ test("予約の競合では1操作だけを保存し、応答を失った操作�
   assert.deepEqual(await (await send(2, event.action)).json(), sale);
   assert.equal(sale.history.length, 3);
 });
+import { reservationContract } from "../reservation_contract.ts";
+reservationContract(
+  async () => new DynamoDBClient(await readEmulatorClientConfig(emulatorFiles(process.cwd()))),
+);

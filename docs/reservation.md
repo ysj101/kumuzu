@@ -40,3 +40,7 @@
 - `node --test test/test_reservation.ts`：実際の販売状態遷移、在庫の全経路を確認する。
 - `node --test test/browser/test_reservation.ts`：実UIの操作・判定のライブ領域・通常決済後の同方式再挑戦・前後比較・375px幅を確認する。既存のブラウザ実行環境と共有 `AssessmentPanel` が必要。
 - `tsc --noEmit`：プロジェクト全体の型チェック。共有の `src/domain/assessment.ts` と `src/web/AssessmentPanel.tsx`、既存依存の型定義が必要。
+
+## #338 の技術検証
+
+`node --test test/wasm/test_reservation.ts` と、ローカル実行部の起動後に `node --test test/integration/test_reservation.ts` で同じ検証を実行する。両環境で GetItem（強い整合性）と PutItem を確認した。2人が同じ版を読んでから書くと無条件では両方が成功し、最終行はB。版を照合するとBの更新は条件不一致になりAが残る。確定済みのBに対するAの古い通知は、無条件ならAに変わり、予約ID・状態・期限を照合するとBが残る。通信失敗は条件不一致として扱わない。図の各テーブルには、実験用の共通テーブル内で別々のキーを割り当てる。
