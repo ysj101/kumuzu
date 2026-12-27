@@ -21,8 +21,7 @@ test("注文ガイドでキャンセルなら構成を保ち、リセットな�
     await page.goto(origin + "/challenges/orders/guide/audit/?mode=browser");
 
     await button(page, "SNS トピック").click();
-    await page.locator(".request-source button").click();
-    await button(page, "ここへつなぐ").click();
+
     await button(page, "SQS キュー").click();
     await page
       .getByRole("article", { name: /SNS トピック/ })

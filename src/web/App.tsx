@@ -1,4 +1,3 @@
-import { OrderGuide } from "./orders/OrderGuide.tsx";
 import { ReservationWorkbench } from "./reservation/ReservationWorkbench.tsx";
 import { useLayoutEffect, useRef, useState } from "react";
 import { pathOf, screenAt, type Screen as Opened } from "./challengePaths.ts";
@@ -30,25 +29,14 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
   if (opened.screen === "privateDatabase") {
     return <PrivateDatabaseWorkbench onLeave={leave} />;
   }
-  if (opened.screen === "ordersGuide")
-    return (
-      <OrderGuide
-        onLeave={leave}
-        onNext={(orderId) => onOpen({ screen: "ordersLesson", followUp: false, orderId })}
-      />
-    );
-  if (opened.screen === "ordersLesson")
+  if (opened.screen === "ordersGuide" || opened.screen === "ordersLesson")
     return (
       <Workbench
-        challenge={
-          opened.orderId
-            ? { ...ordersChallenge, sampleInput: JSON.stringify({ orderId: opened.orderId }) }
-            : ordersChallenge
-        }
-        guided
+        challenge={ordersChallenge}
+        lesson={opened.screen === "ordersGuide" ? 1 : opened.followUp ? 3 : 2}
         onLeave={leave}
-        followUp={opened.followUp}
-        onChangeStep={(followUp) => onOpen({ ...opened, followUp })}
+        followUp={opened.screen === "ordersLesson" && opened.followUp}
+        onChangeStep={(followUp) => onOpen({ screen: "ordersLesson", followUp })}
       />
     );
   return opened.screen === "picker" || opened.screen === "catalog" ? (
@@ -65,7 +53,7 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
   ) : (
     <Workbench
       challenge={opened.challenge}
-      guided={false}
+      lesson={0}
       onLeave={leave}
       followUp={opened.screen === "design" && opened.followUp}
       onChangeStep={(followUp) =>

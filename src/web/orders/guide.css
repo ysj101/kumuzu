@@ -1,48 +1,53 @@
-.order-example {
-  padding: 24px;
-  align-self: stretch;
-  overflow: auto;
-  background:
-    radial-gradient(#ddd8ef 1px, transparent 1.4px) 0 0 / 20px 20px,
-    #f7f6ff;
-  border-inline: 1px solid var(--line);
+.order-example summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--integration);
 }
 .example-flow {
-  max-width: 420px;
-  margin: 20px auto;
   display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 8px;
+  margin-top: 10px;
+  background: #f7f6ff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.example-flow > strong,
+.example-flow div {
+  border: 1.5px solid var(--ink);
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: #fff2bd;
 }
 .example-flow div {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   background: white;
-  padding: 16px;
-  border: 2px solid;
-  border-radius: 14px;
-  box-shadow: 0 4px var(--ink);
-  border-left: 12px solid #ffcd39;
-}
-.example-flow div:nth-of-type(2) {
-  border-left-color: #906dfb;
-  animation-delay: 0.24s;
-}
-.example-flow div:last-child {
-  border-left-color: #56dfba;
-  animation-delay: 0.48s;
-}
-.example-flow strong {
-  font-size: 18px;
+  min-width: min(156px, 100%);
 }
 .example-flow small {
+  display: block;
   color: var(--muted);
 }
 .example-flow span {
-  padding: 12px 24px 8px;
+  font-size: 13px;
   color: var(--integration);
   font-weight: 700;
 }
-.example-flow b {
-  color: var(--observed);
+.store-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, 12px);
+  background: white;
+  border: 1px solid var(--observed);
+  border-radius: 9px;
+  padding-left: 6px;
+  font-size: 12px;
 }
 .example-actions,
 .example-actions form {
@@ -55,8 +60,32 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .example-flow[data-placed="true"] div {
-    animation: jump 0.32s ease-out;
+@media (max-width: 960px) {
+  .orders-workbench .requirement:has(.order-example) {
+    gap: 8px;
+    padding: 12px 16px;
+  }
+  .example-flow {
+    display: flex;
+    justify-content: space-evenly;
+    padding: 10px 4px;
+    align-items: center;
+    gap: 2px;
+  }
+  .example-flow div,
+  .example-flow > strong {
+    min-width: 0;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 6px;
+    font-size: 12px;
+  }
+  .example-flow span {
+    font-size: 0;
+  }
+  .example-flow span::after {
+    content: "→";
+    font-size: 16px;
   }
 }

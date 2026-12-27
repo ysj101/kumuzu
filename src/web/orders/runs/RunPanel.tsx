@@ -9,7 +9,7 @@ type RunPanelProps = {
   targetId: string | null;
   pausedQueueId: string | null;
   children?: ReactNode;
-  queueOnly: boolean;
+  guided: boolean;
   deliveryStopped: boolean;
   history: RunHistoryState;
   design: Design;
@@ -21,7 +21,7 @@ export const RunPanel = ({
   pausedQueueId,
   design,
   sampleInput,
-  queueOnly,
+  guided,
   deliveryStopped,
   history,
   children,
@@ -38,7 +38,7 @@ export const RunPanel = ({
         sampleInput={sampleInput}
         targetId={targetId}
         busy={history.busy}
-        queueOnly={queueOnly}
+        guided={guided}
         onSend={(nodeId, payload) => void history.sendInput(design, nodeId, payload)}
       />
       <QueueObservations

@@ -39,25 +39,37 @@ export const addNode = (
   nodes: [...design.nodes, { id, kind, label: defaultLabelOf(design, kind), position }],
 });
 
-const updateNode = (design: Design, nodeId: string, change: Partial<DesignNode>): Design => ({
+type EditableNode = Pick<DesignNode, "id" | "label" | "position">;
+type Editable<T> = { nodes: T[]; connections: Design["connections"] };
+const updateNode = <T extends EditableNode>(
+  design: Editable<T>,
+  nodeId: string,
+  change: Partial<Pick<DesignNode, "position" | "label">>,
+): Editable<T> => ({
   ...design,
   nodes: design.nodes.map((node) => (node.id === nodeId ? { ...node, ...change } : node)),
 });
 
-export const renameNode = (design: Design, nodeId: string, label: string): Design =>
-  updateNode(design, nodeId, { label: label.trim() });
+export const renameNode = <T extends EditableNode>(
+  design: Editable<T>,
+  nodeId: string,
+  label: string,
+): Editable<T> => updateNode(design, nodeId, { label: label.trim() });
 
-export const moveNode = (
-  design: Design,
+export const moveNode = <T extends EditableNode>(
+  design: Editable<T>,
   nodeId: string,
   position: DesignNode["position"],
-): Design =>
+): Editable<T> =>
   updateNode(design, nodeId, {
     position: { x: Math.max(0, position.x), y: Math.max(0, position.y) },
   });
 
 // ノードを外すと、そのノードにつながる接続も図から消える
-export const removeNode = (design: Design, nodeId: string): Design => ({
+export const removeNode = <T extends EditableNode>(
+  design: Editable<T>,
+  nodeId: string,
+): Editable<T> => ({
   nodes: design.nodes.filter((node) => node.id !== nodeId),
   connections: design.connections.filter(
     (connection) => connection.sourceNodeId !== nodeId && connection.targetNodeId !== nodeId,
@@ -89,7 +101,10 @@ export const connectNodes = (
   };
 };
 
-export const removeConnection = (design: Design, connectionId: string): Design => ({
+export const removeConnection = <T extends EditableNode>(
+  design: Editable<T>,
+  connectionId: string,
+): Editable<T> => ({
   ...design,
   connections: design.connections.filter((connection) => connection.id !== connectionId),
 });

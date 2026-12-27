@@ -8,7 +8,7 @@ type InputFormProps = {
   sampleInput: string;
   busy: boolean;
   targetId: string | null;
-  queueOnly: boolean;
+  guided: boolean;
   onSend: (nodeId: string, payload: string) => void;
 };
 
@@ -18,9 +18,10 @@ export const InputForm = ({
   busy,
   onSend,
   targetId,
-  queueOnly,
+  guided,
 }: InputFormProps) => {
-  const [payload, setPayload] = useState(sampleInput);
+  const [draft, setPayload] = useState(sampleInput);
+  const payload = guided ? sampleInput : draft;
   const target = design.nodes.find((node) => node.id === targetId);
   return (
     <section className="run-section" aria-labelledby="input-heading">
@@ -30,7 +31,9 @@ export const InputForm = ({
       </h2>
       {target === undefined ? (
         <p className="hint">
-          構成図の「注文する」を{queueOnly ? "SQS" : "SNSまたはSQS"}につなぐと送信できます。
+          {guided
+            ? "注文を保存し、Webサーバーに送信先をつなぐと、注文IDを送れます。"
+            : "構成図の「注文する」をSNSまたはSQSにつなぐと送信できます。"}
         </p>
       ) : (
         <>
@@ -42,6 +45,7 @@ export const InputForm = ({
             <textarea
               className="data"
               rows={2}
+              readOnly={guided}
               value={payload}
               onChange={(event) => setPayload(event.target.value)}
             />
