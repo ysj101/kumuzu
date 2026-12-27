@@ -1,3 +1,4 @@
+import { execution } from "./execution.ts";
 import { useState } from "react";
 import type { Assessment } from "../../domain/assessment.ts";
 import type { DiagramNode } from "../../domain/orders/diagram.ts";
@@ -68,19 +69,40 @@ export function useOrderStore(server: DiagramNode | undefined, database: Diagram
   }
   function place() {
     clearResult();
-    if (!server) {
-      setFailure("注文がWebサーバーに届いていません。");
-      return;
-    }
-    if (!database) {
-      setFailure(
-        "Webサーバーが注文を受け付けました。保存先がないので、あとから注文を調べられません。",
+    const result = execution.simulate("注文の送信", (service) => {
+      const receipt = service("EC2", "注文の受付", () =>
+        server ? { ok: true } : { ok: false, reason: "disconnected" },
       );
-      return;
-    }
-    const orderId = "A-" + String(orders.length + 1).padStart(3, "0");
-    setOrders([...orders, { orderId, databaseId: database.id, item: "マグカップ 1個" }]);
-    setLookup(orderId);
+      if (!receipt.ok) return receipt;
+      return service("RDS", "注文の保存", () => {
+        if (!database) return { ok: false, reason: "disconnected" };
+        const orderId = "A-" + String(orders.length + 1).padStart(3, "0");
+        setOrders([...orders, { orderId, databaseId: database.id, item: "マグカップ 1個" }]);
+        setLookup(orderId);
+        return { ok: true };
+      });
+    });
+    if (!result.ok)
+      setFailure(
+        !server
+          ? "注文がWebサーバーに届いていません。"
+          : "Webサーバーが注文を受け付けました。保存先がないので、あとから注文を調べられません。",
+      );
+  }
+  function lookupOrder() {
+    execution.simulate("注文の照会", (service) => {
+      const id = lookup.trim();
+      const receipt = service("EC2", "照会の受付", () =>
+        server ? { ok: true } : { ok: false, reason: "disconnected" },
+      );
+      if (!receipt.ok) return receipt;
+      return service("RDS", "注文の検索", () => {
+        setChecked(id);
+        return saved.some((order) => order.orderId === id)
+          ? { ok: true }
+          : { ok: false, reason: "notFound" };
+      });
+    });
   }
   return {
     assessment,
@@ -110,7 +132,7 @@ export function useOrderStore(server: DiagramNode | undefined, database: Diagram
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                setChecked(lookup.trim());
+                lookupOrder();
               }}
             >
               <label className="field">

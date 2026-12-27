@@ -4,8 +4,9 @@ import {
   privateDatabaseApplyResultSchema,
 } from "../../domain/privateDatabase/applyResult.ts";
 import type { PrivateDatabaseConfiguration } from "../../domain/privateDatabase/configuration.ts";
-import { requestRunner } from "../runnerClient.ts";
+import { execution } from "./execution.ts";
 import { resourceKeyOf, type AppliedConfiguration, type ApplyOutcome } from "./applyStatus.ts";
+import { applyFailed } from "./operationResult.ts";
 
 const APPLY_DELAY_MS = 300;
 
@@ -13,10 +14,12 @@ const requestApply = async (configuration: PrivateDatabaseConfiguration): Promis
   try {
     return {
       applied: true,
-      result: await requestRunner(
+      result: await execution.request(
+        "ネットワーク構成の反映",
         `${PRIVATE_DATABASE_API_BASE}/apply`,
         privateDatabaseApplyResultSchema,
         configuration,
+        applyFailed,
       ),
     };
   } catch (error) {

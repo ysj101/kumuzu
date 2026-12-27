@@ -1,3 +1,4 @@
+import { readFailed } from "./operationResult.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PRIVATE_DATABASE_API_BASE } from "../../domain/privateDatabase/applyResult.ts";
 import type { PrivateDatabaseConfiguration } from "../../domain/privateDatabase/configuration.ts";
@@ -9,7 +10,7 @@ import { privateDatabaseReadBackSchema } from "../../domain/privateDatabase/read
 import { databaseQueries } from "../../domain/privateDatabase/assessment.ts";
 import type { DatabaseRoles } from "../../domain/privateDatabase/roles.ts";
 import { resourceKeyOf } from "./applyStatus.ts";
-import { requestRunner } from "../runnerClient.ts";
+import { execution } from "./execution.ts";
 import { withReachability, withReadBack, type ReadBackRecord } from "./readBackHistory.ts";
 
 // 依頼は一つずつ。実行部が反映と読み戻しを同じ順番に入れるので、画面も重ねて押させない
@@ -75,10 +76,14 @@ export const useReadBackHistory = (
   const check = useCallback(
     (configuration: PrivateDatabaseConfiguration, queries: ReachabilityQuery[]) =>
       request("reachability", async () => {
-        const result = await requestRunner(
+        const result = await execution.request(
+          "通信経路の確認",
           `${PRIVATE_DATABASE_API_BASE}/reachability`,
           privateDatabaseReachabilitySchema,
           { configuration, queries },
+          (result) =>
+            readFailed(result.readBack) ||
+            result.verdicts.some((v) => v.reachability.status === "unread"),
         );
         return (previous) => withReachability(previous, configuration, result);
       }),
@@ -102,10 +107,12 @@ export const useReadBackHistory = (
       return check(current, queries);
     }
     return request("readBack", async () => {
-      const result = await requestRunner(
+      const result = await execution.request(
+        "ネットワーク構成の読み取り",
         `${PRIVATE_DATABASE_API_BASE}/read-back`,
         privateDatabaseReadBackSchema,
         current,
+        readFailed,
       );
       return (previous) => withReadBack(previous, current, result);
     });

@@ -238,6 +238,16 @@ test("注文入門では第1問だけお手本を表示し、配送キューを�
     assert.equal(await db.getAttribute("data-node-id"), dbId);
     await button("配送担当に直接知らせる").click();
     await page.getByText(/配送担当が応答しません/).waitFor();
+    await button("ターミナルを開く").click();
+    const log = await page.getByRole("log").innerText();
+    assert.match(log, /画面内.*#1 EC2 注文の受付 → 未接続/s);
+    assert.match(log, /#2 RDS 注文の保存 → 未接続/);
+    assert.match(log, /#3 EC2 注文の受付 → 完了.*#3 RDS 注文の保存 → 完了/s);
+    assert.match(log, /#4 RDS 注文の検索 → 該当なし/);
+    assert.match(log, /#5 RDS 注文の検索 → 完了/);
+    assert.match(log, /配送担当 依頼の受付 → 応答なし/);
+    assert.doesNotMatch(log, /unknown|A-001/);
+    await page.locator(".terminal-header button").click();
     await page.setViewportSize({ width: 1280, height: 812 });
     assert.equal(await page.locator(".order-example").count(), 0);
     assert.equal(await button("SNS トピック").count(), 0);

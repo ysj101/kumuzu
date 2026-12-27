@@ -8,7 +8,7 @@ import {
   workerStopPathOf,
   type WorkerStatusResponse,
 } from "../../domain/worldBoss/experimentControl.ts";
-import { requestRunner } from "../runnerClient.ts";
+import { execution } from "./execution.ts";
 
 // status は実行部から読んだ集計ワーカーの状態。読めていなければ null（未観察）
 type WorkerView = { runId: RunId; status: WorkerStatusResponse | null; failure: string | null };
@@ -32,7 +32,7 @@ const failureOf = async (request: () => Promise<unknown>): Promise<string | null
 
 const readView = async (runId: RunId, operationFailure: string | null): Promise<WorkerView> => {
   try {
-    const status = await requestRunner(workerPathOf(runId), workerStatusResponseSchema);
+    const status = await execution.read(workerPathOf(runId), workerStatusResponseSchema);
     return { runId, status, failure: operationFailure };
   } catch (error) {
     const readFailure = error instanceof Error ? error.message : String(error);
@@ -50,9 +50,17 @@ export const useTallyWorker = (runId: RunId, onOperated: () => void): TallyWorke
   }, [runId]);
 
   const operate = useCallback(
-    async (path: string) => {
+    async (operation: string, path: string) => {
       setBusy(true);
-      const failure = await failureOf(() => requestRunner(path, workerControlResponseSchema, {}));
+      const failure = await failureOf(() =>
+        execution.request(
+          operation,
+          path,
+          workerControlResponseSchema,
+          {},
+          (r) => r.status === "refused" || r.status === "notApplicable",
+        ),
+      );
       setView(await readView(runId, failure));
       setBusy(false);
       onOperated();
@@ -66,7 +74,7 @@ export const useTallyWorker = (runId: RunId, onOperated: () => void): TallyWorke
     status: current.status,
     failure: current.failure,
     busy,
-    stop: () => operate(workerStopPathOf(runId)),
-    resume: () => operate(workerResumePathOf(runId)),
+    stop: () => operate("集計の停止", workerStopPathOf(runId)),
+    resume: () => operate("集計の再開", workerResumePathOf(runId)),
   };
 };
