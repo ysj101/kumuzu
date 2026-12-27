@@ -12,6 +12,7 @@ import { ConnectionArrowMarker } from "../design/ConnectionArrow.tsx";
 import type { Point } from "../design/geometry.ts";
 import type { Bounds } from "../design/innermostFrame.ts";
 import { newElementId } from "../design/newElementId.ts";
+import { useCancelOnEscape } from "../design/useCancelOnEscape.ts";
 import { canvasSizeOf, centeredAt, sizeOf } from "./areaLayout.ts";
 import { ApplyProgressNotice } from "./ApplyStatusViews.tsx";
 import { applyProgressOf, elementStatusOf } from "./applyStatus.ts";
@@ -193,6 +194,7 @@ export const AreaCanvas = ({ configuration, application, onChange }: AreaCanvasP
     setConnectingFrom(null);
     setPendingArrow(null);
   };
+  useCancelOnEscape(connectingFrom !== null || pendingArrow !== null, forget);
   const connectActionsFor = (nodeId: string) => ({
     connectingRole: connectingRoleOf(connectingFrom, nodeId),
     onStartConnecting: () => {

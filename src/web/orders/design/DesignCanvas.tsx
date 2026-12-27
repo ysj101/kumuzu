@@ -23,6 +23,7 @@ import { ConnectionLabel, ConnectionStroke } from "./ConnectionLine.tsx";
 import { connectionStatusOf, nodeStatusOf } from "./elementStatus.ts";
 import { canvasSizeOf, type Point } from "../../design/geometry.ts";
 import { newElementId } from "../../design/newElementId.ts";
+import { useCancelOnEscape } from "../../design/useCancelOnEscape.ts";
 import { connectingRoleOf } from "../../design/connectingRole.ts";
 import { NodeCard } from "./NodeCard.tsx";
 import { ServiceGlyph } from "../../design/ServiceGlyph.tsx";
@@ -83,6 +84,9 @@ export const DesignCanvas = ({
   const size = canvasSizeOf(design);
   const target = design.nodes.find((n) => n.id === targetId);
 
+  const cancelConnection = () => setConnectingFrom(null);
+  useCancelOnEscape(connectingFrom !== null, cancelConnection);
+
   const connectTo = (targetNodeId: string, source = connectingFrom) => {
     if (source === null) {
       return;
@@ -128,7 +132,7 @@ export const DesignCanvas = ({
         {connectingFrom !== null && (
           <p className="connecting-hint" role="status">
             終点にする要素の「ここへつなぐ」を押してください。
-            <button type="button" className="quiet" onClick={() => setConnectingFrom(null)}>
+            <button type="button" className="quiet" onClick={cancelConnection}>
               やめる
             </button>
           </p>
