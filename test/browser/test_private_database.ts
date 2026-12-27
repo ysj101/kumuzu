@@ -418,9 +418,15 @@ test("インターネットと EC2 から矢印を引き、ポートを選ぶと
     assert.equal(await internet.getByRole("button", { name: "ここへつなぐ" }).count(), 0);
     await area.getByRole("button", { name: "やめる" }).click();
 
+    await web.getByRole("button", { name: "つなぐ" }).click();
+    await database.getByRole("button", { name: "ここへつなぐ" }).click();
+    const picker = page.getByRole("form", { name: "矢印のポート" });
+    await picker.waitFor();
+    await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "hidden" });
+
     // ドラッグで引く道筋と、候補に無いポート
     await web.getByRole("button", { name: "つなぐ" }).dragTo(database);
-    const picker = page.getByRole("form", { name: "矢印のポート" });
     await picker.getByRole("spinbutton", { name: "ほかのポート" }).fill(CUSTOM_PORT);
     await picker.getByRole("button", { name: "このポートで引く" }).click();
     const inner = arrowOf(canvas, "server-1", "server-2");

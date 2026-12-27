@@ -27,6 +27,11 @@ test("接続ドラッグの中止・移動・逆方向・重複とキーボー�
     const { page } = scene;
     await openInBrowserMode(scene);
     const { canvas, topic, queue, start } = await addPair(page);
+    await start.click();
+    await queue.getByRole("button", { name: "ここへつなぐ" }).waitFor();
+    await page.keyboard.press("Escape");
+    assert.ok(await start.isEnabled());
+    assert.equal(await canvas.locator(".connecting-hint,.connection-label").count(), 0);
     const position = await topic.getAttribute("style");
     const target = await center(queue);
     await start.hover();
@@ -84,6 +89,9 @@ test("「最後の一撃は誰のもの？」で端末から受付に線を引�
     assert.ok(await add.isDisabled());
     const source = page.getByRole("article", { name: "アオイの端末" });
     const target = page.getByRole("article", { name: "Lambda（受付）", exact: true });
+    await source.getByRole("button", { name: "つなぐ" }).click();
+    await target.getByRole("button", { name: "ここへつなぐ" }).press("Escape");
+    assert.equal(await page.locator(".connecting-hint,.operation-label").count(), 0);
     await source.locator('.connect-edge[data-side="right"]').dragTo(target);
     await page.locator('[data-operation="sendAttack"]').first().waitFor();
     await page.getByRole("button", { name: "対戦例を見る" }).click();
