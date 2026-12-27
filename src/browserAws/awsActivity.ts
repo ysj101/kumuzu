@@ -6,8 +6,25 @@ export type AwsCallOutcome =
   | { kind: "answered"; statusCode: number; errorCode: string | null; detail: string | null }
   | { kind: "unanswered"; reason: string };
 
-// ターミナルの 1 行に出す、タブの中の AWS の出来事。call の count は、同じ呼び出しが同じ結果で続いた回数
+export type ExecutionActivity = {
+  kind: "execution";
+  executionId: number;
+  challengeId: string;
+  origin: "simulation" | "browser" | "local";
+  operation: string;
+  service?: string;
+} & (
+  | { phase: "started" }
+  | { phase: "completed"; durationMs: number }
+  | {
+      phase: "failed";
+      durationMs: number;
+      reason: "disconnected" | "notFound" | "unanswered" | "failed";
+    }
+);
+
 export type AwsActivity =
+  | ExecutionActivity
   | { kind: "lifecycle"; text: string; tone: ActivityTone }
   | {
       kind: "call";

@@ -24,12 +24,15 @@ const TerminalScreen = ({ activity }: { activity: ActivityLog }) => {
       ref={screen}
       className="terminal-screen"
       role="log"
-      aria-label="ブラウザ内の AWS の出来事"
+      aria-label={
+        activeRuntime().mode === "browser" ? "ブラウザ内の AWS の出来事" : "ローカルの実行記録"
+      }
       onScroll={({ currentTarget }) => {
         const { scrollHeight, scrollTop, clientHeight } = currentTarget;
         following.current = scrollHeight - scrollTop - clientHeight <= FOLLOW_DISTANCE_PX;
       }}
     >
+      {entries.length === 0 && <li>お題で操作を実行すると、ここに結果が表示されます。</li>}
       {entries.map((entry) => {
         const line = terminalLineOf(entry);
         return (
@@ -44,7 +47,6 @@ const TerminalScreen = ({ activity }: { activity: ActivityLog }) => {
   );
 };
 
-// タブの中の Wasm の動きを、画面下のターミナルで見せる。AWS の模倣がタブの外にある実行環境では出さない
 export const AwsTerminal = ({
   open,
   onOpenChange,
@@ -53,9 +55,6 @@ export const AwsTerminal = ({
   onOpenChange: (open: boolean) => void;
 }) => {
   const { activity, mode } = activeRuntime();
-  if (activity === null) {
-    return null;
-  }
   if (!open) {
     return (
       <button type="button" className="terminal-toggle" onClick={() => onOpenChange(true)}>
