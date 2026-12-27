@@ -42,7 +42,7 @@
 - **[注文配送](https://ysj101.github.io/kumuzu/challenges/orders/)**　SNSとSQSで、配送と監査の両方に注文を届けるには？
 - **[最後の一撃は誰のもの？](https://ysj101.github.io/kumuzu/challenges/world-boss/design/)**　残りHPが1のボスに、2人が同時に攻撃したら？ [対戦例を見る](https://ysj101.github.io/kumuzu/challenges/world-boss/)
 - **[注文DBの保護](https://ysj101.github.io/kumuzu/challenges/private-database/)**　Webサーバーからだけデータベースに接続できるようにするには？
-- **[限定100個の予約](https://ysj101.github.io/kumuzu/challenges/reservation/)**　残り1個に2人が申し込んだら？ 先着と抽選で購入権の決め方を比べよう。
+- **[限定100個の予約](https://ysj101.github.io/kumuzu/challenges/reservation/)**　残り1個に2人が申し込んだら？ LambdaとDynamoDBをつなぎ、予約の重複と期限後の通知を試そう。
 
 [お題一覧](https://ysj101.github.io/kumuzu/challenges/) からも選べます。URLを共有しても、配置した構成や実行結果は引き継がれません。
 

@@ -117,12 +117,13 @@ export function choices(history: Step[]): Action[] {
           : ["pay", "expire", "fail", "boundary"];
     case "expire":
     case "fail":
-      return ["next"];
+      return last.after.state === "free" ? ["next"] : [];
     case "next":
-      return ["pay", "early"];
+      return last.accepted.length === 1 ? ["pay", "early"] : [];
     case "early":
       return last.after.state === "held" ? ["pay"] : [];
     case "pay":
+      if (last.result === "missing") return [];
       return history.some((s) => s.action === "next") && !history.some((s) => s.action === "early")
         ? ["late", "duplicate"]
         : ["duplicate"];

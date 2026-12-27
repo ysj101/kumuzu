@@ -62,15 +62,14 @@ test("ボス戦のリセットでは最初の端末2台が残る", async () => {
   });
 });
 
-test("予約販売では設計メモを残して受付方式を外す", async () => {
+test("予約販売では設計メモを残してAWS構成を消す", async () => {
   await inBrowser("reset-reservation", async ({ page, origin }) => {
     await page.goto(origin + "/challenges/reservation/?mode=browser");
     await page.getByRole("textbox").fill("先着で受け付ける");
-    await button(page, "設計を記録して試す").click();
-    await button(page, "即時確保").click();
+    await button(page, "＋ Lambda（予約受付）").click();
     await reset(page);
-    assert.equal(await button(page, "即時確保").getAttribute("aria-pressed"), "false");
-    assert.equal(await button(page, "申込を受付").count(), 0);
-    await page.getByText("先着で受け付ける", { exact: true }).first().waitFor();
+    assert.ok(await button(page, "＋ Lambda（予約受付）").isVisible());
+    assert.ok(await button(page, "2人で残り1個に申し込む").isDisabled());
+    assert.equal(await page.getByRole("textbox").inputValue(), "先着で受け付ける");
   });
 });

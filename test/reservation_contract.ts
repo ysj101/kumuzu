@@ -100,10 +100,14 @@ function routeTests(open: OpenDatabase) {
         (await play(["race", "pay"], { payment: { linked: true, table: "T2" } })).result,
         "missing",
       );
-      assert.equal((await play(["race", "boundary"])).result, "rejected");
+      const boundary = await play(["race", "boundary"]);
+      assert.equal(boundary.result, "rejected");
+      assert.equal(boundary.after.state, "free");
+      assert.equal((await play(["race", "boundary"], { deadline: false })).after.state, "paid");
       assert.equal((await play(["race", "fail", "next", "pay"])).after.owner, "A");
       const path: Action[] = ["race", "resend", "expire", "next"];
       assert.equal((await play([...path, "early"])).after.state, "held");
+      assert.equal((await play([...path, "early"], { identity: false })).after.owner, "B");
       const late: Action[] = [...path, "pay", "late"];
       const final = await play([...late, "duplicate"]);
       assert.equal(final.after.owner, "A");

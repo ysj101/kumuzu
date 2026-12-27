@@ -147,6 +147,10 @@ export async function simulate(db: DynamoDBClient, run: Trial, action: Action): 
           if (now >= target.expires || target.reservation !== current.reservation) {
             if (!result.refunds.includes(target.owner)) result.refunds.push(target.owner);
             note(paymentId + " は返金要確認");
+            if (action === "boundary") {
+              await dest.write({ ...empty, revision });
+              note("期限が切れた予約を解放");
+            }
           }
         }
       }
