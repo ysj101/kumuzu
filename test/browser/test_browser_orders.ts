@@ -192,6 +192,32 @@ test("注文入門では第1問だけお手本を表示し、配送キューを�
     await button("初めての人はここから").click();
     await page.getByRole("region", { name: "お手本の構成図" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+    assert.equal(await page.locator(".node-card").count(), 0);
+    assert.equal(await button("配送担当に直接知らせる").count(), 0);
+    await page.locator(".order-example summary").click();
+    await button("注文する").click();
+    await page
+      .locator(".example-actions")
+      .getByText("注文がWebサーバーに届いていません。", { exact: true })
+      .waitFor();
+    await button("EC2").click();
+    const web = page.getByRole("article", { name: /EC2 web-1/ });
+    const db = page.getByRole("article", { name: /RDS db-1/ });
+    const link = async (from: Locator, to: Locator) => {
+      await from.getByRole("button", { name: "つなぐ", exact: true }).click();
+      await to.getByRole("button", { name: "ここへつなぐ" }).click();
+    };
+    await link(page.locator(".request-source"), web);
+    await button("注文する").click();
+    await page
+      .locator(".example-actions")
+      .getByText(/保存先がないので/)
+      .waitFor();
+    assert.equal(await button(/第2問へ/).count(), 0);
+    await button("RDS").click();
+    await link(web, db);
+    const serverId = await web.getAttribute("data-node-id");
+    const dbId = await db.getAttribute("data-node-id");
     await button("注文する").click();
     await page.getByText(/保存済み.*1件/).waitFor();
     const field = page.getByRole("textbox", { name: "注文ID" });
@@ -201,17 +227,22 @@ test("注文入門では第1問だけお手本を表示し、配送キューを�
     assert.equal(await button(/第2問へ/).count(), 0);
     await field.fill("A-001");
     await button("注文を照会する").click();
+    await button(/web-1 から db-1 への接続を構成図から削除/).click();
+    assert.equal(await button(/第2問へ/).count(), 0);
+    await link(web, db);
+    assert.equal(await button(/第2問へ/).count(), 0);
     await button("もう1件注文する").click();
     await button("注文を照会する").click();
+    await button(/第2問へ/).click();
+    assert.equal(await web.getAttribute("data-node-id"), serverId);
+    assert.equal(await db.getAttribute("data-node-id"), dbId);
     await button("配送担当に直接知らせる").click();
     await page.getByText(/配送担当が応答しません/).waitFor();
-    await button(/第2問へ/).click();
     await page.setViewportSize({ width: 1280, height: 812 });
-    assert.equal(await page.locator(".order-example,article").count(), 0);
+    assert.equal(await page.locator(".order-example").count(), 0);
     assert.equal(await button("SNS トピック").count(), 0);
     const shipping = await orders.add("SQS キュー", "shipping");
-    await page.locator(".request-source button").click();
-    await button("ここへつなぐ").click();
+    await link(web, shipping);
     await button("キューへ送信").click();
     await button("配送の受信を再開").waitFor();
     assert.ok(await button("受信して調べる").isDisabled());
@@ -221,16 +252,22 @@ test("注文入門では第1問だけお手本を表示し、配送キューを�
     await button(/第3問へ/).click();
     assert.equal(await page.locator(".order-example").count(), 0);
     assert.equal(await orders.observationOf("shipping"), "observed");
-    await page.locator(".request-source button").click();
+    assert.equal(await web.getAttribute("data-node-id"), serverId);
+    assert.equal(await db.getAttribute("data-node-id"), dbId);
+    await button(/web-1 から shipping への接続を構成図から削除/).click();
     const topic = await orders.add("SNS トピック", "orders");
-    await page.locator(".request-source button").click();
-    await topic.getByRole("button", { name: "ここへつなぐ" }).click();
+    await link(web, topic);
     const audit = await orders.add("SQS キュー", "audit");
     await orders.connect(topic, shipping, 1);
     await orders.connect(topic, audit, 2);
     await page.getByRole("combobox", { name: "配送" }).selectOption({ index: 1 });
     await button("監査の受信を停止").click();
-    await orders.publish("A-002");
+    assert.equal(await page.getByLabel("流すデータ").inputValue(), '{"orderId":"A-002"}');
+    await button("トピックへ発行").click();
+    await page
+      .getByText(/API が受け付けた/)
+      .nth(1)
+      .waitFor();
     assert.match(await orders.receive("shipping"), /A-002/);
     assert.equal(await page.getByText("注文入門をクリア！").count(), 0);
     await button("監査の受信を再開").click();

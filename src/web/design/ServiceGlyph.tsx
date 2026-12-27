@@ -1,3 +1,5 @@
+import ec2 from "./icons/Arch_Amazon-EC2_48.svg";
+import rds from "./icons/Arch_Amazon-RDS_48.svg";
 import lambdaIconUrl from "./icons/Arch_AWS-Lambda_48.svg";
 import appSyncIconUrl from "./icons/Arch_AWS-AppSync_48.svg";
 import dynamoDbIconUrl from "./icons/Arch_Amazon-DynamoDB_48.svg";
@@ -5,6 +7,8 @@ import snsTopicIconUrl from "./icons/Arch_Amazon-Simple-Notification-Service_48.
 import sqsQueueIconUrl from "./icons/Arch_Amazon-Simple-Queue-Service_48.svg";
 
 const SERVICE_ICON_URL = {
+  ec2,
+  rds,
   lambda: lambdaIconUrl,
   appSync: appSyncIconUrl,
   dynamoDbTable: dynamoDbIconUrl,

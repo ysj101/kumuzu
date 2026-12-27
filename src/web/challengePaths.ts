@@ -10,7 +10,7 @@ export type Screen =
   | { screen: "picker" }
   | { screen: "catalog" }
   | { screen: "ordersGuide" }
-  | { screen: "ordersLesson"; followUp: boolean; orderId?: string }
+  | { screen: "ordersLesson"; followUp: boolean }
   | { screen: "design"; challenge: Challenge; followUp: boolean }
   | { screen: "worldBoss"; advanced: boolean }
   | { screen: "privateDatabase" };

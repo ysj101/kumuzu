@@ -199,7 +199,14 @@ test("静的サイトでお題別のHTMLを配信し、直接開いて再読み�
     await page.getByRole("button", { name: "お題を選び直す" }).click();
     assert.equal(page.url(), state.origin + BASE);
     await page.goto(state.origin + BASE + "challenges/orders/guide/");
-    await page.getByRole("button", { name: "注文する", exact: true }).click();
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await button("RDS").click();
+    await button("EC2").click();
+    const web = page.getByRole("article", { name: /EC2 web-1/ });
+    const db = page.getByRole("article", { name: /RDS db-1/ });
+    await web.getByRole("button", { name: "つなぐ" }).dragTo(db);
+    await page.locator(".request-source button").dragTo(web);
+    await button("注文する").click();
     await page.getByRole("button", { name: "注文を照会する" }).click();
     await page.getByRole("button", { name: /第2問へ/ }).click();
     assert.equal(page.url(), state.origin + BASE + "challenges/orders/guide/delivery/");

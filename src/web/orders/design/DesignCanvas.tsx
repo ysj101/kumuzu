@@ -2,17 +2,17 @@ import { RemoveButton } from "../../design/RemoveButton.tsx";
 import { ConnectButton } from "../../design/ConnectButton.tsx";
 import { PaletteItem } from "../../design/PaletteItem.tsx";
 import { CanvasHeading, EmptyCanvas } from "../../design/CanvasHeading.tsx";
-import { useState } from "react";
+import { useState, useRef, useLayoutEffect } from "react";
+import { EMPTY_DESIGN, serviceKindSchema } from "../../../domain/orders/design.ts";
 import {
-  EMPTY_DESIGN,
-  SERVICE_KIND_LABEL,
-  serviceKindSchema,
-  type Design,
-  type ServiceKind,
-} from "../../../domain/orders/design.ts";
+  placeService,
+  connectServices,
+  labels,
+  type Diagram,
+  type DiagramKind,
+  type Lesson,
+} from "../../../domain/orders/diagram.ts";
 import {
-  addNode,
-  connectNodes,
   moveNode,
   removeConnection,
   removeNode,
@@ -34,12 +34,12 @@ const PALETTE_GLYPH_SIZE_PX = 48;
 type DesignCanvasProps = {
   targetId: string | null;
   onTarget: (id: string | null) => void;
-  queueOnly: boolean;
+  lesson: Lesson;
   connectingFrom: string | null;
   setConnectingFrom: (id: string | null) => void;
-  design: Design;
+  design: Diagram;
   application: DesignApplication;
-  onChange: (design: Design) => void;
+  onChange: (design: Diagram) => void;
 };
 
 export const DesignCanvas = ({
@@ -48,13 +48,35 @@ export const DesignCanvas = ({
   onTarget,
   application,
   onChange,
-  queueOnly,
+  lesson,
   connectingFrom,
   setConnectingFrom,
 }: DesignCanvasProps) => {
-  const add = (kind: ServiceKind, point?: Point) => {
+  const palette: readonly DiagramKind[] =
+    lesson === 0
+      ? serviceKindSchema.options
+      : lesson === 1
+        ? ["ec2", "rds"]
+        : lesson === 2
+          ? ["ec2", "rds", "sqsQueue"]
+          : ["ec2", "rds", "sqsQueue", "snsTopic"];
+  const simulated = { state: "available", resourceName: null } as const;
+  const statusFor = (line: Diagram["connections"][number]) =>
+    design.nodes.some((n) => n.id === line.sourceNodeId && n.kind === "ec2")
+      ? simulated
+      : connectionStatusOf(applied, configurationKey, line.id);
+  const autoPlaced = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!autoPlaced.current) return;
+    document
+      .querySelector(`[data-node-id="${autoPlaced.current}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    autoPlaced.current = null;
+  }, [design]);
+  const add = (kind: DiagramKind, point?: Point) => {
     const id = newElementId();
-    onChange(addNode(design, id, kind, point));
+    if (lesson && !point) autoPlaced.current = id;
+    onChange(placeService(design, id, kind, point, lesson));
   };
   const [refusal, setRefusal] = useState<string | null>(null);
   const { applied, configurationKey, retry } = application;
@@ -66,12 +88,17 @@ export const DesignCanvas = ({
       return;
     }
     if (source === REQUEST) {
+      if (lesson && design.nodes.find((n) => n.id === targetNodeId)?.kind !== "ec2") {
+        setRefusal("お客さんの注文を受け付けるのはWebサーバーです。");
+        setConnectingFrom(null);
+        return;
+      }
       onTarget(targetNodeId);
       setConnectingFrom(null);
       setRefusal(null);
       return;
     }
-    const attempt = connectNodes(design, newElementId(), source, targetNodeId);
+    const attempt = connectServices(design, newElementId(), source, targetNodeId);
     setConnectingFrom(null);
     setRefusal(attempt.connected ? null : attempt.reason);
     if (attempt.connected) {
@@ -83,7 +110,7 @@ export const DesignCanvas = ({
     <section id="challenge-design" tabIndex={-1} className="design-area" aria-label="構成">
       <CanvasHeading
         nodes={design.nodes.length}
-        connections={design.connections.length}
+        connections={design.connections.length + (lesson && target ? 1 : 0)}
         resetDisabled={!design.nodes.length && !connectingFrom && !refusal}
         onReset={() => {
           setConnectingFrom(null);
@@ -92,14 +119,12 @@ export const DesignCanvas = ({
         }}
       />
       <div className="palette">
-        {serviceKindSchema.options
-          .filter((kind) => !queueOnly || kind === "sqsQueue")
-          .map((kind) => (
-            <PaletteItem key={kind} onAdd={(point) => add(kind, point)}>
-              <ServiceGlyph kind={kind} sizePx={PALETTE_GLYPH_SIZE_PX} />
-              {SERVICE_KIND_LABEL[kind]}
-            </PaletteItem>
-          ))}
+        {palette.map((kind) => (
+          <PaletteItem key={kind} onAdd={(point) => add(kind, point)}>
+            <ServiceGlyph kind={kind} sizePx={PALETTE_GLYPH_SIZE_PX} />
+            {labels[kind]}
+          </PaletteItem>
+        ))}
         {connectingFrom !== null && (
           <p className="connecting-hint" role="status">
             終点にする要素の「ここへつなぐ」を押してください。
@@ -120,7 +145,7 @@ export const DesignCanvas = ({
       <div className="canvas-scroll">
         <div className="request-source" aria-label="ユーザーリクエスト" role="group">
           <strong>
-            <small>ユーザーリクエスト</small>注文する
+            <small>{lesson ? "お客さん" : "ユーザーリクエスト"}</small>注文する
           </strong>
           {target && <span>→ {target.label}</span>}
           {target ? (
@@ -132,7 +157,7 @@ export const DesignCanvas = ({
               }}
             />
           ) : design.nodes.length === 0 ? (
-            <span>{queueOnly ? "まずSQSを配置" : "まずSNSかSQSを配置"}</span>
+            <span>{lesson ? "サービスを配置してみよう" : "まずSNSかSQSを配置"}</span>
           ) : (
             (!connectingFrom || connectingFrom === REQUEST) && (
               <span>
@@ -173,7 +198,7 @@ export const DesignCanvas = ({
                 key={connection.id}
                 design={design}
                 connection={connection}
-                status={connectionStatusOf(applied, configurationKey, connection.id)}
+                status={statusFor(connection)}
               />
             ))}
           </svg>
@@ -182,7 +207,7 @@ export const DesignCanvas = ({
               key={connection.id}
               design={design}
               connection={connection}
-              status={connectionStatusOf(applied, configurationKey, connection.id)}
+              status={statusFor(connection)}
               onRemove={() => onChange(removeConnection(design, connection.id))}
               onRetry={retry}
             />
@@ -191,7 +216,11 @@ export const DesignCanvas = ({
             <NodeCard
               key={node.id}
               node={node}
-              status={nodeStatusOf(applied, configurationKey, node.id)}
+              status={
+                node.kind === "ec2" || node.kind === "rds"
+                  ? simulated
+                  : nodeStatusOf(applied, configurationKey, node.id)
+              }
               connectingRole={connectingRoleOf(connectingFrom, node.id)}
               onRename={(label) => onChange(renameNode(design, node.id, label))}
               onMove={(position) => onChange(moveNode(design, node.id, position))}
