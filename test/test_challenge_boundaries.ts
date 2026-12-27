@@ -47,3 +47,17 @@ test("同じ課題の別層・共通部品・アプリの組み立ては許可�
     [],
   );
 });
+
+test("新しい課題でも直接通信とターミナルへの書き込みを検出する", async () => {
+  const file = "src/web/newTask/ui.ts";
+  for (const source of [
+    'fetch("/api");',
+    'window.fetch("/api");',
+    'import "../runtime/runnerRequest.ts";',
+    'import "../runtime/activeRuntime.ts";',
+    'import "../../browserAws/activityLog.ts";',
+  ]) {
+    assert.deepEqual(await lint(file, source), ["execution"]);
+  }
+  assert.deepEqual(await lint(file, 'import {challengeExecution} from "../runnerClient.ts";'), []);
+});

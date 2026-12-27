@@ -48,6 +48,29 @@ const callText = ({ operation, target, outcome, durationMs, count }: AwsCallEntr
 
 export const terminalLineOf = (entry: AwsActivityEntry): TerminalLine => {
   const time = formatClockWithMilliseconds(entry.at);
+  if (entry.kind === "execution") {
+    const source = { simulation: "画面内", browser: "実行部", local: "ローカル" }[entry.origin];
+    const failure = {
+      disconnected: "未接続",
+      notFound: "該当なし",
+      unanswered: "応答なし",
+      failed: "失敗",
+    };
+    const status =
+      entry.phase === "started"
+        ? "開始"
+        : entry.phase === "completed"
+          ? "完了"
+          : failure[entry.reason];
+    const elapsed = entry.phase === "started" ? "" : ` ${entry.durationMs}ms`;
+    const action = entry.service ? `${entry.service} ${entry.operation}` : entry.operation;
+    return {
+      time,
+      tag: source,
+      text: `#${entry.executionId} ${action} → ${status}${elapsed}`,
+      tone: entry.phase === "failed" ? "failed" : entry.phase === "started" ? "info" : "ready",
+    };
+  }
   if (entry.kind === "lifecycle") {
     return { time, tag: "wasm", text: entry.text, tone: entry.tone };
   }

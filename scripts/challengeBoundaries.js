@@ -47,6 +47,7 @@ export const challengeBoundaries = {
     messages: {
       boundary:
         "{{from}} から {{target}} は参照できません。共通処理は課題ディレクトリの外に切り出してください。",
+      execution: "課題の操作は runnerClient の challengeExecution を通してください。",
       dynamic: "課題の境界を検査できるように import 先を文字列で指定してください。",
     },
   },
@@ -55,6 +56,7 @@ export const challengeBoundaries = {
     const file = moduleId(relative(filename));
     const owner = ownerOf(relative(filename));
     if (entrypoints.has(file)) return {};
+    const taskUI = owner && file.startsWith("web/");
     function check(node) {
       if (!node) return;
       const value =
@@ -69,6 +71,20 @@ export const challengeBoundaries = {
       if (!target) return;
       const other = ownerOf(target);
       const id = moduleId(target);
+      if (
+        taskUI &&
+        ([
+          "web/runtime/runnerRequest",
+          "web/runtime/activeRuntime",
+          "web/runtime/localRuntime",
+          "web/runtime/browserRuntime",
+        ].includes(id) ||
+          id.startsWith("browserAws/") ||
+          id.startsWith("web/terminal/"))
+      ) {
+        context.report({ node, messageId: "execution" });
+        return;
+      }
       const crossesTask = other && other !== owner;
       const crossesEntry = entrypoints.has(id) && !bootstrap.get(file)?.includes(id);
       if (crossesTask || crossesEntry || (owner && bootstrap.has(id))) {
@@ -80,6 +96,17 @@ export const challengeBoundaries = {
       }
     }
     return {
+      CallExpression(node) {
+        if (!taskUI) return;
+        const callee = node.callee;
+        if (
+          (callee.type === "Identifier" && callee.name === "fetch") ||
+          (callee.type === "MemberExpression" &&
+            ["window", "globalThis", "self"].includes(callee.object.name) &&
+            (callee.property.name === "fetch" || callee.property.value === "fetch"))
+        )
+          context.report({ node, messageId: "execution" });
+      },
       ImportDeclaration: (node) => check(node.source),
       ExportNamedDeclaration: (node) => check(node.source),
       ExportAllDeclaration: (node) => check(node.source),

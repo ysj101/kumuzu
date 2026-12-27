@@ -27,8 +27,7 @@ import {
 import { Brand } from "../Workshop.tsx";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
-import { activeRuntime } from "../runtime/activeRuntime.ts";
-import { requestThrough } from "../runtime/runnerRequest.ts";
+import { execution } from "./execution.ts";
 import "./reservation.css";
 
 function RecordBook({ run, archived = false }: { run: Run; archived?: boolean }) {
@@ -120,8 +119,8 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
     await withReservationLock(lock, async () => {
       setBusy(true);
       try {
-        const sale = await requestThrough(
-          activeRuntime().transport,
+        const sale = await execution.request(
+          actions[action],
           new URL(apiPath, window.location.origin).href,
           saleSchema,
           { id: run.id, version: run.sale.history.length, method: run.sale.method, action },

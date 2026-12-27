@@ -1,3 +1,4 @@
+import { execution } from "./execution.ts";
 import { ChallengeWorkbench } from "../ChallengeWorkbench.tsx";
 import { evaluated, type Grading, type NextAction } from "../../domain/progress.ts";
 import { RoleField } from "../RoleField.tsx";
@@ -289,7 +290,18 @@ export const Workbench = ({ onLeave, lesson, ...requirements }: WorkbenchProps) 
                 <section className="run-section">
                   {store.latest && deliveryStopped && (
                     <>
-                      <button className="quiet" onClick={() => setDirect(true)}>
+                      <button
+                        className="quiet"
+                        onClick={() => {
+                          const result = execution.simulate("配送の直接依頼", (service) =>
+                            service("配送担当", "依頼の受付", () => ({
+                              ok: false,
+                              reason: "unanswered",
+                            })),
+                          );
+                          setDirect(!result.ok);
+                        }}
+                      >
                         配送担当に直接知らせる
                       </button>
                       {direct && (

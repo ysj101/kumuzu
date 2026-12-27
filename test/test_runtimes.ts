@@ -313,6 +313,6 @@ test("ブラウザ内の実行環境は、Worker へ渡した AWS の呼び出�
   });
 });
 
-test("ローカルの実行環境は、タブの中の AWS の記録を持たない", () => {
-  assert.equal(createLocalRuntime(ORIGIN).activity, null);
+test("ローカルの実行環境は、空の実行記録を持つ", () => {
+  assert.deepEqual(createLocalRuntime(ORIGIN).activity.entries(), []);
 });

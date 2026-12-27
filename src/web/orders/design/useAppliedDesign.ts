@@ -1,16 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
 import { applyResultSchema } from "../../../domain/orders/applyResult.ts";
 import type { Design } from "../../../domain/orders/design.ts";
-import { requestRunner } from "../../runnerClient.ts";
+import { execution } from "../execution.ts";
 import { configurationKeyOf, type AppliedDesign, type ApplyOutcome } from "./elementStatus.ts";
 
 const APPLY_DELAY_MS = 300;
 
 const requestApply = async (design: Design): Promise<ApplyOutcome> => {
+  if (!design.nodes.length) return { applied: true, result: { nodes: {}, connections: {} } };
   try {
     return {
       applied: true,
-      result: await requestRunner("/api/design/apply", applyResultSchema, design),
+      result: await execution.request(
+        "配送経路の反映",
+        "/api/design/apply",
+        applyResultSchema,
+        design,
+        (result) =>
+          [...Object.values(result.nodes), ...Object.values(result.connections)].some(
+            (item) => item.status === "failed",
+          ),
+      ),
     };
   } catch (error) {
     return {

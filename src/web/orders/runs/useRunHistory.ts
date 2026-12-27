@@ -7,7 +7,7 @@ import {
   type ReceiveRequest,
   type RunRecord,
 } from "../../../domain/orders/runRecord.ts";
-import { requestRunner } from "../../runnerClient.ts";
+import { execution } from "../execution.ts";
 
 export type RunHistoryState = {
   records: RunRecord[];
@@ -17,7 +17,7 @@ export type RunHistoryState = {
   receiveFrom: (design: Design, nodeId: string) => Promise<void>;
 };
 
-const loadHistory = (): Promise<RunRecord[]> => requestRunner("/api/runs", runHistorySchema);
+const loadHistory = (): Promise<RunRecord[]> => execution.read("/api/runs", runHistorySchema);
 
 export const useRunHistory = (): RunHistoryState => {
   const [records, setRecords] = useState<RunRecord[]>([]);
@@ -31,7 +31,13 @@ export const useRunHistory = (): RunHistoryState => {
     setBusy(true);
     setRequestError(null);
     try {
-      await requestRunner(path, runRecordSchema, request);
+      await execution.request(
+        "payload" in request ? "メッセージの送信" : "メッセージの受信",
+        path,
+        runRecordSchema,
+        request,
+        (record) => record.outcome.status === "failed",
+      );
       const loaded = await loadHistory();
       if (epoch === generation.current) setRecords(loaded);
     } catch (error) {

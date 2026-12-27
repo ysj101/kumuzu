@@ -1,3 +1,4 @@
+import { createActivityLog } from "../../browserAws/activityLog.ts";
 import { emulatorStatusSchema } from "../../domain/emulatorStatus.ts";
 import { environmentOfEmulatorStatus, LOCAL_RUNNER_DOWN } from "./executionEnvironment.ts";
 import { requestThrough } from "./runnerRequest.ts";
@@ -24,5 +25,5 @@ export const createLocalRuntime = (pageOrigin: string): Runtime => ({
   retry: () => undefined,
   subscribe: () => () => undefined,
   stopAws: null,
-  activity: null,
+  activity: createActivityLog(() => Date.now()),
 });

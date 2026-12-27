@@ -101,6 +101,23 @@ pnpm dev
 
 `pnpm lint` とCIで [課題の境界](scripts/challengeBoundaries.js) を検査します。新しい課題のディレクトリも自動で対象になります。別課題の実装を直接参照したり、共通部品から課題を再公開したりするとエラーになります。課題の登録は `domain/catalog.ts`、画面の切り替えは `web/App.tsx`、APIの登録は `runner/app.ts` に集約します。
 
+### 課題の操作を追加する
+
+各課題の `execution.ts` で `challengeExecution("課題ID")` を作ります。画面からはこの窓口を使います。開始、完了、失敗、所要時間は自動で記録されます。
+
+```ts
+// 実行部に依頼する。HTTP で成功しても処理が失敗する場合は、最後の引数で判定する。
+await execution.request("注文の送信", path, schema, input, (r) => r.outcome.status === "failed");
+
+// 画面内で再現する。サービスの処理を返すか await すると、操作と同じ番号で記録される。
+execution.simulate("注文の保存", (service) => service("RDS", "書き込み", saveOrder));
+```
+
+- `simulate` の処理は `{ ok: true }` または `{ ok: false, reason: "disconnected" }` などを返します。同期処理と非同期処理の両方に対応します。
+- 応答の変換までを一つの操作にするには `execute` を使います。履歴の再取得や稼働確認には、実行記録を作らない GET 専用の `read` を使います。
+- 操作名とサービス名には固定の名称を使います。入力本文、設計メモ、例外の内容は渡しません。操作が完了しても、お題を達成したとは限りません。
+- ブラウザ内の AWS 呼び出しは、バックグラウンドの受信も含めて Worker との通信時に別途記録します。ローカルでは実行部の内部の AWS 呼び出しは表示しません。
+
 [仕様書](spec.md) · [ブラウザ向けWASM実行基盤](docs/aws-wasm.md)
 
 </details>
