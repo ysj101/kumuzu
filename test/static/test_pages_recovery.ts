@@ -1,3 +1,4 @@
+import { configureReservation } from "../browser/reservationPage.ts";
 import { areaCanvasOf, boxOf, pointIn, dragTo } from "../browser/private_database_page.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -13,11 +14,10 @@ const act = async (page: Page, challenge: string) => {
       .getByText(/利用可能/)
       .waitFor();
   } else if (challenge === "reservation") {
-    await page.getByRole("textbox").fill("先着順に確保する");
-    for (const name of ["設計を記録して試す", "即時確保", "申込を受付", "購入権を割り当てる"])
-      await click(name);
+    await configureReservation(page, "version");
+    await click("2人で残り1個に申し込む");
     await page
-      .getByText(/確定 99.*確保中 1.*残り 0/)
+      .getByText(/確定 99.*予約中 1.*残り 0/)
       .first()
       .waitFor();
   } else if (challenge === "world-boss") {

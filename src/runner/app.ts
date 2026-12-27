@@ -1,4 +1,4 @@
-import { apiPath } from "../domain/reservation/sale.ts";
+import { apiPath } from "../domain/reservation/model.ts";
 import { reservationRoutes, type OpenDatabase } from "./reservation/routes.ts";
 import { createOrderRoutes } from "./orders/routes.ts";
 import { Hono } from "hono";
