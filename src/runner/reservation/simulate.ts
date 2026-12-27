@@ -36,7 +36,7 @@ export async function simulate(db: DynamoDBClient, run: Trial, action: Action): 
     result: "ok",
   };
   if (action === "race") {
-    const order = [first, other(first)];
+    const order: (typeof first)[] = [first, other(first)];
     const reads = await Promise.all(
       order.map(async (owner) => ({ owner, snapshot: await read() })),
     );

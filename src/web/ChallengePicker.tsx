@@ -99,7 +99,7 @@ export const ChallengePicker = ({
       />
       <ChallengeRow
         title={reservationChallenge.title}
-        summary="残り1個に2人が申し込みます。先着と抽選で、誰に購入権を割り当てますか？"
+        summary="残り1個の予約が切れた後に決済成功の通知が届きました。次の人の購入を守れますか？"
         unsupported={unsupportedReasonOf(mode, "reservation")}
         onOpen={onOpenReservation}
       />

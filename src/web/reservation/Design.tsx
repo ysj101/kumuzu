@@ -51,7 +51,7 @@ export function Design({
             <div className="lab-line">{node.linked ? "↓" : "┆ 未接続"}</div>
             <div className="lab-function">
               <header>
-                <b>λ　Lambda（{name}）</b>
+                <b>λ Lambda（{name}）</b>
                 <button
                   aria-label={name + "を削除"}
                   onClick={() =>

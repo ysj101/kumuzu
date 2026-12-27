@@ -23,7 +23,7 @@ export const unguarded: Guards = {
   active: false,
   deadline: false,
 };
-export const reserve = (before: Slot, owner: Buyer, time: number): Slot => ({
+export const reserve = (before: Slot, owner: Buyer, time: number): Slot & { owner: Buyer } => ({
   owner,
   state: "held",
   expires: time + 15,
@@ -110,7 +110,7 @@ export function choices(history: Step[]): Action[] {
   switch (last.action) {
     case "race":
     case "resend":
-      return last.accepted.length !== 1
+      return last.action === "race" && last.accepted.length !== 1
         ? []
         : last.action === "race"
           ? ["pay", "resend", "expire", "fail", "boundary"]
