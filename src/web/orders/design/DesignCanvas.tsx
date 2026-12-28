@@ -147,7 +147,12 @@ export const DesignCanvas = ({
         </p>
       )}
       <div className="canvas-scroll">
-        <div className="request-source" aria-label="ユーザーリクエスト" role="group">
+        <div
+          className="request-source"
+          data-node-id={REQUEST}
+          aria-label="ユーザーリクエスト"
+          role="group"
+        >
           <strong>
             <small>{lesson ? "お客さん" : "ユーザーリクエスト"}</small>注文する
           </strong>
