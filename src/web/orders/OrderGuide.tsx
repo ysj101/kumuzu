@@ -69,17 +69,18 @@ export function useOrderStore(server: DiagramNode | undefined, database: Diagram
   }
   function place() {
     clearResult();
+    const item = "マグカップ 1個";
     const result = execution.simulate("注文の送信", (service) => {
       const receipt = service("EC2", "注文の受付", () =>
-        server ? { ok: true } : { ok: false, reason: "disconnected" },
+        server ? { ok: true, logDetail: item } : { ok: false, reason: "disconnected" },
       );
       if (!receipt.ok) return receipt;
       return service("RDS", "注文の保存", () => {
         if (!database) return { ok: false, reason: "disconnected" };
         const orderId = "A-" + String(orders.length + 1).padStart(3, "0");
-        setOrders([...orders, { orderId, databaseId: database.id, item: "マグカップ 1個" }]);
+        setOrders([...orders, { orderId, databaseId: database.id, item }]);
         setLookup(orderId);
-        return { ok: true };
+        return { ok: true, logDetail: `保存済み ${saved.length + 1}件` };
       });
     });
     if (!result.ok)
@@ -98,9 +99,9 @@ export function useOrderStore(server: DiagramNode | undefined, database: Diagram
       if (!receipt.ok) return receipt;
       return service("RDS", "注文の検索", () => {
         setChecked(id);
-        return saved.some((order) => order.orderId === id)
-          ? { ok: true }
-          : { ok: false, reason: "notFound" };
+        const match = saved.find((order) => order.orderId === id);
+        if (!match) return { ok: false, reason: "notFound", logDetail: "0件" };
+        return { ok: true, logDetail: match === latest ? "1件・最新の注文" : "1件・以前の注文" };
       });
     });
   }

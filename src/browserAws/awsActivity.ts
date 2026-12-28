@@ -13,6 +13,7 @@ export type ExecutionActivity = {
   origin: "simulation" | "browser" | "local";
   operation: string;
   service?: string;
+  detail?: string;
 } & (
   | { phase: "started" }
   | { phase: "completed"; durationMs: number }

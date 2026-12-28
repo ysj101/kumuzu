@@ -9,7 +9,7 @@ export type RunnerRequest = <S extends z.ZodType>(
   schema: S,
   body: unknown,
 ) => Promise<z.infer<S>>;
-type Result = { ok: true } | { ok: false; reason: Failure };
+type Result = ({ ok: true } | { ok: false; reason: Failure }) & { logDetail?: string };
 const success = { ok: true } as const;
 const failed = { ok: false, reason: "failed" } as const;
 
@@ -54,6 +54,8 @@ export const createChallengeExecution = (
           ...execution,
           operation: name,
           service,
+          // サービスの要約は親の完了行に重ねて出さない。
+          ...(service && result.logDetail ? { detail: result.logDetail } : {}),
           durationMs: Math.round(now() - start),
           ...(result.ok ? { phase: "completed" } : { phase: "failed", reason: result.reason }),
         });
