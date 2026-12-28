@@ -1,3 +1,4 @@
+import { RunDetails } from "../Execution.tsx";
 import { useState } from "react";
 import type { RunId } from "../../domain/worldBoss/attack.ts";
 import type { WorldBossConfiguration } from "../../domain/worldBoss/configuration.ts";
@@ -109,6 +110,7 @@ export const WorldBossWorkbench = ({
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
       <ChallengeWorkbench
+        busy={worldBossRun.busy}
         grading="automatic"
         scope="basic"
         celebrate={active?.experiment ? "experiment" : "requirements"}
@@ -158,8 +160,7 @@ export const WorldBossWorkbench = ({
         }
         history={
           (records?.length !== 0 || worldBossRun.rerunReport) && (
-            <details className="run-section boss-history">
-              <summary>実行履歴・比較</summary>
+            <RunDetails className="run-section boss-history" title="実行履歴・比較">
               <RunHistory
                 records={records}
                 activeRunId={active?.run.runId ?? null}
@@ -178,7 +179,7 @@ export const WorldBossWorkbench = ({
                   onClose={() => setPair(NOTHING_COMPARED)}
                 />
               )}
-            </details>
+            </RunDetails>
           )
         }
       />

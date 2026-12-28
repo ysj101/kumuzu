@@ -7,6 +7,7 @@ type WorkbenchProps = Grading & {
   brief: ReactElement;
   design: ReactElement;
   controls: ReactNode;
+  busy?: boolean;
   observations?: ReactNode;
   history?: ReactNode;
   layout?: "columns" | "lesson";
@@ -32,7 +33,7 @@ export function ChallengeWorkbench(props: WorkbenchProps) {
   const notice =
     environment === "unavailable"
       ? "画面上部の案内に沿って実行環境を復旧してください。"
-      : environment === "preparing"
+      : environment === "preparing" || environment === "checking"
         ? "実行環境を準備しています。"
         : undefined;
   const focusTarget =
@@ -80,11 +81,16 @@ export function ChallengeWorkbench(props: WorkbenchProps) {
             </button>
           </>
         )}
-        <div id="challenge-controls" tabIndex={-1}>
+        <div
+          id="challenge-controls"
+          tabIndex={-1}
+          aria-busy={props.busy ?? view?.state === "pending"}
+        >
+          {!auto && props.busy && <p role="status">実行結果を確認しています。</p>}
           {controls}
         </div>
-        {toStatus}
         {observations}
+        {toStatus}
         {history}
       </section>
     </div>

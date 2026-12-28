@@ -97,8 +97,9 @@ test("ブラウザ内で、注文を発行して受信し、監査キューを�
     assert.equal(await statusOf("追加要件"), "achieved");
     await noCelebration(page);
     const history = page.getByRole("region", { name: "実行履歴" });
+    await history.locator(".run-details > summary").click();
     await history.getByText(first).first().waitFor();
-    assert.equal(await history.locator("details").count(), 0);
+    assert.equal(await history.locator("details[open]").count(), 1);
 
     await page
       .locator(".connection-label", { hasText: "audit" })
@@ -237,7 +238,7 @@ test("注文入門では第1問だけお手本を表示し、配送キューを�
     await page.getByRole("combobox", { name: "配送" }).selectOption({ index: 1 });
     const resume = button("監査の受信を再開");
     assert.ok(await button("監査の受信を停止中").isDisabled());
-    assert.equal(await page.locator(".audit-history").getAttribute("open"), null);
+    assert.equal(await page.locator(".design-runs .run-details").getAttribute("open"), null);
     await page.getByText("注文ID A-002").waitFor();
     const top = () =>
       resume.evaluate(
@@ -268,7 +269,7 @@ test("注文入門では第1問だけお手本を表示し、配送キューを�
       await page.getByRole("region", { name: "結果を調べる" }).innerText(),
       /A-002/,
     );
-    await page.locator(".audit-history > summary").click();
+    await page.locator(".design-runs .run-details > summary").click();
     assert.match(await page.getByRole("region", { name: "実行履歴" }).innerText(), /A-002/);
     assert.equal(await publish.count(), 0);
   });

@@ -33,7 +33,8 @@ export const ordersPage = (page: Page) => {
     const accepted = page.getByText(/API が受け付けた/);
     const before = await accepted.count();
     await button("トピックへ発行").click();
-    await accepted.nth(before).waitFor();
+    await accepted.nth(before).waitFor({ state: "attached" });
+    await accepted.first().waitFor();
   };
   const receive = async (queue: string): Promise<string> => {
     const receives = page.locator(".run-entry[data-kind=receive]");

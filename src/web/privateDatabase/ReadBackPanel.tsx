@@ -1,3 +1,4 @@
+import { RunRecords, RunError } from "../Execution.tsx";
 import {
   isEc2Instance,
   type PrivateDatabaseConfiguration,
@@ -237,9 +238,9 @@ export const ReadBackPanel = ({
         </button>
         {unavailable !== null && <p className="hint">{unavailable}</p>}
         {requestError !== null && (
-          <p className="refusal" role="alert">
+          <RunError>
             <span>調べられませんでした：{requestError}</span>
-          </p>
+          </RunError>
         )}
       </section>
       <section className="run-section" aria-labelledby="reachability-heading">
@@ -278,25 +279,26 @@ export const ReadBackPanel = ({
           onCheck={(query) => void checkReachability(configuration, query)}
         />
       </section>
-      <section className="run-section" aria-labelledby="read-back-history-heading">
-        <h2 id="read-back-history-heading">
-          <RunIcon name="history" />
-          調べた結果
-        </h2>
-        {records.length === 0 ? (
-          <p className="hint">結果を新しい順に並べ、どの構成で調べたかを付けます。</p>
-        ) : (
-          <ol className="read-back-list" reversed>
-            {records.toReversed().map((record) => (
+      {records.length > 0 && (
+        <section className="run-section" aria-labelledby="read-back-history-heading">
+          <h2 id="read-back-history-heading">
+            <RunIcon name="history" />
+            調べた結果
+          </h2>
+          <RunRecords
+            records={records}
+            listClass="read-back-list"
+            expanded
+            render={(record) => (
               <ReadBackEntry
                 key={record.order}
                 record={record}
                 current={record.version === currentVersion}
               />
-            ))}
-          </ol>
-        )}
-      </section>
+            )}
+          />
+        </section>
+      )}
     </section>
   );
 };

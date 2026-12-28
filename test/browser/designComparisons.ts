@@ -189,3 +189,42 @@ comparisons.push({
     return "空";
   },
 });
+
+for (const boundary of [false, true]) {
+  const variant = (enabled: boolean): Variant => ({
+    design: (boundary ? "期限" : "予約ID") + (enabled ? "を照合" : "を照合しない"),
+    async configure(page) {
+      await configureReservation(page, "safe");
+      if (!enabled)
+        await page
+          .getByRole("checkbox", { name: boundary ? /予約期限/ : /通知と予約のID/ })
+          .uncheck();
+    },
+    expected: enabled ? (boundary ? "空き" : "B-16 予約中") : "A-0 購入確定",
+  });
+  comparisons.push({
+    ...reservation,
+    variants: [variant(false), variant(true)],
+    async runAndObserve(page) {
+      const click = async (name: string) => {
+        await page.getByRole("button", { name, exact: true }).click();
+        await page.locator("#challenge-controls[aria-busy=false]").waitFor();
+      };
+      await click("追加要件に挑戦する →");
+      await click("2人で残り1個に申し込む");
+      if (boundary) await click("15秒 解放前にAの決済成功を通知");
+      else {
+        await click("15秒 Aの予約を解放");
+        await click("16秒 Bが予約");
+        await click("18秒 Aの決済成功を通知");
+      }
+      const result = await page.locator("#challenge-controls .sale-count").innerText();
+      assert.match(result, boundary ? /15秒時点/ : /18秒時点/);
+      if (result.includes("A-0 購入確定")) return "A-0 購入確定";
+      assert.match(result, /pay-A-0 返金要確認/);
+      if (result.includes("B-16 予約中")) return "B-16 予約中";
+      assert.match(result, /空き/);
+      return "空き";
+    },
+  });
+}

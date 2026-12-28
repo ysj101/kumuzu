@@ -124,7 +124,7 @@ test("長い入力でも受付と受信を別々に読み取れる", async () =>
     await result.getByText(/未確認/).waitFor();
     await result.getByRole("button", { name: "受信して調べる" }).click();
     await result.getByText(payload, { exact: true }).waitFor();
-    assert.equal(await history.locator("details").count(), 0);
+    assert.equal(await history.locator("details[open]").count(), 0);
     for (const region of [history, result]) {
       assert.ok(await region.evaluate((el) => el.scrollWidth <= el.clientWidth));
     }

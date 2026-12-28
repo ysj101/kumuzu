@@ -1,3 +1,4 @@
+import { RunError } from "../Execution.tsx";
 import { TROUBLE_CATEGORY_LABEL, type RunTrouble } from "./runTrouble.ts";
 
 const TroubleDetail = ({ trouble }: { trouble: RunTrouble }) => {
@@ -19,8 +20,8 @@ const TroubleDetail = ({ trouble }: { trouble: RunTrouble }) => {
 };
 
 export const TroubleNotice = ({ trouble }: { trouble: RunTrouble }) => (
-  <div className="trouble" role="alert" data-category={trouble.category}>
+  <RunError className="trouble" category={trouble.category}>
     <p className="trouble-category">{TROUBLE_CATEGORY_LABEL[trouble.category]}</p>
     <TroubleDetail trouble={trouble} />
-  </div>
+  </RunError>
 );

@@ -92,6 +92,8 @@ export const step = z.object({
   table: z.string(),
   accepted: z.array(buyer),
   notes: z.array(z.string()),
+  writes: z.array(z.object({ buyer, read: z.number(), saved: slot, ok: z.boolean() })).optional(),
+  paymentId: z.string().optional(),
   refunds: z.array(buyer),
   result: z.enum(["ok", "rejected", "missing", "repeat"]),
 });

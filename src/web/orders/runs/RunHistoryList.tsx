@@ -1,3 +1,4 @@
+import { RunRecords } from "../../Execution.tsx";
 import { RunIcon } from "../../RunIcon.tsx";
 import { INPUT_OPERATION_LABEL } from "../../../domain/orders/nodeOperations.ts";
 import type { InputRecord, ReceiveRecord, RunRecord } from "../../../domain/orders/runRecord.ts";
@@ -70,14 +71,10 @@ export const RunHistoryList = ({ records }: RunHistoryListProps) => (
       <RunIcon name="history" />
       実行履歴
     </h2>
-    {records.length === 0 ? (
-      <p className="hint">入力と受信の記録を、新しい順に表示します。</p>
-    ) : (
-      <ol className="run-list" reversed>
-        {[...records].reverse().map((record) => (
-          <RunEntry key={record.id} record={record} />
-        ))}
-      </ol>
-    )}
+    <RunRecords
+      records={records}
+      listClass="run-list"
+      render={(record) => <RunEntry key={record.id} record={record} />}
+    />
   </section>
 );
