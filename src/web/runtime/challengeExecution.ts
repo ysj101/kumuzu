@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { ExecutionActivity } from "../../browserAws/awsActivity.ts";
 import { requestThrough } from "./runnerRequest.ts";
-import type { Runtime } from "./runtime.ts";
+import type { RunnerTransport, Runtime } from "./runtime.ts";
 
 type Failure = Extract<ExecutionActivity, { phase: "failed" }>["reason"];
 export type RunnerRequest = <S extends z.ZodType>(
@@ -9,7 +9,7 @@ export type RunnerRequest = <S extends z.ZodType>(
   schema: S,
   body: unknown,
 ) => Promise<z.infer<S>>;
-type Result = { ok: true } | { ok: false; reason: Failure };
+type Result = ({ ok: true } | { ok: false; reason: Failure }) & { logDetail?: string };
 const success = { ok: true } as const;
 const failed = { ok: false, reason: "failed" } as const;
 
@@ -54,6 +54,9 @@ export const createChallengeExecution = (
           ...execution,
           operation: name,
           service,
+          ...((service || origin !== "simulation") && result.logDetail
+            ? { detail: result.logDetail }
+            : {}),
           durationMs: Math.round(now() - start),
           ...(result.ok ? { phase: "completed" } : { phase: "failed", reason: result.reason }),
         });
@@ -65,17 +68,33 @@ export const createChallengeExecution = (
 
   const read = <S extends z.ZodType>(path: string, schema: S) =>
     requestThrough(runtime.transport, path, schema);
-  const post: RunnerRequest = (path, schema, body) =>
-    requestThrough(runtime.transport, path, schema, body);
-  // 課題固有の応答や例外は呼び出し元にだけ返す。記録に渡すのは成否だけ。
+  // 監視用の read は除き、操作中に実行部へ渡した Request と応答のステータスを記録する。
+  const traceTransport =
+    (service: Service): RunnerTransport =>
+    async (request) => {
+      const path = new URL(request.url).pathname;
+      const result = await service("HTTP", `${request.method} ${path}`, async () => {
+        const response = await runtime.transport(request);
+        return {
+          ...(response.ok ? success : failed),
+          logDetail: String(response.status),
+          response,
+        };
+      });
+      return result.response;
+    };
   const execute = async <T>(
     operation: string,
-    work: (request: typeof post) => Promise<T>,
+    work: (request: RunnerRequest) => Promise<T>,
     isFailure: (value: T) => boolean,
+    describe?: (value: T) => string | undefined,
   ) => {
-    const result = await run(runtime.mode, operation, async () => {
-      const value = await work(post);
-      return { ...(isFailure(value) ? failed : success), value };
+    const result = await run(runtime.mode, operation, async (service) => {
+      const transport = traceTransport(service);
+      const value = await work((path, schema, body) =>
+        requestThrough(transport, path, schema, body),
+      );
+      return { ...(isFailure(value) ? failed : success), value, logDetail: describe?.(value) };
     });
     return result.value;
   };
@@ -89,7 +108,8 @@ export const createChallengeExecution = (
       schema: S,
       body: unknown,
       isFailure: (value: z.infer<S>) => boolean = () => false,
-    ) => execute(operation, (send) => send(path, schema, body), isFailure),
+      describe?: (value: z.infer<S>) => string | undefined,
+    ) => execute(operation, (send) => send(path, schema, body), isFailure, describe),
     simulate: <T extends Result | Promise<Result>>(
       operation: string,
       work: (service: Service) => T,

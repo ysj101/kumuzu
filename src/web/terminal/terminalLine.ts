@@ -63,11 +63,12 @@ export const terminalLineOf = (entry: AwsActivityEntry): TerminalLine => {
           ? "完了"
           : failure[entry.reason];
     const elapsed = entry.phase === "started" ? "" : ` ${entry.durationMs}ms`;
+    const detail = entry.detail ? `（${entry.detail}）` : "";
     const action = entry.service ? `${entry.service} ${entry.operation}` : entry.operation;
     return {
       time,
       tag: source,
-      text: `#${entry.executionId} ${action} → ${status}${elapsed}`,
+      text: `#${entry.executionId} ${action} → ${status}${detail}${elapsed}`,
       tone: entry.phase === "failed" ? "failed" : entry.phase === "started" ? "info" : "ready",
     };
   }

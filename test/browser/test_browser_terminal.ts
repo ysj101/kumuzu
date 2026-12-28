@@ -104,7 +104,9 @@ test("注文配送の構成を描いて流すと、作成・購読・発行・�
       .getByRole("article", { name: "SNS トピック orders" })
       .getByRole("button", { name: "ここへつなぐ" })
       .click();
-    await page.getByLabel("流すデータ").fill(JSON.stringify({ orderId: "order-terminal-1" }));
+    await page
+      .getByLabel("流すデータ")
+      .fill(JSON.stringify({ orderId: "order-terminal-1", memo: "hidden-note" }));
     await page.getByRole("button", { name: "トピックへ発行", exact: true }).click();
     await terminal.getByText(/^Publish kumuzu-orders-\S+ → 200/).waitFor();
     const result = page.getByRole("region", { name: "結果を調べる" });
@@ -112,7 +114,12 @@ test("注文配送の構成を描いて流すと、作成・購読・発行・�
     await terminal.getByText(/^ReceiveMessage kumuzu-shipping-\S+ → 200 1 件/).waitFor();
 
     const texts = await terminalTexts(page);
+    assert.doesNotMatch(texts.join(" "), /hidden-note/);
     const expectedLines = [
+      /HTTP POST \/api\/runs\/input → 完了（200）/,
+      /HTTP POST \/api\/runs\/receive → 完了（200）/,
+      /メッセージの送信 → 完了（Publish orders \{"orderId":"order-terminal-1"\}）/,
+      /メッセージの受信 → 完了（ReceiveMessage shipping 1件 \{"orderId":"order-terminal-1"\}）/,
       /^CreateTopic kumuzu-orders-\S+ → 200 \d+ms/,
       /^CreateQueue kumuzu-shipping-\S+ → 200 \d+ms/,
       /^Subscribe kumuzu-orders-\S+ → kumuzu-shipping-\S+ → 200 \d+ms/,

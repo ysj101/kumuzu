@@ -90,11 +90,17 @@ test("ローカルでも応答の成否を判定し、監視、入力、応答�
   assert.deepEqual(events(), []);
   const value = await execution.request("申込", url, schema, { memo: "private" }, (r) => !r.ok);
   assert.equal(value.ok, false);
-  await assert.rejects(execution.request("再送", url + "/private", schema, {}), /private/);
+  await assert.rejects(
+    execution.request("再送", url + "/retry?memo=private", schema, {}),
+    /private/,
+  );
   assert.deepEqual(
     events().map((e) => e.phase),
-    ["started", "failed", "started", "failed"],
+    ["started", "completed", "failed", "started", "failed", "failed"],
   );
+  const lines = events().map(terminalLineOf);
+  assert.match(lines[1]?.text ?? "", /HTTP POST \/api → 完了（200）/);
+  assert.match(lines[4]?.text ?? "", /HTTP POST \/api\/retry → 失敗（500）/);
   assert.ok(
     events().every((e) => e.challengeId === "sample" && terminalLineOf(e).tag === "ローカル"),
   );
