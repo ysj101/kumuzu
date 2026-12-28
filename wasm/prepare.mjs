@@ -6,6 +6,7 @@ const write = (path, data) => {
   if (!existsSync(path) || read(path, "utf8") !== data) writeFileSync(path, data);
 };
 import { execFileSync } from "node:child_process";
+import { replaceOnce } from "./replaceOnce.ts";
 const dir = import.meta.dirname;
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
 const source = (path) => git("show", "HEAD:" + path);
@@ -151,6 +152,14 @@ pub fn record_generated_operation_with_handle(_:&OperationHandle,_:std::time::Du
 edit(
   "services/service-com-amazonaws-cloudwatch-graniteserviceversion20100801/src/service.rs",
   (s) => s.replace(/^.*RuntimeFlavor::MultiThread.*$/m, ""),
+);
+// DescribeTable sleeps until a new table settles, which blocks every other call on WASI's one thread.
+edit("services/service-com-amazonaws-dynamodb-dynamodb-20120810/src/state.rs", (s) =>
+  replaceOnce(
+    s,
+    "pub const STATUS_TRANSITION: Duration = Duration::from_secs(3);",
+    "pub const STATUS_TRANSITION: Duration = Duration::ZERO;",
+  ),
 );
 // JSONata's thread and panic containment cannot run on WASI. Fail closed.
 edit(
