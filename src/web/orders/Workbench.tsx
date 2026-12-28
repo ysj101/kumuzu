@@ -50,8 +50,10 @@ export const Workbench = ({ onLeave, lesson, ...requirements }: WorkbenchProps) 
   const [selectedRoles, setSelectedRoles] = useState<Partial<OrderRoles>>({});
 
   const [start, setStart] = useState(0);
+  const [assignedAudit, setAssignedAudit] = useState<string | null>(null);
   const [pauses, setPauses] = useState<AuditPause[]>([]);
   const invalidateRuns = () => {
+    setAssignedAudit(null);
     setPauses([]);
     setStart(history.records.length);
     setSelectedRoles({});
@@ -73,8 +75,17 @@ export const Workbench = ({ onLeave, lesson, ...requirements }: WorkbenchProps) 
       : [];
   const last = pauses.at(-1);
   const paused = last?.end === null;
-  // 途中で役割を変えたり STEP 1 に戻ったりした場合は、停止を取り消す。明示的な再開とは区別する。
-  if (paused && last.queueId !== roles.audit) setPauses(pauses.slice(0, -1));
+  // 担当の変更は再開として記録しない。入門では新しい監査先が決まった時点から停止する。
+  const auditLesson = lesson === 3;
+  if (assignedAudit !== roles.audit) {
+    setAssignedAudit(roles.audit);
+    const closed = paused ? pauses.slice(0, -1) : pauses;
+    setPauses(
+      auditLesson && roles.audit
+        ? [...closed, { queueId: roles.audit, start: recent.length, end: null }]
+        : closed,
+    );
+  }
   const toggleAudit = () => {
     if (history.busy || !roles.audit) return;
     setPauses(
@@ -163,6 +174,11 @@ export const Workbench = ({ onLeave, lesson, ...requirements }: WorkbenchProps) 
       };
     const remaining = assessments.find((a) => a.status !== "achieved");
     if (!remaining) return null;
+    if (auditLesson && paused && (!input || (last && last.start > recent.lastIndexOf(input))))
+      return {
+        text: "監査の受信は停止中です。注文を発行し、配送キューで受信してください。",
+        targetId: "input-heading",
+      };
     if (requirements.followUp && !paused && !pauses.length)
       return {
         text: "「監査の受信を停止」を押してから、SNSに注文を発行してください。",
@@ -362,6 +378,11 @@ export const Workbench = ({ onLeave, lesson, ...requirements }: WorkbenchProps) 
                 </section>
               )}
               <RunPanel
+                auditLesson={
+                  auditLesson
+                    ? { ...roles, toggleAudit, orderId: store.latest?.orderId }
+                    : undefined
+                }
                 guided={guided}
                 deliveryStopped={deliveryStopped}
                 targetId={targetId}
@@ -399,7 +420,7 @@ export const Workbench = ({ onLeave, lesson, ...requirements }: WorkbenchProps) 
                         onSelect={(audit) => setSelectedRoles({ ...selectedRoles, audit })}
                       />
                     )}
-                    {roles.audit && (
+                    {!auditLesson && roles.audit && (
                       <div className="audit-control">
                         <button
                           type="button"

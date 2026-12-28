@@ -4,6 +4,7 @@ import { SERVICE_KIND_LABEL, type Design } from "../../../domain/orders/design.t
 import { INPUT_OPERATION_LABEL, inputOperationOf } from "../../../domain/orders/nodeOperations.ts";
 
 type InputFormProps = {
+  orderId: string | undefined;
   design: Design;
   sampleInput: string;
   busy: boolean;
@@ -13,6 +14,7 @@ type InputFormProps = {
 };
 
 export const InputForm = ({
+  orderId,
   design,
   sampleInput,
   busy,
@@ -40,16 +42,25 @@ export const InputForm = ({
           <p>
             入力先 <strong>{target.label}</strong>（{SERVICE_KIND_LABEL[target.kind]}）
           </p>
-          <label className="field">
-            <span>流すデータ</span>
-            <textarea
-              className="data"
-              rows={2}
-              readOnly={guided}
-              value={payload}
-              onChange={(event) => setPayload(event.target.value)}
-            />
-          </label>
+          {orderId ? (
+            <details>
+              <summary>
+                注文ID <strong>{orderId}</strong>
+              </summary>
+              <code>{payload}</code>
+            </details>
+          ) : (
+            <label className="field">
+              <span>流すデータ</span>
+              <textarea
+                className="data"
+                rows={2}
+                readOnly={guided}
+                value={payload}
+                onChange={(event) => setPayload(event.target.value)}
+              />
+            </label>
+          )}
           <button
             type="button"
             className="primary"

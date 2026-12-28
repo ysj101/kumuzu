@@ -235,14 +235,26 @@ test("注文入門では第1問だけお手本を表示し、配送キューを�
     await orders.connect(topic, shipping, 1);
     await orders.connect(topic, audit, 2);
     await page.getByRole("combobox", { name: "配送" }).selectOption({ index: 1 });
-    await button("監査の受信を停止").click();
-    assert.equal(await page.getByLabel("流すデータ").inputValue(), '{"orderId":"A-002"}');
+    const resume = button("監査の受信を再開");
+    assert.ok(await button("監査の受信を停止中").isDisabled());
+    assert.equal(await page.locator(".audit-history").getAttribute("open"), null);
+    await page.getByText("注文ID A-002").waitFor();
+    const top = () =>
+      resume.evaluate(
+        (el) =>
+          el.getBoundingClientRect().top -
+          (el.closest(".audit-lesson")?.getBoundingClientRect().top ?? 0),
+      );
+    const before = await top();
+    assert.ok(before < 600, "発行と再開を同じ画面内に収める");
     await button("トピックへ発行").click();
-    await page
-      .getByText(/API が受け付けた/)
-      .nth(1)
-      .waitFor();
+    await page.locator(".run-entry[data-outcome=accepted]").nth(1).waitFor({ state: "attached" });
     assert.match(await orders.receive("shipping"), /A-002/);
+    assert.equal(await top(), before);
+    const result = page.locator(".queue-row details").first();
+    await result.locator("summary").click();
+    assert.equal(await result.locator("code").innerText(), '{"orderId":"A-002"}');
+    await result.locator("summary").click();
     assert.equal(await page.getByText("注文入門をクリア！").count(), 0);
     await button("監査の受信を再開").click();
     assert.match(await orders.receive("audit"), /A-002/);
@@ -256,6 +268,7 @@ test("注文入門では第1問だけお手本を表示し、配送キューを�
       await page.getByRole("region", { name: "結果を調べる" }).innerText(),
       /A-002/,
     );
+    await page.locator(".audit-history > summary").click();
     assert.match(await page.getByRole("region", { name: "実行履歴" }).innerText(), /A-002/);
     assert.equal(await publish.count(), 0);
   });

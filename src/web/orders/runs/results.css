@@ -155,3 +155,44 @@
   color: var(--integration);
   border-color: currentColor;
 }
+
+.orders-workbench .audit-lesson {
+  .run-section {
+    padding: 12px;
+    gap: 8px;
+    justify-items: stretch;
+  }
+  .role-field {
+    margin: 0;
+  }
+  .audit-switch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--integration);
+  }
+  .audit-switch button {
+    color: inherit;
+    border-color: currentColor;
+    font-size: inherit;
+  }
+  summary {
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .fact {
+    font-size: 13px;
+    line-height: 22px;
+  }
+  details code {
+    display: block;
+    white-space: pre-wrap;
+  }
+  .audit-history > summary {
+    padding: 12px;
+    font-weight: 700;
+  }
+}

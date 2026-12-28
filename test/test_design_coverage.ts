@@ -8,9 +8,7 @@ const existingPaths = new Set([
   "challenges/",
   "challenges/custom/",
   "challenges/orders/guide/",
-  // main の注文入門（#325）にある既存の2画面。
   "challenges/orders/guide/delivery/",
-  "challenges/orders/guide/audit/",
   "challenges/orders/follow-up/",
   "challenges/world-boss/",
   "challenges/world-boss/design/", // test_browser_world_boss.ts 直結とSQS経由

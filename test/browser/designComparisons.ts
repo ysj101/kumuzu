@@ -133,3 +133,59 @@ comparisons.push(
     runAndObserve: (page) => purchase(page),
   },
 );
+
+async function configureAuditLesson(page: Page, subscribe: boolean) {
+  const orders = ordersPage(page);
+  await orders.button("EC2").click();
+  await orders.button("RDS").click();
+  const web = page.getByRole("article", { name: /EC2 web-1/ });
+  const db = page.getByRole("article", { name: /RDS db-1/ });
+  await page.locator(".request-source").dragTo(web);
+  const topic = await orders.add("SNS トピック", "orders");
+  for (const target of [db, topic]) {
+    await web.getByRole("button", { name: "つなぐ", exact: true }).click();
+    await target.getByRole("button", { name: "ここへつなぐ" }).click();
+  }
+  const audit = await orders.add("SQS キュー", "audit");
+  const shipping = await orders.add("SQS キュー", "shipping");
+  await orders.connect(topic, shipping, 1);
+  if (subscribe) await orders.connect(topic, audit, 2);
+  await orders.button("注文する").click();
+  if (subscribe) {
+    await page.getByRole("combobox", { name: "配送" }).selectOption({ index: 2 });
+    assert.ok(await orders.button("監査の受信を停止中").isDisabled());
+  }
+}
+
+comparisons.push({
+  path: "challenges/orders/guide/audit/",
+  open: async (page) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(new URL("/challenges/orders/guide/audit/?mode=browser", page.url()).href);
+  },
+  variants: [
+    {
+      design: "配送だけが購読",
+      configure: (page) => configureAuditLesson(page, false),
+      expected: "空",
+    },
+    {
+      design: "監査も購読",
+      configure: (page) => configureAuditLesson(page, true),
+      expected: "A-001",
+    },
+  ],
+  async runAndObserve(page) {
+    const orders = ordersPage(page);
+    await orders.button("トピックへ発行").click();
+    await page.locator(".run-entry[data-outcome=accepted]").waitFor({ state: "attached" });
+    assert.match(await orders.receive("shipping"), /A-001/);
+    const resume = orders.button("監査の受信を再開");
+    if (await resume.count()) await resume.click();
+    const result = await orders.receive("audit");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+    if (result.includes("A-001")) return "A-001";
+    assert.match(result, /メッセージは無かった/);
+    return "空";
+  },
+});
