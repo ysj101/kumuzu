@@ -104,6 +104,7 @@ export const PrivateDatabaseWorkbench = ({ onLeave }: { onLeave: () => void }) =
         </div>
       )}
       <ChallengeWorkbench
+        busy={!!readBackHistory.pending || progress.state === "applying"}
         grading="automatic"
         environment={environment.state}
         scope={followUp ? "extra" : "basic"}

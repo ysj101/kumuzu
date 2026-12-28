@@ -214,6 +214,7 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
       <EnvironmentNotice environment={environment} />
       <main>
         <ChallengeWorkbench
+          busy={busy}
           grading="automatic"
           scope={extended ? "race" : "basic"}
           celebrate={trouble ? "none" : "requirements"}
@@ -308,6 +309,10 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
                   </>
                 )}
               </div>
+            </>
+          }
+          observations={
+            <>
               {direct && resumed && paused && (
                 <section className="lesson-compare">
                   <h2>同じ攻撃の結果を比べる</h2>

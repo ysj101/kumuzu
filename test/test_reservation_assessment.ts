@@ -59,3 +59,37 @@ test("無関係な再送があっても達成し、購入者変更や期限の�
     "unmet",
   );
 });
+
+import { compareTrials } from "../src/domain/reservation/comparison.ts";
+test("版を変えた2回の応答と保存結果を順不同で照合する", () => {
+  const guarded: Trial = {
+    id: "1",
+    design: {
+      ...initial,
+      version: true,
+      entry: { table: "T1", linked: true },
+      payment: { table: "T1", linked: true },
+    },
+    first: "A",
+    history: [race],
+  };
+  const both: Trial = {
+    ...guarded,
+    id: "2",
+    design: { ...guarded.design, version: false },
+    history: [{ ...race, accepted: ["A", "B"], after: reserve(empty, "B", 0) }],
+  };
+  const compared = (...t: Trial[]) => compareTrials(t, false)[0]?.status;
+  assert.equal(compared(guarded, both), "achieved");
+  assert.equal(compared(both, guarded), "achieved");
+  for (const changed of [
+    guarded,
+    { ...both, history: [] },
+    { ...both, first: "B" as const },
+    { ...both, design: { ...both.design, deadline: true } },
+    { ...both, design: { ...both.design, payment: { table: "T2", linked: true } } },
+    { ...both, history: [race] },
+  ]) {
+    assert.equal(compared(guarded, changed), "unobserved");
+  }
+});

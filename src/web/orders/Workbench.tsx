@@ -12,6 +12,7 @@ import { useAppliedDesign } from "./design/useAppliedDesign.ts";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import { WorkbenchHeader } from "../WorkbenchHeader.tsx";
 import { RequirementPanel, type RequirementPanelProps } from "../RequirementPanel.tsx";
+import { RunHistoryList } from "./runs/RunHistoryList.tsx";
 import { RunPanel } from "./runs/RunPanel.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 
@@ -222,9 +223,11 @@ export const Workbench = ({ onLeave, lesson, ...requirements }: WorkbenchProps) 
       <EnvironmentNotice environment={environment} />
 
       <ChallengeWorkbench
+        busy={history.busy}
         {...grading}
         environment={environment.state}
         runClass="design-runs"
+        history={history.records.length > 0 && <RunHistoryList records={history.records} />}
 
         brief={
           lesson === 1 ? (

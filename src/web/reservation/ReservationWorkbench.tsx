@@ -22,7 +22,9 @@ import { original, type Placement } from "./canvas.ts";
 import { EnvironmentNotice } from "../EnvironmentNotice.tsx";
 import { useExecutionEnvironment } from "../useExecutionEnvironment.ts";
 import { Design } from "./Design.tsx";
-import { RecordBook } from "./RecordBook.tsx";
+import { RunDetails, RunError } from "../Execution.tsx";
+import { compareTrials } from "../../domain/reservation/comparison.ts";
+import { RecordBook, SaleState, actionLabel } from "./RecordBook.tsx";
 import { execution } from "./execution.ts";
 import "./reservation.css";
 
@@ -40,7 +42,8 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
   const [draw, setDraw] = useState(false);
   const [run, setRun] = useState<Trial | null>(null);
   const [past, setPast] = useState<Saved[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [processing, setProcessing] = useState<Action | null>(null);
+  const busy = processing !== null;
   const [failed, setFailed] = useState<Action | null>(null);
   const lock = useRef(false);
   const id = useRef(crypto.randomUUID());
@@ -60,13 +63,13 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
   async function execute(list: Action[], restart = false) {
     if (lock.current || gap || environment.state !== "ready") return;
     lock.current = true;
-    setBusy(true);
     if (restart) archive();
     let current = restart ? null : run;
     try {
       for (const action of list) {
         if (!choices(current?.history ?? []).includes(action)) break;
         try {
+          setProcessing(action);
           const updated: Trial = await execution.request(
             actions[action],
             new URL(apiPath, window.location.origin).href,
@@ -82,16 +85,24 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
         }
       }
     } finally {
-      setBusy(false);
+      setProcessing(null);
       lock.current = false;
     }
   }
-  const requirements = run ? assessReservation(run, extra) : [];
+  const comparisons = compareTrials(
+    [...(run ? [run] : []), ...past.map((item) => item.run)],
+    extra,
+  );
+  const requirements = run ? [...assessReservation(run, extra), ...comparisons] : [];
   const next = failed
     ? "同じ操作を再試行してください。"
     : requirements.find((a) => a.status !== "achieved")?.nextAction;
   const progress: Progress = busy
-    ? { state: "pending", attemptId: id.current, message: "DynamoDBの記録を確認しています。" }
+    ? {
+        state: "pending",
+        attemptId: id.current,
+        message: actions[processing] + "：DynamoDBの記録を確認しています。",
+      }
     : run
       ? evaluated(
           { attemptId: run.id, evaluatedFor: run.id, requirements },
@@ -100,7 +111,11 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
       : {
           state: "idle",
           next: {
-            text: gap || "2人の申込を試してください。",
+            text:
+              gap ||
+              (failed
+                ? "記録を確認できませんでした。同じ操作をもう一度試してください。"
+                : "2人の申込を試してください。"),
             targetId: gap ? "challenge-design" : "challenge-controls",
           },
         };
@@ -110,6 +125,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
       <WorkbenchHeader onLeave={onLeave} />
       <EnvironmentNotice environment={environment} />
       <ChallengeWorkbench
+        busy={busy}
         grading="automatic"
 
         environment={environment.state}
@@ -124,7 +140,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
             followUp={extra}
             onChangeStep={setExtra}
             disabled={busy}
-            note="Lambdaと決済、時刻の進行はアプリで再現します。DynamoDBの読み書きにはAWS Emulatorを使います。"
+            note="予約が成立すると、申込者が決済を始めます。決済サービスは予約IDを付けて結果を通知します。申込者と決済サービスを矢印でつなぐ必要はありません。Lambda、決済、時刻は模擬し、DynamoDBはAWS Emulatorで動かします。"
           />
         }
         design={
@@ -170,8 +186,9 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
               </button>
             )}
             {failed && (
-              <p role="alert">記録を確認できませんでした。同じ操作をもう一度試してください。</p>
+              <RunError>記録を確認できませんでした。下の操作をもう一度試してください。</RunError>
             )}
+            {run && <p className="hint">まとめて試すと、確定済み99個からやり直します。</p>}
             <fieldset
               className="sale-buttons"
               disabled={!!gap || busy || environment.state !== "ready"}
@@ -185,22 +202,42 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
                 </button>
               )}
             </fieldset>
-            <h2>1件ずつ試す</h2>
+            {run && <SaleState trial={run} />}
+            {(failed || available.length > 0) && (
+              <>
+                <h2>操作を選んで実験を進める</h2>
+                <p className="hint">
+                  {run
+                    ? "今の状態から次の操作を1つ選びます。時刻は実験開始からの秒数です。"
+                    : "申込の直後で止めて、2人への応答を確認できます。"}
+                </p>
+              </>
+            )}
             <fieldset
               className="sale-buttons"
               disabled={!!gap || busy || environment.state !== "ready"}
             >
               {(failed ? [failed] : available).map((a) => (
                 <button className="quiet" key={a} onClick={() => execute([a])}>
-                  {actions[a]}
+                  {failed ? "再試行 " : ""}
+                  {actionLabel(a, run)}
                 </button>
               ))}
             </fieldset>
             {!busy && run && !available.length && <p>構成を変えるか、同じ条件で再挑戦できます。</p>}
-            <label className="field">
-              設計メモ（任意）
-              <textarea value={memo} disabled={busy} onChange={(e) => setMemo(e.target.value)} />
-            </label>
+            {run && (
+              <RunDetails title="条件を変えて比べる" className="sale-comparison">
+                {comparisons.map((c) => (
+                  <p key={c.id}>
+                    <strong>
+                      {c.status === "achieved" ? "比較済み" : "未比較"} {c.title}
+                    </strong>
+                    <br />
+                    {c.reason}
+                  </p>
+                ))}
+              </RunDetails>
+            )}
           </section>
         }
         observations={
@@ -211,34 +248,46 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
           )
         }
         history={
-          !!past.length && (
-            <section className="run-section">
-              <h2>以前の設計と比べる</h2>
-              {past.map((saved) => (
-                <section className="sale-past" key={saved.run.id}>
-                  <p className="sale-note">{saved.memo}</p>
-                  <PreviousResult
-                    result={{ requirements: assessReservation(saved.run, saved.extra) }}
-                  />
-                  <RecordBook trial={saved.run} names={saved.layout.names} />
-                  <button
-                    className="quiet"
-                    disabled={busy}
-                    onClick={() => {
-                      edit(saved.run.design, saved.layout);
-                      setRestored((n) => n + 1);
-                      setMemo(saved.memo);
-                      setFirst(saved.run.first);
-                      setExtra(saved.extra);
-                      setDraw(saved.draw);
-                    }}
-                  >
-                    この構成に戻す
-                  </button>
-                </section>
-              ))}
-            </section>
-          )
+          <section className="run-section">
+            <RunDetails title="設計メモ（任意）">
+              <textarea
+                aria-label="設計メモ"
+                value={memo}
+                disabled={busy}
+                onChange={(e) => setMemo(e.target.value)}
+              />
+            </RunDetails>
+            {!!past.length && (
+              <RunDetails title="以前の設計と比べる">
+                {past.map((saved) => (
+                  <section className="sale-past" key={saved.run.id}>
+                    <p className="sale-note">{saved.memo}</p>
+                    <PreviousResult
+                      result={{ requirements: assessReservation(saved.run, saved.extra) }}
+                    />
+                    <SaleState trial={saved.run} />
+                    <RunDetails title="申込と決済の記録">
+                      <RecordBook trial={saved.run} names={saved.layout.names} />
+                    </RunDetails>
+                    <button
+                      className="quiet"
+                      disabled={busy}
+                      onClick={() => {
+                        edit(saved.run.design, saved.layout);
+                        setRestored((n) => n + 1);
+                        setMemo(saved.memo);
+                        setFirst(saved.run.first);
+                        setExtra(saved.extra);
+                        setDraw(saved.draw);
+                      }}
+                    >
+                      この構成に戻す
+                    </button>
+                  </section>
+                ))}
+              </RunDetails>
+            )}
+          </section>
         }
       />
     </main>

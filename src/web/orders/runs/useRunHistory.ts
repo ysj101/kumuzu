@@ -27,7 +27,10 @@ export const useRunHistory = (): RunHistoryState => {
 
   // 記録できなかった依頼だけを画面のエラーにする。実行の失敗は記録として履歴に残る
   const generation = useRef(0);
+  const running = useRef(false);
   const perform = useCallback(async (path: string, request: InputRequest | ReceiveRequest) => {
+    if (running.current) return;
+    running.current = true;
     const epoch = ++generation.current;
     setBusy(true);
     setRequestError(null);
@@ -46,6 +49,7 @@ export const useRunHistory = (): RunHistoryState => {
       if (epoch === generation.current)
         setRequestError(error instanceof Error ? error.message : String(error));
     } finally {
+      running.current = false;
       if (epoch === generation.current) setBusy(false);
     }
   }, []);

@@ -191,8 +191,4 @@
     display: block;
     white-space: pre-wrap;
   }
-  .audit-history > summary {
-    padding: 12px;
-    font-weight: 700;
-  }
 }

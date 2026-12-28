@@ -79,3 +79,32 @@
   margin-top: 6px;
   color: var(--muted);
 }
+.sale-count,
+.sale-comparison,
+.sale-write {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 400;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.sale-count {
+  border-left: 4px solid var(--integration);
+}
+.sale-comparison {
+  gap: 12px;
+}
+.lab-log li > * + * {
+  margin-top: 8px;
+}
+.lab-log .sale-write small {
+  margin: 0;
+}
+.sale-record .sale-buttons button {
+  white-space: normal;
+  text-align: left;
+}

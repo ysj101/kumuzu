@@ -1,3 +1,4 @@
+import { RunDetails } from "../Execution.tsx";
 import { attackLabelsOf, isHoldArmedForNextAttack } from "../../domain/worldBoss/attackNaming.ts";
 import { attackProgressesOf } from "../../domain/worldBoss/attackProgress.ts";
 import { latestConfirmedObservationOf } from "../../domain/worldBoss/confirmedObservation.ts";
@@ -110,11 +111,10 @@ const ReadMatch = ({ active, match, record }: ReadMatchProps) => {
           />
         </div>
       </div>
-      <details className="run-section">
-        <summary>攻撃順・観測履歴</summary>
+      <RunDetails className="run-section" title="攻撃順・観測履歴">
         {!automatic && <AttackOrders observations={observations} labels={labels} />}
         <ObservationHistory observations={observations} labels={labels} />
-      </details>
+      </RunDetails>
     </>
   );
 };

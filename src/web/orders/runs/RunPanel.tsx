@@ -1,8 +1,9 @@
+import { RunError } from "../../Execution.tsx";
 import type { ReactNode } from "react";
 import type { Design } from "../../../domain/orders/design.ts";
 import { InputForm } from "./InputForm.tsx";
 import { QueueObservations } from "./QueueObservations.tsx";
-import { RunHistoryList } from "./RunHistoryList.tsx";
+
 import type { RunHistoryState } from "./useRunHistory.ts";
 
 export type AuditLesson = {
@@ -36,13 +37,13 @@ export const RunPanel = ({
   children,
 }: RunPanelProps) => {
   const last = history.records.at(-1);
-  const runs = <RunHistoryList records={history.records} />;
+
   const content = (
     <>
       {history.requestError !== null && (
-        <p className="refusal" role="alert">
+        <RunError>
           <span>実行を依頼できませんでした：{history.requestError}</span>
-        </p>
+        </RunError>
       )}
       {auditLesson && children}
       <InputForm
@@ -70,14 +71,6 @@ export const RunPanel = ({
         }}
       />
       {!auditLesson && children}
-      {auditLesson ? (
-        <details className="audit-history">
-          <summary>実行履歴（{history.records.length}件）</summary>
-          {runs}
-        </details>
-      ) : (
-        runs
-      )}
     </>
   );
   return auditLesson ? <div className="audit-lesson">{content}</div> : content;

@@ -1063,3 +1063,23 @@ div.fact-observed > code {
   opacity: 0.75;
   border-color: var(--muted);
 }
+
+[data-execution] .run-details {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-execution] .run-details > summary {
+  cursor: pointer;
+  padding-block: 10px;
+  font-weight: 700;
+  font-size: 14px;
+}
+[data-execution] .run-details > summary:focus-visible,
+[data-execution] [tabindex="-1"]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+[data-execution] [aria-busy="true"] button:disabled {
+  cursor: progress;
+}

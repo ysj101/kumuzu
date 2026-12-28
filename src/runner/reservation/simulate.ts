@@ -40,6 +40,7 @@ export async function simulate(db: DynamoDBClient, run: Trial, action: Action): 
     const reads = await Promise.all(
       order.map(async (owner) => ({ owner, snapshot: await read() })),
     );
+    result.writes = [];
     for (const { owner, snapshot } of reads) {
       const ok = await store.write(reserve(snapshot, owner, 0), {
         before: snapshot,
@@ -47,6 +48,7 @@ export async function simulate(db: DynamoDBClient, run: Trial, action: Action): 
         now: 0,
       });
       const saved = await read();
+      result.writes.push({ buyer: owner, read: snapshot.revision, saved, ok });
       if (ok) result.accepted.push(owner);
       result.notes.push(
         owner +
@@ -75,7 +77,10 @@ export async function simulate(db: DynamoDBClient, run: Trial, action: Action): 
       case "expire":
       case "fail":
         result.time = action === "expire" ? before.expires : 10;
-        if (action === "fail") result.table = d.payment.table;
+        if (action === "fail") {
+          result.table = d.payment.table;
+          result.paymentId = "pay-" + before.reservation;
+        }
         if (result.table !== table) {
           await inventory(db, trial, result.table).read();
           result.result = "missing";
@@ -106,12 +111,15 @@ export async function simulate(db: DynamoDBClient, run: Trial, action: Action): 
           note("条件不一致");
         }
         break;
-      case "duplicate":
+      case "duplicate": {
         result.table = d.payment.table;
         result.time = history.at(-1)?.time ?? 0;
         result.result = "repeat";
+        const prior = history.at(-1)?.paymentId;
+        if (prior) result.paymentId = prior;
         note("処理済みの決済IDのため変更なし");
         break;
+      }
       default: {
         const target =
           action === "pay" && reassigned ? reserve(empty, second, 16) : reserve(empty, first, 0);
@@ -130,6 +138,7 @@ export async function simulate(db: DynamoDBClient, run: Trial, action: Action): 
         const dest = inventory(db, trial, result.table);
         const current = await dest.read();
         const paymentId = "pay-" + target.reservation;
+        result.paymentId = paymentId;
         note(paymentId + " の成功通知");
         if (!current) {
           result.result = "missing";
