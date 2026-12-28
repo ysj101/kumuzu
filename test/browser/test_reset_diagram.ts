@@ -65,14 +65,14 @@ test("ボス戦のリセットでは最初の端末2台が残る", async () => {
 test("予約販売では設計メモを残してAWS構成を消す", async () => {
   await inBrowser("reset-reservation", async ({ page, origin }) => {
     await page.goto(origin + "/challenges/reservation/?mode=browser");
-    await page.getByRole("textbox", { name: "設計メモ（任意）" }).fill("先着で受け付ける");
+    const memo = page.getByRole("textbox", { name: "設計メモ" });
+    await page.getByText("設計メモ（任意）").click();
+    await memo.fill("先着で受け付ける");
     await button(page, "Lambda（予約受付）").click();
     await reset(page);
     assert.ok(await button(page, "Lambda（予約受付）").isVisible());
     assert.ok(await button(page, "2人で残り1個に申し込む").isDisabled());
-    assert.equal(
-      await page.getByRole("textbox", { name: "設計メモ（任意）" }).inputValue(),
-      "先着で受け付ける",
-    );
+    assert.ok(await memo.isVisible());
+    assert.equal(await memo.inputValue(), "先着で受け付ける");
   });
 });
