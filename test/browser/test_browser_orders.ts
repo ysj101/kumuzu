@@ -159,7 +159,7 @@ test("注文入門では第1問だけお手本を表示し、配送キューを�
       await from.getByRole("button", { name: "つなぐ", exact: true }).click();
       await to.getByRole("button", { name: "ここへつなぐ" }).click();
     };
-    await link(page.locator(".request-source"), web);
+    await page.locator(".request-source").dragTo(web);
     await button("注文する").click();
     await page
       .locator(".example-actions")

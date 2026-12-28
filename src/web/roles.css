@@ -16,6 +16,7 @@
   color: var(--muted);
 }
 .request-source {
+  position: relative;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -29,6 +30,17 @@
   border-radius: var(--radius);
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+/* 入力元は移動しないので、カード全体から接続を始められる。 */
+.request-source .connect-handle:enabled::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: var(--radius);
+}
+/* 入力元は構成図の上にある。線の表示範囲は canvas-scroll で区切る。 */
+.request-source + .canvas .connection-preview {
+  overflow: visible;
 }
 .request-source .connect-edge {
   display: none;

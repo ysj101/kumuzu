@@ -22,6 +22,33 @@ const addPair = async (page: Page) => {
   return { canvas, topic, queue, start: topic.getByRole("button", { name: "つなぐ" }) };
 };
 
+test("注文カードの文字と枠から入力先にドラッグする", async () => {
+  await inBrowser("drag-request", async (scene) => {
+    const { page } = scene;
+    await openInBrowserMode(scene);
+    const { canvas, topic, queue } = await addPair(page);
+    const source = canvas.locator(".request-source");
+    const target = await center(topic);
+    const origin = await center(source.locator("strong"));
+    await page.mouse.move(origin.x, origin.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 10 });
+    const preview = canvas.locator(".connection-preview");
+    await preview.locator("rect").waitFor();
+    assert.equal(await preview.evaluate((el) => getComputedStyle(el).overflow), "visible");
+    const bounds = await source.boundingBox();
+    assert.ok(bounds);
+    const from = await center(preview.locator("circle"));
+    assert.ok(Math.abs(from.y - (bounds.y + bounds.height)) < 1);
+    await page.mouse.up();
+    await canvas.locator(".request-link").waitFor();
+    await source.getByRole("button", { name: /への接続を構成図から削除/ }).click();
+    await source.dragTo(queue, { sourcePosition: { x: 1, y: 20 } });
+    await canvas.locator(".request-link").waitFor();
+    assert.equal(await canvas.locator(".connecting-hint").count(), 0);
+  });
+});
+
 test("接続ドラッグの中止・移動・逆方向・重複とキーボード操作", async () => {
   await inBrowser("drag-orders", async (scene) => {
     const { page } = scene;
@@ -112,15 +139,22 @@ test("タッチで端まで引くと構成図がスクロールし、指を離�
     await openInBrowserMode(scene);
     const { canvas, topic, queue } = await addPair(page);
     const start = topic.locator('.connect-edge[data-side="right"]');
-    await start.scrollIntoViewIfNeeded();
     const client = await page.context().newCDPSession(page);
     await client.send("Emulation.setTouchEmulationEnabled", { enabled: true });
-    const origin = await center(start);
-    const edge = { x: 365, y: origin.y };
     const touch = (
       type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
       point?: { x: number; y: number },
     ) => client.send("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] });
+    const request = canvas.locator(".request-source strong");
+    await request.scrollIntoViewIfNeeded();
+    await touch("touchStart", await center(request));
+    await touch("touchMove", await center(topic));
+    await canvas.locator(".connection-preview rect").waitFor();
+    await touch("touchEnd");
+    await canvas.locator(".request-link").waitFor();
+    await start.scrollIntoViewIfNeeded();
+    const origin = await center(start);
+    const edge = { x: 365, y: origin.y };
     await touch("touchStart", origin);
     await touch("touchMove", { x: origin.x + 50, y: origin.y });
     await canvas.locator(".connection-preview").waitFor();

@@ -932,7 +932,7 @@ div.fact-observed > code {
   }
 }
 
-:is(.node-actions, .area-actions) .connect-handle {
+:is(.node-actions, .area-actions, .request-source) .connect-handle {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -942,10 +942,10 @@ div.fact-observed > code {
   user-select: none;
   -webkit-touch-callout: none;
 }
-:is(.node-actions, .area-actions) .connect-handle svg {
+:is(.node-actions, .area-actions, .request-source) .connect-handle svg {
   pointer-events: none;
 }
-:is(.node-actions, .area-actions) .connect-handle:not(:disabled):hover {
+:is(.node-actions, .area-actions, .request-source) .connect-handle:not(:disabled):hover {
   background: #ede7ff;
   border-color: var(--integration);
 }
