@@ -197,16 +197,20 @@ test("注文入門では第1問だけお手本を表示し、配送キューを�
     const log = await page.getByRole("log").innerText();
     assert.match(log, /画面内.*#1 EC2 注文の受付 → 未接続/s);
     assert.match(log, /#2 RDS 注文の保存 → 未接続/);
-    assert.match(log, /#3 EC2 注文の受付 → 完了（マグカップ 1個）/);
-    assert.match(log, /#3 RDS 注文の保存 → 完了（保存済み 1件）/);
+    assert.match(
+      log,
+      /#3 EC2 注文の受付 → 完了（模擬 POST \/orders \{"item":"マグカップ","quantity":1\}）/,
+    );
+    assert.match(log, /#3 RDS 注文の保存 → 完了（orderId=A-001）/);
     assert.match(log, /#4 RDS 注文の検索 → 該当なし（0件）/);
-    assert.match(log, /#5 RDS 注文の検索 → 完了（1件・最新の注文）/);
-    assert.match(log, /#6 RDS 注文の保存 → 完了（保存済み 2件）/);
-    assert.match(log, /#7 RDS 注文の検索 → 完了（1件・以前の注文）/);
-    assert.match(log, /#8 RDS 注文の検索 → 完了（1件・最新の注文）/);
+    assert.match(log, /#5 RDS 注文の検索 → 完了（マグカップ 1個・最新の注文）/);
+    assert.match(log, /#6 RDS 注文の保存 → 完了（orderId=A-002）/);
+    assert.match(log, /#7 RDS 注文の検索 → 完了（マグカップ 1個・以前の注文）/);
+    assert.match(log, /#8 RDS 注文の検索 → 完了（マグカップ 1個・最新の注文）/);
     assert.match(log, /#8 注文の照会 → 完了 \d+ms/);
     assert.match(log, /配送担当 依頼の受付 → 応答なし/);
-    assert.doesNotMatch(log, /unknown|A-001|A-002/);
+    assert.match(log, /#8 EC2 照会の受付 → 完了（模擬 GET \/orders\/A-002）/);
+    assert.doesNotMatch(log, /unknown/);
     await page.locator(".terminal-header button").click();
     await page.setViewportSize({ width: 1280, height: 812 });
     assert.equal(await page.locator(".order-example").count(), 0);

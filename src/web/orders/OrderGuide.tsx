@@ -69,10 +69,13 @@ export function useOrderStore(server: DiagramNode | undefined, database: Diagram
   }
   function place() {
     clearResult();
-    const item = "マグカップ 1個";
+    const body = { item: "マグカップ", quantity: 1 };
+    const item = `${body.item} ${body.quantity}個`;
     const result = execution.simulate("注文の送信", (service) => {
       const receipt = service("EC2", "注文の受付", () =>
-        server ? { ok: true, logDetail: item } : { ok: false, reason: "disconnected" },
+        server
+          ? { ok: true, logDetail: `模擬 POST /orders ${JSON.stringify(body)}` }
+          : { ok: false, reason: "disconnected" },
       );
       if (!receipt.ok) return receipt;
       return service("RDS", "注文の保存", () => {
@@ -80,7 +83,7 @@ export function useOrderStore(server: DiagramNode | undefined, database: Diagram
         const orderId = "A-" + String(orders.length + 1).padStart(3, "0");
         setOrders([...orders, { orderId, databaseId: database.id, item }]);
         setLookup(orderId);
-        return { ok: true, logDetail: `保存済み ${saved.length + 1}件` };
+        return { ok: true, logDetail: `orderId=${orderId}` };
       });
     });
     if (!result.ok)
@@ -93,15 +96,21 @@ export function useOrderStore(server: DiagramNode | undefined, database: Diagram
   function lookupOrder() {
     execution.simulate("注文の照会", (service) => {
       const id = lookup.trim();
+      const path = /^A-\d{3,8}$/.test(id) ? id : ":orderId";
       const receipt = service("EC2", "照会の受付", () =>
-        server ? { ok: true } : { ok: false, reason: "disconnected" },
+        server
+          ? { ok: true, logDetail: `模擬 GET /orders/${path}` }
+          : { ok: false, reason: "disconnected" },
       );
       if (!receipt.ok) return receipt;
       return service("RDS", "注文の検索", () => {
         setChecked(id);
         const match = saved.find((order) => order.orderId === id);
         if (!match) return { ok: false, reason: "notFound", logDetail: "0件" };
-        return { ok: true, logDetail: match === latest ? "1件・最新の注文" : "1件・以前の注文" };
+        return {
+          ok: true,
+          logDetail: `${match.item}・${match === latest ? "最新の注文" : "以前の注文"}`,
+        };
       });
     });
   }

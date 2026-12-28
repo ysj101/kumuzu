@@ -7,6 +7,7 @@ import {
   type ReceiveRequest,
   type RunRecord,
 } from "../../../domain/orders/runRecord.ts";
+import { messageSummary } from "./messageSummary.ts";
 import { execution } from "../execution.ts";
 
 export type RunHistoryState = {
@@ -37,6 +38,7 @@ export const useRunHistory = (): RunHistoryState => {
         runRecordSchema,
         request,
         (record) => record.outcome.status === "failed",
+        messageSummary,
       );
       const loaded = await loadHistory();
       if (epoch === generation.current) setRecords(loaded);
