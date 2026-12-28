@@ -39,7 +39,10 @@ export const ordersPage = (page: Page) => {
     const receives = page.locator(".run-entry[data-kind=receive]");
     const before = await receives.count();
     await queueRow(queue).getByRole("button", { name: "受信して調べる" }).click();
-    await receives.nth(before).waitFor();
+    await receives.nth(before).waitFor({ state: "attached" });
+    if (await queueRow(queue).locator("details.fact").count()) {
+      return queueRow(queue).locator(".fact summary").innerText();
+    }
     await queueRow(queue)
       .getByText(/に調べた結果/)
       .waitFor();
