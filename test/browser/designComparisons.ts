@@ -67,7 +67,7 @@ const guarded = {
   expected: "A-0 購入確定",
 };
 async function purchase(page: Page, extra = false) {
-  if (extra) await page.getByRole("button", { name: "追加要件を開く" }).click();
+  if (extra) await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
   const button = page.getByRole("button", { name: /実験をまとめて試す/ });
   await button.click();
   const area = page.locator(".sale-record");

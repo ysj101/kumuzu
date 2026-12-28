@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { inBrowser, openInBrowserMode, useBrowserSession } from "./browser_harness.ts";
-import { configureReservation } from "./reservationPage.ts";
+import { configureReservation, connect, resource } from "./reservationPage.ts";
 import { checkCelebration, noCelebration } from "./celebration.ts";
 useBrowserSession();
 test("誤接続を直し、同じ入力で再実行して前の判定と比較する", async () => {
@@ -16,7 +16,16 @@ test("誤接続を直し、同じ入力で再実行して前の判定と比較�
     await basic.click();
     await page.getByText("通知先に予約がありません", { exact: true }).waitFor();
     await noCelebration(page);
-    await page.getByLabel("決済通知の接続先").selectOption("T1");
+    const table = resource(page, "T2");
+    const name = table.getByLabel("名前");
+    await name.fill("通知専用");
+    await name.press("Enter");
+    assert.equal(
+      await page.locator(".current-assessment [data-assessment-status=unmet]").count(),
+      1,
+    );
+    await page.locator('[data-from="payment"]').getByRole("button").click();
+    await connect(page, "payment", "T1");
     assert.equal(await page.locator(".current-assessment [data-assessment-status]").count(), 0);
     await basic.click();
     await checkCelebration(page, "基本要件クリア！");
@@ -29,7 +38,8 @@ test("誤接続を直し、同じ入力で再実行して前の判定と比較�
     await page.setViewportSize({ width: 375, height: 812 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
     await page.getByRole("button", { name: "この構成に戻す" }).click();
-    assert.equal(await page.getByLabel("決済通知の接続先").inputValue(), "T2");
+    assert.equal(await page.locator('[data-from="payment"]').getAttribute("data-to"), "T2");
+    assert.equal(await table.getByLabel("名前").inputValue(), "通知専用");
     await page.getByRole("button", { name: "お題を選び直す" }).click();
     await page.goBack();
     await page.getByRole("textbox").waitFor();
@@ -43,7 +53,7 @@ test("手動で再送と期限後の通知を試し、追加要件の判定を�
     await configureReservation(page, "safe");
     const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
     for (const action of [
-      "追加要件を開く",
+      "追加要件に挑戦する →",
       "2人で残り1個に申し込む",
       "同じ申込を再送",
       "15秒で予約を解放",

@@ -1,15 +1,15 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { presentProgress, type Grading } from "../domain/progress.ts";
 import { AssessmentPanel } from "./AssessmentPanel.tsx";
 import { Celebration } from "./Celebration.tsx";
 
 type WorkbenchProps = Grading & {
-  brief: ReactNode;
-  design: ReactNode;
+  brief: ReactElement;
+  design: ReactElement;
   controls: ReactNode;
   observations?: ReactNode;
   history?: ReactNode;
-  layout?: "columns" | "pair" | "lesson";
+  layout?: "columns" | "lesson";
   columnsClass?: string;
   runClass?: string;
   runLabel?: string;
@@ -45,11 +45,7 @@ export function ChallengeWorkbench(props: WorkbenchProps) {
   return (
     <div
       className={
-        layout === "columns"
-          ? "workbench-columns " + (props.columnsClass ?? "")
-          : layout === "pair"
-            ? "sale-grid"
-            : "lesson-flow"
+        layout === "columns" ? "workbench-columns " + (props.columnsClass ?? "") : "lesson-flow"
       }
       data-workbench={props.grading}
     >
