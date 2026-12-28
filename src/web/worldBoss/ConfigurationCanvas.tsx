@@ -7,7 +7,7 @@ import {
   moveComponent,
   renameResource,
 } from "../../domain/worldBoss/configurationEditing.ts";
-import { ConnectionArrowMarker } from "../design/ConnectionArrow.tsx";
+import { CanvasSurface } from "../design/CanvasSurface.tsx";
 import { canvasSizeOf } from "../design/geometry.ts";
 import { newElementId } from "../design/newElementId.ts";
 import { connectingRoleOf } from "../design/connectingRole.ts";
@@ -69,50 +69,42 @@ export const ConfigurationCanvas = ({
           </button>
         </p>
       )}
-      <div className="canvas-scroll">
-        <div className="canvas" style={{ minWidth: size.width, minHeight: size.height }}>
-          <svg
-            className="connection-layer"
-            width={size.width}
-            height={size.height}
-            aria-hidden="true"
-          >
-            <ConnectionArrowMarker />
-            {configuration.connections.map((connection) => (
-              <OperationStroke
-                key={connection.id}
-                configuration={configuration}
-                connection={connection}
-              />
-            ))}
-          </svg>
-          {configuration.connections.map((connection) => (
-            <OperationLabel
-              key={connection.id}
-              configuration={configuration}
-              connection={connection}
-              onRemove={() => onChange(disconnectComponents(configuration, connection.id))}
-            />
-          ))}
-          {configuration.nodes.map((node) => (
-            <ComponentCard
-              key={node.id}
-              node={node}
-              connectingRole={connectingRoleOf(connecting.sourceNodeId, node.id)}
-              onRename={(label) => onChange(renameResource(configuration, node.id, label))}
-              onMove={(position) => onChange(moveComponent(configuration, node.id, position))}
-              onRemove={() => {
-                connecting.cancel();
-                connecting.dismissRefusal();
-                onChange(removePart(configuration, node.id));
-              }}
-              onStartConnecting={() => connecting.begin(node.id)}
-              onConnectHere={() => connecting.connectTo(node.id)}
-              onDropConnection={(target) => connecting.connectTo(target, node.id)}
-            />
-          ))}
-        </div>
-      </div>
+      <CanvasSurface
+        size={size}
+        strokes={configuration.connections.map((connection) => (
+          <OperationStroke
+            key={connection.id}
+            configuration={configuration}
+            connection={connection}
+          />
+        ))}
+      >
+        {configuration.connections.map((connection) => (
+          <OperationLabel
+            key={connection.id}
+            configuration={configuration}
+            connection={connection}
+            onRemove={() => onChange(disconnectComponents(configuration, connection.id))}
+          />
+        ))}
+        {configuration.nodes.map((node) => (
+          <ComponentCard
+            key={node.id}
+            node={node}
+            connectingRole={connectingRoleOf(connecting.sourceNodeId, node.id)}
+            onRename={(label) => onChange(renameResource(configuration, node.id, label))}
+            onMove={(position) => onChange(moveComponent(configuration, node.id, position))}
+            onRemove={() => {
+              connecting.cancel();
+              connecting.dismissRefusal();
+              onChange(removePart(configuration, node.id));
+            }}
+            onStartConnecting={() => connecting.begin(node.id)}
+            onConnectHere={() => connecting.connectTo(node.id)}
+            onDropConnection={(target) => connecting.connectTo(target, node.id)}
+          />
+        ))}
+      </CanvasSurface>
     </section>
   );
 };

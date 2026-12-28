@@ -1,160 +1,81 @@
-.reservation {
-  max-width: 1120px;
-  margin: auto;
-  padding: 24px 4% 110px;
+.sale-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.sale-settings:not(:empty) {
+  padding: var(--space-2) var(--space-4);
+}
+.sale-settings fieldset,
+.sale-buttons {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.sale-settings legend {
+  font-weight: 700;
+}
+.sale-settings label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sale-feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reservation-workbench .connection-label.sale-link {
+  width: auto;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  transform: translate(11px, -50%);
+}
+.sale-record {
   overflow-wrap: anywhere;
 }
-.reservation header,
-.sale-buyers,
-.sale-buttons {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.reservation h1 {
-  margin: 32px 0 6px;
-  font-size: clamp(22px, 3vw, 32px);
-}
-.reservation h2 {
-  font-size: 19px;
-  margin-bottom: 10px;
-}
-.reservation p + p,
-.sale-buttons,
-.reservation aside {
-  margin-block: 14px;
-}
-.sale-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(370px, 100%), 1fr));
-  gap: 22px;
-  align-items: start;
-  margin-block: 24px;
-}
-.sale-grid > section {
-  min-width: 0;
-  padding: clamp(16px, 2vw, 26px);
-  background: var(--surface);
-  border: 2px solid var(--ink);
-  border-radius: 16px;
-  box-shadow: 3px 4px var(--ink);
-}
-.reservation textarea {
+.sale-record textarea {
   display: block;
   width: 100%;
-  margin: 18px 0;
-  padding: 12px;
-  border: 1px solid var(--muted);
-  border-radius: var(--radius);
-  resize: vertical;
+  margin-top: 8px;
 }
-.reservation button:not(.wordmark) {
-  border: 1.5px solid var(--ink);
-  border-radius: var(--radius);
-  padding: 8px 12px;
-  font-weight: bold;
+.sale-record .run-section {
+  grid-template-columns: minmax(0, 1fr);
 }
-.reservation button:not(.wordmark, .primary) {
-  background: white;
+.sale-record label,
+.sale-past {
+  width: 100%;
 }
-.reservation button:not(.wordmark):enabled:hover {
-  box-shadow: 2px 2px var(--ink);
+.sale-past {
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+  display: grid;
+  gap: 8px;
 }
-.sale-buttons {
-  justify-content: start;
+.sale-count {
+  font-weight: 700;
 }
 .sale-note {
   white-space: pre-wrap;
-}
-.lab-parts {
-  border: 0;
-  padding: 0;
-  min-width: 0;
-  margin: 16px 0;
-}
-.lab-lane {
-  margin: 16px 0;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--paper);
-  border: 1px solid var(--ink);
-}
-.lab-lane label {
-  display: block;
-  margin: 8px 0;
-}
-.lab-lane input {
-  margin-right: 8px;
-}
-.lab-line {
-  padding: 6px;
-  color: var(--observed);
-  font-weight: bold;
-}
-.lab-function {
-  border: 2px solid var(--ink);
-  background: var(--surface);
-  border-radius: 10px;
-  padding: 10px;
-  border-left: 6px solid #e8861f;
-}
-.lab-function p {
-  font-size: 0.88rem;
-}
-.reservation select {
-  max-width: 100%;
-  border: 1px solid var(--ink);
-  border-radius: 8px;
-  padding: 8px;
-  background: white;
-  color: var(--ink);
-  font: inherit;
-}
-.reservation .lab-db {
-  margin: 4px;
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-}
-.lab-db svg,
-.lab-function svg {
-  width: 16px;
-  height: 16px;
-}
-.sale-count,
-.reservation aside {
-  background: var(--paper);
-  padding: 14px;
-  border-left: 4px solid var(--unconfirmed);
-  margin: 16px 0;
-}
-.sale-count {
-  font-weight: bold;
 }
 .lab-log {
   padding-left: 22px;
 }
 .lab-log li {
-  border-bottom: 1px solid var(--muted);
-  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  padding-block: 10px;
 }
 .lab-log small {
   display: block;
   margin-top: 6px;
-}
-.reservation button:disabled {
-  opacity: 0.55;
-}
-@media (max-width: 580px) {
-  .reservation {
-    padding-inline: 12px;
-  }
-  .lab-lane {
-    padding: 10px;
-  }
-  .sale-grid > section {
-    padding: 12px;
-  }
+  color: var(--muted);
 }

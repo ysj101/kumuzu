@@ -91,9 +91,6 @@
   display: none;
 }
 @media (max-width: 960px) {
-  .sale-grid[data-workbench] {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .progress-jump {
     display: block;
     justify-self: start;

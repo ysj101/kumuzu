@@ -5,7 +5,8 @@ const describe = (s: Slot) =>
     : s.reservation +
       " " +
       (s.state === "paid" ? "購入確定" : "予約中（" + s.expires + "秒で失効）");
-export function RecordBook({ trial }: { trial: Trial }) {
+export function RecordBook({ trial, names }: { trial: Trial; names: Record<string, string> }) {
+  const tableName = (id = "") => (names[id] ? names[id] + " (" + id + ")" : id);
   const { history, design: d } = trial;
   const last = history.at(-1);
   if (!last) return null;
@@ -25,7 +26,8 @@ export function RecordBook({ trial }: { trial: Trial }) {
         保存した予約枠 {describe(s)}
       </p>
       <p>
-        申込 → 受付 → {d.entry?.table} ／ 決済 → 通知処理 → {d.payment?.table}
+        申込 → {names.entry ?? "予約受付"} → {tableName(d.entry?.table)} ／ 決済 →{" "}
+        {names.payment ?? "決済通知"} → {tableName(d.payment?.table)}
       </p>
       <p>
         照合項目 {conditions.join("・") || "なし"} ／ {trial.first}から処理

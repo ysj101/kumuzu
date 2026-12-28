@@ -9,6 +9,8 @@ export type RequirementPanelProps = {
   followUp: boolean;
   onChangeStep: (followUp: boolean) => void;
   note: string;
+  disabled?: boolean;
+  extraConditions?: readonly string[];
 };
 
 export const RequirementPanel = ({
@@ -17,6 +19,8 @@ export const RequirementPanel = ({
   followUp,
   onChangeStep,
   note,
+  disabled,
+  extraConditions,
 }: RequirementPanelProps) => (
   <aside className="requirement" aria-label="お題の要件">
     <p className="eyebrow">
@@ -28,6 +32,13 @@ export const RequirementPanel = ({
       <section className="follow-up active-requirement" role="status">
         <h2>追加要件</h2>
         <p>{challenge.followUp}</p>
+        {extraConditions && (
+          <ul className="requirement-constraints">
+            {extraConditions.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        )}
       </section>
     )}
     <p className="requirement-goal">{challenge.goal}</p>
@@ -60,6 +71,7 @@ export const RequirementPanel = ({
         <button
           type="button"
           className={followUp ? "quiet" : "primary"}
+          disabled={disabled}
           onClick={() => onChangeStep(!followUp)}
         >
           {followUp ? "← STEP 1 に戻る" : "追加要件に挑戦する →"}
