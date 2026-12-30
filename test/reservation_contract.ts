@@ -125,7 +125,9 @@ function routeTests(open: OpenDatabase) {
         assert.ok(last);
         return last;
       }
-      assert.equal((await play(["race"], { version: false })).accepted.length, 2);
+      const double = await play(["race"], { version: false });
+      assert.equal(double.accepted.length, 2);
+      assert.equal(double.startedPaymentId, undefined);
       assert.equal(
         (await play(["race", "pay"], { payment: { linked: true, table: "T2" } })).result,
         "missing",
@@ -142,7 +144,8 @@ function routeTests(open: OpenDatabase) {
       const final = await play([...late, "duplicate"]);
       assert.equal(final.after.owner, "A");
       assert.deepEqual(final.refunds, ["B"]);
-      assert.equal((await play(late, unguarded)).after.owner, "B");
+      // 受付は1人だけ成功させ、決済通知の照合だけを外す。
+      assert.equal((await play(late, { ...unguarded, version: true })).after.owner, "B");
     } finally {
       db.destroy();
     }
