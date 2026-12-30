@@ -75,7 +75,7 @@ test("予約販売のパレット配置・接続・Esc・移動・削除", async
     await resource(page, "T2")
       .getByRole("button", { name: /構成図から削除/ })
       .click();
-    assert.equal(await page.locator(".connection-stroke").count(), 3);
+    assert.equal(await page.locator(".connection-stroke").count(), 4);
     assert.ok(await page.getByRole("button", { name: "基本実験をまとめて試す" }).isDisabled());
   });
 });

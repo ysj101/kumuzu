@@ -35,21 +35,33 @@ export const roles = ["entry", "payment"] as const;
 export type Role = (typeof roles)[number];
 const node = z.object({ linked: z.boolean(), table: z.string() });
 export const diagram = guards.extend({
+  checkout: z.boolean(),
   entry: node.nullable(),
   payment: node.nullable(),
   tables: z.array(z.enum(["T1", "T2", "T3"])).max(3),
 });
 export type Diagram = z.infer<typeof diagram>;
-export const initial: Diagram = { ...unguarded, entry: null, payment: null, tables: [] };
+export const initial: Diagram = {
+  ...unguarded,
+  checkout: false,
+  entry: null,
+  payment: null,
+  tables: [],
+};
 export function missing(d: Diagram) {
   for (const role of roles) {
     const label = role === "entry" ? "予約受付" : "決済通知";
     const n = d[role];
     if (!n) return label + "のLambdaを置いてください。";
-    if (!n.linked) return label + "のLambdaに入力をつないでください。";
+    if (role === "entry" && !n.linked) return "申込者から予約受付のLambdaへつないでください。";
     if (!d.tables.some((t) => t === n.table))
       return label + "のLambdaからDynamoDBにつないでください。";
   }
+  return "";
+}
+export function paymentGap(d: Diagram) {
+  if (!d.checkout) return "申込者から決済サービスへつないでください。";
+  if (!d.payment?.linked) return "決済サービスから決済通知のLambdaへつないでください。";
   return "";
 }
 export function removeTable(d: Diagram, id: string): Diagram {
@@ -93,6 +105,7 @@ export const step = z.object({
   accepted: z.array(buyer),
   notes: z.array(z.string()),
   writes: z.array(z.object({ buyer, read: z.number(), saved: slot, ok: z.boolean() })).optional(),
+  startedPaymentId: z.string().optional(),
   paymentId: z.string().optional(),
   refunds: z.array(buyer),
   result: z.enum(["ok", "rejected", "missing", "repeat"]),
@@ -106,7 +119,12 @@ export const recordSchema = z.object({
 });
 export type Trial = z.infer<typeof recordSchema>;
 export const other = (first: Buyer) => (first === "A" ? "B" : "A");
-export function choices(history: Step[]): Action[] {
+export function choices(history: Step[], design: Diagram): Action[] {
+  const available = nextActions(history);
+  if (!paymentGap(design)) return available;
+  return available.filter((a) => a === "race" || a === "resend" || a === "expire" || a === "next");
+}
+function nextActions(history: Step[]): Action[] {
   const last = history.at(-1);
   if (!last) return ["race"];
   switch (last.action) {

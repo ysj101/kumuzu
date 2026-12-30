@@ -221,13 +221,18 @@ export function Design({ value: d, layout, busy, onChange, onLayout }: Props) {
       <CanvasSurface
         size={canvasSizeOf({ nodes })}
         strokes={lines.map((l) => (
-          <ArrowStroke key={l.edge.from} from={l.from} to={l.to} state="available" />
+          <ArrowStroke
+            key={l.edge.from + "-" + l.edge.to}
+            from={l.from}
+            to={l.to}
+            state="available"
+          />
         ))}
       >
         {lines.map(({ edge, mid, label }) => (
           <div
             className="connection-label sale-link"
-            key={edge.from}
+            key={edge.from + "-" + edge.to}
             data-from={edge.from}
             data-to={edge.to}
             style={{ left: mid.x, top: mid.y }}

@@ -124,3 +124,40 @@ test("同じ申込で条件を変えた結果を比較してから購入を確�
     assert.match(await page.locator(".progress-summary").innerText(), /6 \/ 6/);
   });
 });
+
+for (const width of [1280, 375]) {
+  test(`${width}pxで申込者を決済サービスにつなぎ、予約受付を残したまま切断・再接続する`, async () => {
+    await inBrowser("sale-link-" + width, async (scene) => {
+      const { page } = scene;
+      await page.setViewportSize({ width, height: 812 });
+      await openInBrowserMode(scene);
+      await page.getByRole("button", { name: /限定100個/ }).click();
+      await configureReservation(page, "noCheckout");
+      const entry = page.locator("[data-from=buyers][data-to=entry]");
+      const checkout = page.locator("[data-from=buyers][data-to=gateway]");
+      const run = page.getByRole("button", { name: "基本実験をまとめて試す" });
+      const result = page.locator("#challenge-controls .sale-count");
+      await run.click();
+      await result.getByText("決済は始まっていません。").waitFor();
+      assert.match(await page.locator(".progress-summary").innerText(), /申込者から決済サービスへ/);
+      if (width === 1280) {
+        await resource(page, "buyers")
+          .getByRole("button", { name: "つなぐ", exact: true })
+          .dragTo(resource(page, "gateway"));
+      } else await connect(page, "buyers", "gateway");
+      await checkout.waitFor({ timeout: 4000 });
+      assert.equal(await entry.count(), 1);
+      await run.click();
+      await result.getByText(/A-0 購入確定/).waitFor();
+      await checkout.getByRole("button").click();
+      assert.equal(await checkout.count(), 0);
+      assert.equal(await entry.count(), 1);
+      await run.click();
+      await result.getByText("決済は始まっていません。").waitFor();
+      await connect(page, "buyers", "gateway");
+      await run.click();
+      await result.getByText(/A-0 購入確定/).waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    });
+  });
+}

@@ -20,7 +20,7 @@ export function reservationRoutes(open: OpenDatabase) {
       if (first !== run.first || JSON.stringify(design) !== JSON.stringify(run.design))
         return c.text("構成が変わりました", 409);
       if (run.history[version]?.action === action) return c.json(run);
-      if (run.history.length !== version || !choices(run.history).includes(action))
+      if (run.history.length !== version || !choices(run.history, run.design).includes(action))
         return c.text("操作を確認してください", 409);
       run.history.push(await simulate(db, run, action));
       await db.send(

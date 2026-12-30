@@ -44,8 +44,9 @@ export const nodesOf = (d: Diagram, layout: Placement) => {
   }));
 };
 export type Card = ReturnType<typeof nodesOf>[number];
-export function edgesOf(d: Diagram) {
-  return roles.flatMap((role) => {
+type Edge = { from: string; to: string; role: Role | "checkout"; input: boolean };
+export function edgesOf(d: Diagram): Edge[] {
+  const edges = roles.flatMap<Edge>((role) => {
     const node = d[role];
     if (!node) return [];
     return [
@@ -53,8 +54,13 @@ export function edgesOf(d: Diagram) {
       ...(node.table ? [{ from: role, to: node.table, role, input: false }] : []),
     ];
   });
+  if (d.checkout) edges.push({ from: "buyers", to: "gateway", role: "checkout", input: false });
+  return edges;
 }
 export function link(d: Diagram, from: string, to: string): Diagram | string {
+  if (from === "buyers" && to === "gateway") {
+    return d.checkout ? "すでに接続しています。" : { ...d, checkout: true };
+  }
   for (const role of roles) {
     const n = d[role];
     if (!n) continue;
@@ -68,9 +74,10 @@ export function link(d: Diagram, from: string, to: string): Diagram | string {
       return { ...d, [role]: { ...n, table: to } };
     }
   }
-  return "申込者は予約受付へ、決済サービスは決済通知へつなぎます。Lambdaからはテーブルへつなげます。";
+  return "申込者から予約受付と決済サービスへ、決済サービスから決済通知へつなぎます。各Lambdaはテーブルにつなぎます。";
 }
 export function unlink(d: Diagram, edge: ReturnType<typeof edgesOf>[number]) {
+  if (edge.role === "checkout") return { ...d, checkout: false };
   const node = d[edge.role];
   return node
     ? { ...d, [edge.role]: edge.input ? { ...node, linked: false } : { ...node, table: "" } }

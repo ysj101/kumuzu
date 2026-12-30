@@ -7,7 +7,7 @@ export async function connect(page: Page, from: string, to: string) {
 }
 export async function configureReservation(
   page: Page,
-  mode: "none" | "version" | "safe" | "different",
+  mode: "none" | "version" | "safe" | "different" | "noCheckout" | "noNotification",
 ) {
   const add = async (name: string) =>
     page.locator(".palette").getByRole("button", { name, exact: true }).click();
@@ -16,7 +16,8 @@ export async function configureReservation(
   await add("DynamoDB テーブル");
   if (mode === "different") await add("DynamoDB テーブル");
   await connect(page, "buyers", "entry");
-  await connect(page, "gateway", "payment");
+  if (mode !== "noCheckout") await connect(page, "buyers", "gateway");
+  if (mode !== "noNotification") await connect(page, "gateway", "payment");
   await connect(page, "entry", "T1");
   await connect(page, "payment", mode === "different" ? "T2" : "T1");
   if (mode !== "none") await page.getByLabel("読み取った版").check();

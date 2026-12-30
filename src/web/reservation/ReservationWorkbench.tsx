@@ -6,6 +6,7 @@ import {
   actions,
   choices,
   missing,
+  paymentGap,
   initial,
   recordSchema,
   type Action,
@@ -48,6 +49,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
   const lock = useRef(false);
   const id = useRef(crypto.randomUUID());
   const gap = missing(design);
+  const routeGap = paymentGap(design);
   function archive() {
     if (run) setPast((old) => [{ run, memo, extra, draw, layout }, ...old]);
     id.current = crypto.randomUUID();
@@ -67,7 +69,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
     let current = restart ? null : run;
     try {
       for (const action of list) {
-        if (!choices(current?.history ?? []).includes(action)) break;
+        if (!choices(current?.history ?? [], design).includes(action)) break;
         try {
           setProcessing(action);
           const updated: Trial = await execution.request(
@@ -94,9 +96,8 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
     extra,
   );
   const requirements = run ? [...assessReservation(run, extra), ...comparisons] : [];
-  const next = failed
-    ? "同じ操作を再試行してください。"
-    : requirements.find((a) => a.status !== "achieved")?.nextAction;
+  const pending = requirements.find((a) => a.status !== "achieved");
+  const next = failed ? "同じ操作を再試行してください。" : pending?.nextAction;
   const progress: Progress = busy
     ? {
         state: "pending",
@@ -106,7 +107,14 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
     : run
       ? evaluated(
           { attemptId: run.id, evaluatedFor: run.id, requirements },
-          next ? { text: next } : null,
+          next
+            ? {
+                text: next,
+                ...(!failed && routeGap && pending?.id === "purchase"
+                  ? { targetId: "challenge-design" }
+                  : {}),
+              }
+            : null,
         )
       : {
           state: "idle",
@@ -115,11 +123,11 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
               gap ||
               (failed
                 ? "記録を確認できませんでした。同じ操作をもう一度試してください。"
-                : "2人の申込を試してください。"),
-            targetId: gap ? "challenge-design" : "challenge-controls",
+                : routeGap || "2人の申込を試してください。"),
+            targetId: gap || routeGap ? "challenge-design" : "challenge-controls",
           },
         };
-  const available = choices(run?.history ?? []).filter((a) => extra || basic.includes(a));
+  const available = choices(run?.history ?? [], design).filter((a) => extra || basic.includes(a));
   return (
     <main className="workbench reservation-workbench">
       <WorkbenchHeader onLeave={onLeave} />
@@ -140,7 +148,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
             followUp={extra}
             onChangeStep={setExtra}
             disabled={busy}
-            note="予約が成立すると、申込者が決済を始めます。決済サービスは予約IDを付けて結果を通知します。申込者と決済サービスを矢印でつなぐ必要はありません。Lambda、決済、時刻は模擬し、DynamoDBはAWS Emulatorで動かします。"
+            note="申込者から予約受付と決済サービスへ、それぞれ矢印を引いてください。予約できた人が決済を始めると、決済サービスが決済通知のLambdaに結果を送ります。Lambda、決済、時刻は模擬し、DynamoDBはAWS Emulatorで動かします。"
           />
         }
         design={
@@ -188,12 +196,16 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
             {failed && (
               <RunError>記録を確認できませんでした。下の操作をもう一度試してください。</RunError>
             )}
+            {!gap && routeGap && <p className="hint">まとめて試すと、申込の直後で止まります。</p>}
             {run && <p className="hint">まとめて試すと、確定済み99個からやり直します。</p>}
             <fieldset
               className="sale-buttons"
               disabled={!!gap || busy || environment.state !== "ready"}
             >
-              <button className="primary" onClick={() => execute(extra ? extended : basic, true)}>
+              <button
+                className="primary"
+                onClick={() => execute(routeGap ? ["race"] : extra ? extended : basic, true)}
+              >
                 {extra ? "追加実験をまとめて試す" : "基本実験をまとめて試す"}
               </button>
               {run && (

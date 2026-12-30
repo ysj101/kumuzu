@@ -72,6 +72,15 @@ export function SaleState({ trial }: { trial: Trial }) {
               : last.notes.at(-1)}
         </span>
       )}
+      {last.accepted.length === 1 && (
+        <p>
+          {!last.startedPaymentId
+            ? "決済は始まっていません。"
+            : trial.design.payment?.linked
+              ? "決済開始 " + last.startedPaymentId
+              : "決済 " + last.startedPaymentId + " の通知先が未接続です。"}
+        </p>
+      )}
       {last.refunds.map((b) => (
         <strong key={b}>pay-{b}-0 返金要確認</strong>
       ))}
@@ -150,8 +159,13 @@ export function RecordBook({ trial, names }: { trial: Trial; names: Record<strin
             )}
             {e.accepted.length === 1 && (
               <p>
-                {e.after.owner}の予約 {e.after.reservation} を受け付け、決済サービスで決済 pay-
-                {e.after.reservation} を開始しました。
+                {e.after.owner}の予約 {e.after.reservation} を受け付けました。
+                {e.startedPaymentId
+                  ? e.after.owner +
+                    "が決済サービスで決済 " +
+                    e.startedPaymentId +
+                    " を開始しました。"
+                  : "申込者と決済サービスがつながっていないため、決済を開始できません。"}
               </p>
             )}
             <small>
@@ -164,8 +178,10 @@ export function RecordBook({ trial, names }: { trial: Trial; names: Record<strin
         <p>
           申込者 → {names.entry ?? "予約受付"} → {tableName(d.entry?.table)}
         </p>
+        <p>申込者 → 決済サービス{!d.checkout && "（未接続）"}</p>
         <p>
-          決済サービス → {names.payment ?? "決済通知"} → {tableName(d.payment?.table)}
+          決済サービス → {names.payment ?? "決済通知"}
+          {!d.payment?.linked && "（未接続）"} → {tableName(d.payment?.table)}
         </p>
         <p>照合項目 {conditions.join("・") || "なし"}</p>
         <small>実行ID {trial.id}</small>

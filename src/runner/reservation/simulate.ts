@@ -121,8 +121,14 @@ export async function simulate(db: DynamoDBClient, run: Trial, action: Action): 
         break;
       }
       default: {
-        const target =
-          action === "pay" && reassigned ? reserve(empty, second, 16) : reserve(empty, first, 0);
+        const start = history.find(
+          (s) => s.action === (action === "pay" && reassigned ? "next" : "race"),
+        );
+        if (!start?.startedPaymentId || !d.payment.linked)
+          throw Error("決済通知の経路がありません");
+        const target = start.after;
+        if (target.owner === "-" || target.state !== "held")
+          throw Error("決済対象の予約がありません");
         const now =
           action === "pay"
             ? reassigned
@@ -137,7 +143,7 @@ export async function simulate(db: DynamoDBClient, run: Trial, action: Action): 
         result.table = d.payment.table;
         const dest = inventory(db, trial, result.table);
         const current = await dest.read();
-        const paymentId = "pay-" + target.reservation;
+        const paymentId = start.startedPaymentId;
         result.paymentId = paymentId;
         note(paymentId + " の成功通知");
         if (!current) {
@@ -166,5 +172,8 @@ export async function simulate(db: DynamoDBClient, run: Trial, action: Action): 
     }
   }
   result.after = await read();
+  if (d.checkout && result.accepted.length === 1 && result.after.state === "held") {
+    result.startedPaymentId = "pay-" + result.after.reservation;
+  }
   return result;
 }
