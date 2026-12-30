@@ -73,6 +73,8 @@ export function compareTrials(trials: Trial[], extra: boolean): Assessment[] {
         const signature = JSON.stringify([
           first,
           d.entry?.table,
+          d.checkout,
+          d.payment?.linked,
           d.payment?.table,
           key === "version" ? null : d.version,
           key === "identity" ? null : d.identity,

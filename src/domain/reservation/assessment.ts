@@ -1,6 +1,6 @@
 import type { Assessment } from "../assessment.ts";
-import { other, type Trial } from "./model.ts";
-export function assessReservation({ history, first }: Trial, extra: boolean): Assessment[] {
+import { paymentGap, other, type Trial } from "./model.ts";
+export function assessReservation({ history, first, design }: Trial, extra: boolean): Assessment[] {
   const race = history.find((s) => s.action === "race");
   const conflict = history.some(
     (s) =>
@@ -25,7 +25,8 @@ export function assessReservation({ history, first }: Trial, extra: boolean): As
       s.after.state === "paid" &&
       s.after.reservation === s.before.reservation,
   );
-  const invalid = conflict || mismatch || replaced;
+  const disconnected = race?.accepted.length === 1 && !!paymentGap(design);
+  const invalid = conflict || mismatch || replaced || disconnected;
   const items: Assessment[] = [
     {
       id: "single",
@@ -46,16 +47,22 @@ export function assessReservation({ history, first }: Trial, extra: boolean): As
       status: invalid ? "unmet" : paid ? "achieved" : "unobserved",
       reason: conflict
         ? "予約成功の応答を数えると販売上限を超えます。"
-        : mismatch
-          ? "決済通知の接続先に予約がありません。"
-          : replaced
-            ? "有効な予約を持たない人の購入が確定しました。"
-            : paid
-              ? "予約した本人の購入が確定し、合計は100個です。"
-              : "有効な予約の決済を確認していません。",
-      nextAction: invalid
-        ? "接続先と更新条件を見直してください。"
-        : "予約した人の決済成功を通知してください。",
+        : disconnected
+          ? design.checkout
+            ? "決済は始まりましたが、通知がLambdaに届きません。"
+            : "予約はできましたが、決済を開始できません。"
+          : mismatch
+            ? "決済通知の接続先に予約がありません。"
+            : replaced
+              ? "有効な予約を持たない人の購入が確定しました。"
+              : paid
+                ? "予約した本人の購入が確定し、合計は100個です。"
+                : "有効な予約の決済を確認していません。",
+      nextAction: disconnected
+        ? paymentGap(design)
+        : invalid
+          ? "接続先と更新条件を見直してください。"
+          : "予約した人の決済成功を通知してください。",
     },
   ];
   if (extra) {

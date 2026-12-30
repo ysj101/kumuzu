@@ -27,6 +27,9 @@
   align-items: center;
   gap: 4px;
 }
+.sale-feedback button {
+  flex: none;
+}
 .sale-feedback {
   display: flex;
   align-items: center;
@@ -39,6 +42,9 @@
   border: 0;
   background: none;
   transform: translate(11px, -50%);
+}
+.reservation-workbench .sale-link[data-to="gateway"] {
+  transform: translate(-50%, 8px);
 }
 .sale-record {
   overflow-wrap: anywhere;

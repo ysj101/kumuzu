@@ -228,3 +228,38 @@ for (const boundary of [false, true]) {
     },
   });
 }
+
+for (const mode of ["noCheckout", "noNotification"] as const) {
+  comparisons.push({
+    ...reservation,
+    variants: [
+      {
+        design:
+          mode === "noCheckout" ? "申込者から決済サービスへの接続なし" : "決済通知への接続なし",
+        configure: (page) => configureReservation(page, mode),
+        expected: mode === "noCheckout" ? "決済未開始" : "通知先なし",
+      },
+      { ...guarded, design: "申込者から決済サービス、決済通知まで接続" },
+    ],
+    async runAndObserve(page) {
+      await page.getByRole("button", { name: "基本実験をまとめて試す" }).click();
+      await page.locator(".current-assessment[data-state=current]").waitFor();
+      const result = await page.locator("#challenge-controls .sale-count").innerText();
+      const log = await page.locator(".lab-log").innerText();
+      if (result.includes("A-0 購入確定")) {
+        assert.match(log, /pay-A-0 の成功通知/);
+        assert.match(result, /確定 100/);
+        return "A-0 購入確定";
+      }
+      assert.match(result, /A-0 予約中/);
+      assert.match(result, /確定 99/);
+      assert.doesNotMatch(log, /成功通知/);
+      if (result.includes("決済は始まっていません")) {
+        assert.doesNotMatch(log, /pay-A-0/);
+        return "決済未開始";
+      }
+      assert.match(result, /pay-A-0 の通知先が未接続/);
+      return "通知先なし";
+    },
+  });
+}

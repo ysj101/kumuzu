@@ -51,6 +51,7 @@ function routeTests(open: OpenDatabase) {
   const node = { linked: true, table: "T1" };
   const design = {
     tables: ["T1", "T2"],
+    checkout: true,
     entry: node,
     payment: node,
     version: true,
@@ -58,6 +59,35 @@ function routeTests(open: OpenDatabase) {
     identity: true,
     deadline: true,
   };
+  test("決済の開始と通知の接続を実行側でも区別する", async () => {
+    const app = reservationRoutes(open);
+    for (const checkout of [false, true]) {
+      const id = crypto.randomUUID();
+      const send = (version: number, action: Action) =>
+        app.request("/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id,
+            version,
+            action,
+            first: "B",
+            design: { ...design, checkout, payment: { ...node, linked: !checkout } },
+          }),
+        });
+      const race = await send(0, "race");
+      assert.equal(race.status, 200);
+      const trial = recordSchema.parse(await race.json());
+      assert.equal(trial.history[0]?.startedPaymentId, checkout ? "pay-B-0" : undefined);
+      assert.equal(trial.history[0]?.after.state, "held");
+      for (const a of ["pay", "fail", "boundary"] as const)
+        assert.equal((await send(1, a)).status, 409);
+      assert.equal((await send(1, "expire")).status, 200);
+      const next = recordSchema.parse(await (await send(2, "next")).json());
+      assert.equal(next.history.at(-1)?.startedPaymentId, checkout ? "pay-A-16" : undefined);
+      assert.equal((await send(3, "early")).status, 409);
+    }
+  });
   test("同じ版の二重保存を防ぎ、応答を失った場合は保存済みの記録を返す", async () => {
     const id = crypto.randomUUID();
     const app = reservationRoutes(open);
@@ -95,7 +125,9 @@ function routeTests(open: OpenDatabase) {
         assert.ok(last);
         return last;
       }
-      assert.equal((await play(["race"], { version: false })).accepted.length, 2);
+      const double = await play(["race"], { version: false });
+      assert.equal(double.accepted.length, 2);
+      assert.equal(double.startedPaymentId, undefined);
       assert.equal(
         (await play(["race", "pay"], { payment: { linked: true, table: "T2" } })).result,
         "missing",
@@ -112,7 +144,8 @@ function routeTests(open: OpenDatabase) {
       const final = await play([...late, "duplicate"]);
       assert.equal(final.after.owner, "A");
       assert.deepEqual(final.refunds, ["B"]);
-      assert.equal((await play(late, unguarded)).after.owner, "B");
+      // 受付は1人だけ成功させ、決済通知の照合だけを外す。
+      assert.equal((await play(late, { ...unguarded, version: true })).after.owner, "B");
     } finally {
       db.destroy();
     }

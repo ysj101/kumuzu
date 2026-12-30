@@ -35,7 +35,12 @@ const normal: Step[] = [
   late,
 ];
 function status(history: Step[]) {
-  const trial: Trial = { id: "trial", first: "A", design: initial, history };
+  const trial: Trial = {
+    id: "trial",
+    first: "A",
+    design: { ...initial, checkout: true, payment: { linked: true, table: "T1" } },
+    history,
+  };
   return assessReservation(trial, true).map((a) => a.status);
 }
 test("申込者への二重の成功応答を最終状態だけで見逃さない", () => {
@@ -87,6 +92,7 @@ test("版を変えた2回の応答と保存結果を順不同で照合する", (
     { ...both, history: [] },
     { ...both, first: "B" as const },
     { ...both, design: { ...both.design, deadline: true } },
+    { ...both, design: { ...both.design, checkout: true } },
     { ...both, design: { ...both.design, payment: { table: "T2", linked: true } } },
     { ...both, history: [race] },
   ]) {
