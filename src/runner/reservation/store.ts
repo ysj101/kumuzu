@@ -21,7 +21,7 @@ export async function prepare(db: DynamoDBClient) {
   } catch (error) {
     if (!(error instanceof Error && error.name === "ResourceInUseException")) throw error;
   }
-  // ローカル版は作成受付から利用可能になるまで時間がかかる。
+  // ローカル環境では作成受付から利用可能になるまで時間がかかる。
   for (let attempt = 0; attempt < 50; attempt++) {
     const { Table } = await db.send(new DescribeTableCommand({ TableName }));
     if (Table?.TableStatus === "ACTIVE") return;

@@ -66,7 +66,7 @@ test("無関係な再送があっても達成し、購入者変更や期限の�
 });
 
 import { compareTrials } from "../src/domain/reservation/comparison.ts";
-test("版を変えた2回の応答と保存結果を順不同で照合する", () => {
+test("在庫の更新方法を変えた2回の応答と保存結果を順不同で照合する", () => {
   const guarded: Trial = {
     id: "1",
     design: {

@@ -38,7 +38,7 @@ export function assessReservation({ history, first, design }: Trial, extra: bool
           ? "予約成功の応答を受けたのは" + race.accepted.join("・") + "です。"
           : "まだ申込がありません。",
       nextAction: conflict
-        ? "2人が読み取った版と書き込み条件を比べてください。"
+        ? "2人とも「残り1個」と読み取ったため、後の予約が先の予約を上書きしました。予約受付での在庫更新の方法を見直してください。"
         : "2人の申込を試してください。",
     },
     {

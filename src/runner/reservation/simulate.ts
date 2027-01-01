@@ -14,7 +14,7 @@ export async function simulate(db: DynamoDBClient, run: Trial, action: Action): 
   const { design: d, first, history } = run;
   if (!d.entry || !d.payment) throw Error("未接続");
   const before = history.at(-1)?.after ?? empty;
-  // 同じ版への並行操作が互いの観測を汚さないよう、確定した直前の状態を複製して試す。
+  // 同じ記録への並行操作が互いの観測を汚さないよう、確定した直前の状態を複製して試す。
   const trial = run.id + "/" + crypto.randomUUID();
   const table = d.entry.table;
   const store = inventory(db, trial, table);
@@ -52,13 +52,13 @@ export async function simulate(db: DynamoDBClient, run: Trial, action: Action): 
       if (ok) result.accepted.push(owner);
       result.notes.push(
         owner +
-          "-01 が版" +
+          "-01 がバージョン番号" +
           snapshot.revision +
           "を読み取り → " +
           (ok ? "予約成功" : "条件不一致で予約できず") +
           "（保存後は" +
           saved.owner +
-          "、版" +
+          "、バージョン番号" +
           saved.revision +
           "）",
       );

@@ -15,7 +15,7 @@ type Experiment = {
 const experiments: Experiment[] = [
   {
     key: "version",
-    title: "受付での版の照合",
+    title: "予約受付での楽観ロック",
     event: "race",
     observed: ({ first, design }, s) =>
       s.after.state === "held" &&
@@ -23,8 +23,8 @@ const experiments: Experiment[] = [
         ? s.accepted.length === 1 && s.accepted[0] === first && s.after.owner === first
         : s.accepted.length === 2 && s.after.owner === other(first)),
     effect:
-      "版を照合すると、予約成功の応答が2人から1人に減りました。保存された予約はどちらも1件です。",
-    instruction: "受付の版の照合だけを切り替えて、同じ順で2人の申込を試してください。",
+      "楽観ロックを使うと、予約成功の応答が2人から1人に減りました。保存された予約はどちらも1件です。",
+    instruction: "同じ申込順で、在庫の更新方法だけを変えて比べます。",
   },
   {
     key: "identity",

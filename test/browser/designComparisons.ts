@@ -62,7 +62,7 @@ const reservation = {
   open: async (page: Page) => page.getByRole("button", { name: /限定100個/ }).click(),
 };
 const guarded = {
-  design: "受付で版を照合",
+  design: "予約受付で楽観ロックを使う",
   configure: (page: Page) => configureReservation(page, "version"),
   expected: "A-0 購入確定",
 };
@@ -110,12 +110,17 @@ comparisons.push(
     async runAndObserve(page) {
       await page.getByRole("button", { name: "2人で残り1個に申し込む" }).click();
       await page.locator(".lab-log").waitFor();
-      return (
-        (await page
-          .locator(".lab-log")
-          .getByText(/→ 予約成功/)
-          .count()) + "件"
+      const count = await page
+        .locator(".lab-log")
+        .getByText(/→ 予約成功/)
+        .count();
+      const explanation = page.locator(".sale-lock");
+      assert.match(
+        await explanation.innerText(),
+        count === 2 ? /Bさんの予約がAさんの予約を上書き/ : /Aさんの予約が守られました/,
       );
+      assert.doesNotMatch((await page.locator("main").textContent()) ?? "", /\u7248/);
+      return count + "件";
     },
   },
   {
