@@ -35,6 +35,7 @@ import {
 
 type Props = {
   value: Diagram;
+  extra: boolean;
   layout: Placement;
   busy: boolean;
   onChange: (value: Diagram, layout: Placement) => void;
@@ -75,7 +76,7 @@ function Resource(
     </article>
   );
 }
-export function Design({ value: d, layout, busy, onChange, onLayout }: Props) {
+export function Design({ value: d, extra, layout, busy, onChange, onLayout }: Props) {
   const [source, setSource] = useState<string | null>(null);
   const [error, setError] = useState("");
   const cancel = () => {
@@ -117,7 +118,7 @@ export function Design({ value: d, layout, busy, onChange, onLayout }: Props) {
     const next =
       part === "table" && nextTable
         ? { ...d, tables: [...d.tables, nextTable] }
-        : { ...d, [part]: { linked: false, table: "" } };
+        : { ...d, active: part === "payment" || d.active, [part]: { linked: false, table: "" } };
     // ドラッグしたカードが自動配置先にあるときは空いた行を使う。
     const placed = nodesOf(next, layout).find((n) => n.id === id);
     if (!placed) return;
@@ -188,32 +189,37 @@ export function Design({ value: d, layout, busy, onChange, onLayout }: Props) {
         ) : (
           <>
             {d.entry && (
-              <fieldset>
-                <legend>予約受付の書き込み条件</legend>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={d.version}
-                    onChange={() => edit({ ...d, version: !d.version })}
-                  />
-                  読み取った版と一致する
-                </label>
-              </fieldset>
+              <label className="field">
+                予約受付での在庫更新
+                <select
+                  value={d.version ? "revision" : "snapshot"}
+                  onChange={(e) => edit({ ...d, version: e.target.value === "revision" })}
+                >
+                  <option value="snapshot">読み取った在庫数をもとに上書きする</option>
+                  <option value="revision">読み取った版と保存先の版が一致したら更新する</option>
+                </select>
+              </label>
             )}
-            {d.payment && (
-              <fieldset>
-                <legend>決済通知の書き込み条件</legend>
-                {(["identity", "active", "deadline"] as const).map((key, i) => (
-                  <label key={key}>
-                    <input
-                      type="checkbox"
-                      checked={d[key]}
-                      onChange={() => edit({ ...d, [key]: !d[key] })}
-                    />
-                    {["通知と予約のIDが一致する", "予約中である", "予約期限より前である"][i]}
-                  </label>
-                ))}
-              </fieldset>
+            {d.payment && extra && (
+              <label className="field">
+                決済通知で購入を確定する条件
+                <select
+                  value={d.identity ? (d.deadline ? "valid" : "id") : d.deadline ? "time" : "held"}
+                  onChange={(e) => {
+                    const mode = e.target.value;
+                    edit({
+                      ...d,
+                      identity: mode === "id" || mode === "valid",
+                      deadline: mode === "time" || mode === "valid",
+                    });
+                  }}
+                >
+                  <option value="held">予約中なら確定する</option>
+                  <option value="id">予約中で通知の予約IDが一致する</option>
+                  <option value="valid">予約中で通知の予約IDが一致し、期限内である</option>
+                  <option value="time">予約中で期限内である</option>
+                </select>
+              </label>
             )}
           </>
         )}

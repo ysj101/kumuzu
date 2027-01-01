@@ -7,7 +7,7 @@ export async function connect(page: Page, from: string, to: string) {
 }
 export async function configureReservation(
   page: Page,
-  mode: "none" | "version" | "safe" | "different" | "noCheckout" | "noNotification",
+  mode: "none" | "version" | "different" | "noCheckout" | "noNotification",
 ) {
   const add = async (name: string) =>
     page.locator(".palette").getByRole("button", { name, exact: true }).click();
@@ -20,8 +20,5 @@ export async function configureReservation(
   if (mode !== "noNotification") await connect(page, "gateway", "payment");
   await connect(page, "entry", "T1");
   await connect(page, "payment", mode === "different" ? "T2" : "T1");
-  if (mode !== "none") await page.getByLabel("読み取った版").check();
-  if (mode === "safe")
-    for (const label of ["通知と予約のID", "予約中である", "予約期限"])
-      await page.getByRole("checkbox", { name: new RegExp(label) }).check();
+  if (mode !== "none") await page.getByLabel("予約受付での在庫更新").selectOption("revision");
 }

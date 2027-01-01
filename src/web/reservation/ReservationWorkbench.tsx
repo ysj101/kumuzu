@@ -1,14 +1,12 @@
 import { useRef, useState } from "react";
 import { reservationChallenge as challenge } from "../../domain/reservation/challenge.ts";
-import { assessReservation } from "../../domain/reservation/assessment.ts";
+import { assessReservation, assessNotifications } from "../../domain/reservation/assessment.ts";
 import {
-  apiPath,
   actions,
   choices,
   missing,
   paymentGap,
   initial,
-  recordSchema,
   type Action,
   type Diagram,
   type Trial,
@@ -26,12 +24,20 @@ import { Design } from "./Design.tsx";
 import { RunDetails, RunError } from "../Execution.tsx";
 import { compareTrials } from "../../domain/reservation/comparison.ts";
 import { RecordBook, SaleState, actionLabel } from "./RecordBook.tsx";
-import { execution } from "./execution.ts";
+import { sample, requestStep, deadlineSteps, identitySteps } from "./execution.ts";
 import "./reservation.css";
 
 const basic: Action[] = ["race", "pay"];
 const extended: Action[] = ["race", "resend", "expire", "next", "pay", "late"];
-type Saved = { layout: Placement; run: Trial; memo: string; extra: boolean; draw: boolean };
+type Checks = ReturnType<typeof assessNotifications>;
+type Saved = {
+  checks: Checks;
+  layout: Placement;
+  run: Trial;
+  memo: string;
+  extra: boolean;
+  draw: boolean;
+};
 export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
   const environment = useExecutionEnvironment();
   const [restored, setRestored] = useState(0);
@@ -44,14 +50,21 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
   const [run, setRun] = useState<Trial | null>(null);
   const [past, setPast] = useState<Saved[]>([]);
   const [processing, setProcessing] = useState<Action | null>(null);
-  const busy = processing !== null;
+  const [checks, setChecks] = useState<Checks>(() => assessNotifications());
+  const [samples, setSamples] = useState<Trial[]>([]);
+  const [comparing, setComparing] = useState(false);
+  const [comparisonFailed, setComparisonFailed] = useState(false);
+  const busy = processing !== null || comparing;
   const [failed, setFailed] = useState<Action | null>(null);
   const lock = useRef(false);
   const id = useRef(crypto.randomUUID());
   const gap = missing(design);
   const routeGap = paymentGap(design);
   function archive() {
-    if (run) setPast((old) => [{ run, memo, extra, draw, layout }, ...old]);
+    if (run) setPast((old) => [{ checks, run, memo, extra, draw, layout }, ...old]);
+    setChecks(assessNotifications());
+    setSamples([]);
+    setComparisonFailed(false);
     id.current = crypto.randomUUID();
     setFailed(null);
     setRun(null);
@@ -72,11 +85,17 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
         if (!choices(current?.history ?? [], design).includes(action)) break;
         try {
           setProcessing(action);
-          const updated: Trial = await execution.request(
-            actions[action],
-            new URL(apiPath, window.location.origin).href,
-            recordSchema,
-            { id: id.current, version: current?.history.length ?? 0, design, first, action },
+          if (action === "late") {
+            const boundary = await sample(design, first, deadlineSteps);
+            const early = await sample(design, first, identitySteps);
+            setChecks(assessNotifications(boundary, early));
+          }
+          const updated: Trial = await requestStep(
+            id.current,
+            design,
+            first,
+            action,
+            current?.history.length ?? 0,
           );
           current = updated;
           setRun(updated);
@@ -91,42 +110,74 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
       lock.current = false;
     }
   }
-  const comparisons = compareTrials(
-    [...(run ? [run] : []), ...past.map((item) => item.run)],
-    extra,
-  );
-  const requirements = run ? [...assessReservation(run, extra), ...comparisons] : [];
+  async function compare() {
+    if (lock.current) return;
+    lock.current = true;
+    setComparing(true);
+    setComparisonFailed(false);
+    try {
+      const trials: Trial[] = [];
+      for (const enabled of [false, true]) {
+        trials.push(await sample({ ...design, version: enabled }, first, ["race"]));
+        if (extra) {
+          trials.push(
+            await sample(
+              { ...design, version: true, deadline: true, identity: enabled },
+              first,
+              identitySteps,
+            ),
+          );
+          trials.push(
+            await sample(
+              { ...design, version: true, identity: true, deadline: enabled },
+              first,
+              deadlineSteps,
+            ),
+          );
+        }
+      }
+      setSamples(trials);
+    } catch {
+      setComparisonFailed(true);
+    } finally {
+      setComparing(false);
+      lock.current = false;
+    }
+  }
+  const comparisons = compareTrials(samples, extra);
+  const requirements = run ? [...assessReservation(run, extra), ...(extra ? checks : [])] : [];
   const pending = requirements.find((a) => a.status !== "achieved");
   const next = failed ? "同じ操作を再試行してください。" : pending?.nextAction;
-  const progress: Progress = busy
-    ? {
-        state: "pending",
-        attemptId: id.current,
-        message: actions[processing] + "：DynamoDBの記録を確認しています。",
-      }
-    : run
-      ? evaluated(
-          { attemptId: run.id, evaluatedFor: run.id, requirements },
-          next
-            ? {
-                text: next,
-                ...(!failed && routeGap && pending?.id === "purchase"
-                  ? { targetId: "challenge-design" }
-                  : {}),
-              }
-            : null,
-        )
-      : {
-          state: "idle",
-          next: {
-            text:
-              gap ||
-              (failed
-                ? "記録を確認できませんでした。同じ操作をもう一度試してください。"
-                : routeGap || "2人の申込を試してください。"),
-            targetId: gap || routeGap ? "challenge-design" : "challenge-controls",
-          },
-        };
+  const progress: Progress =
+    processing !== null
+      ? {
+          state: "pending",
+          attemptId: id.current,
+          message: actions[processing] + "：DynamoDBの記録を確認しています。",
+        }
+      : run
+        ? evaluated(
+            { attemptId: run.id, evaluatedFor: run.id, requirements },
+            next
+              ? {
+                  text: next,
+                  ...(!failed && routeGap && pending?.id === "purchase"
+                    ? { targetId: "challenge-design" }
+                    : {}),
+                }
+              : null,
+          )
+        : {
+            state: "idle",
+            next: {
+              text:
+                gap ||
+                (failed
+                  ? "記録を確認できませんでした。同じ操作をもう一度試してください。"
+                  : routeGap || "2人の申込を試してください。"),
+              targetId: gap || routeGap ? "challenge-design" : "challenge-controls",
+            },
+          };
   const available = choices(run?.history ?? [], design).filter((a) => extra || basic.includes(a));
   return (
     <main className="workbench reservation-workbench">
@@ -155,6 +206,7 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
           <Design
             key={restored}
             value={design}
+            extra={extra}
             layout={layout}
             busy={busy}
             onChange={edit}
@@ -215,6 +267,11 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
               )}
             </fieldset>
             {run && <SaleState trial={run} />}
+            {extra && (
+              <p className="hint">
+                30秒の通知を試すと、同じ構成で15秒と18秒の通知も別々に検証します。
+              </p>
+            )}
             {(failed || available.length > 0) && (
               <>
                 <h2>操作を選んで実験を進める</h2>
@@ -238,14 +295,32 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
             </fieldset>
             {!busy && run && !available.length && <p>構成を変えるか、同じ条件で再挑戦できます。</p>}
             {run && (
-              <RunDetails title="条件を変えて比べる" className="sale-comparison">
+              <RunDetails title="条件を変えて比べる（任意）" className="sale-comparison">
+                <p>
+                  同じ申込順で、照合条件を一つずつ変えます。比較しても今の構成と判定は変わりません。
+                </p>
+                <button
+                  className="quiet"
+                  disabled={busy || environment.state !== "ready"}
+                  onClick={compare}
+                >
+                  {comparing ? "比較中…" : "別の構成で比較する"}
+                </button>
+                {comparisonFailed && (
+                  <RunError>比較結果を取得できませんでした。もう一度比較してください。</RunError>
+                )}
                 {comparisons.map((c) => (
                   <p key={c.id}>
                     <strong>
                       {c.status === "achieved" ? "比較済み" : "未比較"} {c.title}
                     </strong>
                     <br />
-                    {c.reason}
+                    {c.status === "achieved"
+                      ? c.reason
+                      : samples.length &&
+                          (c.id === "version" || samples.some((t) => t.history.length > 1))
+                        ? "結果を比較できません。接続先を確認してください。"
+                        : null}
                   </p>
                 ))}
               </RunDetails>
@@ -275,7 +350,12 @@ export function ReservationWorkbench({ onLeave }: { onLeave: () => void }) {
                   <section className="sale-past" key={saved.run.id}>
                     <p className="sale-note">{saved.memo}</p>
                     <PreviousResult
-                      result={{ requirements: assessReservation(saved.run, saved.extra) }}
+                      result={{
+                        requirements: [
+                          ...assessReservation(saved.run, saved.extra),
+                          ...(saved.extra ? saved.checks : []),
+                        ],
+                      }}
                     />
                     <SaleState trial={saved.run} />
                     <RunDetails title="申込と決済の記録">
