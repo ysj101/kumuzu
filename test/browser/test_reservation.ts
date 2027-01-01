@@ -91,12 +91,23 @@ for (const width of [1280, 375]) {
         await page.locator("#challenge-controls[aria-busy=false]").waitFor();
       };
       assert.equal(await page.getByRole("checkbox").count(), 0);
+      assert.deepEqual(
+        await page.getByLabel("予約受付での在庫更新").locator("option").allTextContents(),
+        ["読み取った在庫数をもとに上書きする", "読み取り後に誰も更新していない場合だけ書き込む"],
+      );
       await click("基本実験をまとめて試す");
       await checkCelebration(page, "基本要件クリア！");
       const result = page.locator("#challenge-controls .sale-count");
       const summary = page.locator(".progress-summary");
       assert.match(await result.innerText(), /A-0 購入確定/);
       assert.match(await summary.innerText(), /2 \/ 2/);
+      const explanation = page.locator(".sale-lock");
+      assert.match(
+        await explanation.innerText(),
+        /楽観ロック.*Aさんの予約で番号が0から1.*Bさんが読み取った番号は0/s,
+      );
+      await explanation.scrollIntoViewIfNeeded();
+      await explanation.screenshot({ path: ".verify-evidence/lock-" + width + ".png" });
       await click("追加要件に挑戦する →");
       await page.getByLabel("決済通知で購入を確定する条件").selectOption("valid");
       await click("追加実験をまとめて試す");
@@ -114,6 +125,7 @@ for (const width of [1280, 375]) {
       assert.match(await summary.innerText(), /5 \/ 5/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.match(await page.locator(".sale-comparison").innerText(), /2人から1人/);
+      assert.doesNotMatch((await page.locator("main").textContent()) ?? "", /\u7248/);
       await summary.scrollIntoViewIfNeeded();
       await page.screenshot({ path: ".verify-evidence/ku-sale-" + width + ".png" });
     });

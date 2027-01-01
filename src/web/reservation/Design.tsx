@@ -196,7 +196,7 @@ export function Design({ value: d, extra, layout, busy, onChange, onLayout }: Pr
                   onChange={(e) => edit({ ...d, version: e.target.value === "revision" })}
                 >
                   <option value="snapshot">読み取った在庫数をもとに上書きする</option>
-                  <option value="revision">読み取った版と保存先の版が一致したら更新する</option>
+                  <option value="revision">読み取り後に誰も更新していない場合だけ書き込む</option>
                 </select>
               </label>
             )}

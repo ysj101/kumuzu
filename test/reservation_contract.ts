@@ -5,7 +5,7 @@ import { prepare, inventory } from "../src/runner/reservation/store.ts";
 import { unguarded, empty, reserve } from "../src/domain/reservation/model.ts";
 export function reservationContract(open: OpenDatabase) {
   routeTests(open);
-  test("同じ版の競合と期限後の通知をDynamoDBで再現する", async () => {
+  test("同じバージョン番号の競合と期限後の通知をDynamoDBで再現する", async () => {
     const db = await open();
     try {
       await prepare(db);
@@ -88,7 +88,7 @@ function routeTests(open: OpenDatabase) {
       assert.equal((await send(3, "early")).status, 409);
     }
   });
-  test("同じ版の二重保存を防ぎ、応答を失った場合は保存済みの記録を返す", async () => {
+  test("同じバージョン番号の二重保存を防ぎ、応答を失った場合は保存済みの記録を返す", async () => {
     const id = crypto.randomUUID();
     const app = reservationRoutes(open);
     const send = (version: number, action: Action) =>

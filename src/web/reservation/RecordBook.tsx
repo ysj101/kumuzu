@@ -60,7 +60,10 @@ export function SaleState({ trial }: { trial: Trial }) {
         <span>
           {last.accepted.length}人に予約成功を返しました。
           {last.accepted.length === 1
-            ? other(trial.first) + "が読んだ版は、" + trial.first + "の書き込みで古くなりました。"
+            ? trial.first +
+              "さんが先に予約したため、" +
+              other(trial.first) +
+              "さんの書き込みを拒否しました。"
             : "先の予約が上書きされ、保存先には1件だけ残りました。"}
         </span>
       ) : (
@@ -96,7 +99,7 @@ export function RecordBook({ trial, names }: { trial: Trial; names: Record<strin
   const last = history.at(-1);
   if (!last) return null;
   const conditions = [
-    d.version && "版",
+    d.version && "バージョン番号",
     d.identity && "予約ID",
     d.active && "予約中",
     d.deadline && "期限",
@@ -115,9 +118,7 @@ export function RecordBook({ trial, names }: { trial: Trial; names: Record<strin
                 <p>
                   申込者 → {names.entry ?? "予約受付"} → {tableName(e.table)}
                 </p>
-                <p>
-                  2人とも更新前の版{e.before.revision}を読み、{trial.first}から書き込みました。
-                </p>
+                <p>2人とも「残り1個」と読み取り、{trial.first}さんから順に書き込みを試みました。</p>
                 {e.writes.map((w, index) => (
                   <div key={w.buyer} className="sale-write">
                     <strong>
@@ -127,18 +128,41 @@ export function RecordBook({ trial, names }: { trial: Trial; names: Record<strin
                       {w.ok
                         ? index === 0
                           ? "空き枠に予約を保存しました。"
-                          : "版を照合せず、先の予約を上書きしました。"
-                        : "読み取った版" +
+                          : "読み取り後の更新を確認せず、先の予約を上書きしました。"
+                        : "読み取ったバージョン番号は" +
                           w.read +
-                          "と保存先の版" +
+                          "、書き込む時点では" +
                           w.saved.revision +
-                          "が一致しません。"}
+                          "でした。番号が違うため、書き込みを拒否しました。"}
                     </p>
                     <small>
-                      保存先 {tableName(e.table)} 版{w.saved.revision} 予約 {w.saved.reservation}
+                      保存先 {tableName(e.table)} ／ バージョン番号 {w.saved.revision} ／ 予約{" "}
+                      {w.saved.reservation}
                     </small>
                   </div>
                 ))}
+                <div className="sale-lock">
+                  <strong>楽観ロックとは？</strong>
+                  <p>
+                    在庫データを更新するたびに、バージョン番号が増えます。読み取ったときと書き込むときの番号が同じ場合だけ更新する仕組みを、楽観ロックと呼びます。
+                  </p>
+                  {d.version && e.writes[0]?.ok && e.writes[1]?.ok === false ? (
+                    <p>
+                      今回は{e.writes[0].buyer}さんの予約で番号が{e.writes[0].read}から
+                      {e.writes[0].saved.revision}に変わりました。{e.writes[1].buyer}
+                      さんが読み取った番号は{e.writes[1].read}だったため、{e.writes[0].buyer}
+                      さんの予約が守られました。
+                    </p>
+                  ) : (
+                    !d.version &&
+                    e.accepted.length > 1 && (
+                      <p>
+                        今回は楽観ロックを使わなかったため、{other(trial.first)}さんの予約が
+                        {trial.first}さんの予約を上書きしました。
+                      </p>
+                    )
+                  )}
+                </div>
                 {e.accepted.length > 1 && (
                   <p className="fact-failed">
                     確定済みの99個に2人の予約を加えると、101個分になります。

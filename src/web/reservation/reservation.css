@@ -81,6 +81,14 @@
   border-bottom: 1px solid var(--line);
   padding-block: 10px;
 }
+.sale-lock {
+  padding: 12px;
+  background: var(--surface);
+  border-left: 3px solid var(--integration);
+}
+.sale-lock p {
+  margin-top: 6px;
+}
 .lab-log small {
   display: block;
   margin-top: 6px;
