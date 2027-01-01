@@ -68,7 +68,9 @@ export function SaleState({ trial }: { trial: Trial }) {
           {last.result === "missing"
             ? "決済通知の送信先 " + last.table + " に予約が見つかりません。"
             : last.result === "rejected"
-              ? "照合条件に合わないため、購入を確定しませんでした。"
+              ? last.action === "late" && s.state === "paid"
+                ? trial.first + "の通知を受けても、" + s.owner + "の購入記録は変わりませんでした。"
+                : "照合条件に合わないため、購入を確定しませんでした。"
               : last.notes.at(-1)}
         </span>
       )}

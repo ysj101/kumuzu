@@ -67,7 +67,6 @@ const guarded = {
   expected: "A-0 購入確定",
 };
 async function purchase(page: Page, extra = false) {
-  if (extra) await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
   const button = page.getByRole("button", { name: /実験をまとめて試す/ });
   await button.click();
   const area = page.locator(".sale-record");
@@ -76,7 +75,9 @@ async function purchase(page: Page, extra = false) {
   const log = await area.locator(".lab-log").innerText();
   if (saved.includes("B-16 購入確定")) {
     assert.match(log, /返金要確認/);
-    assert.equal(await area.locator('[data-assessment-status="achieved"]').count(), 3);
+    if ((await area.locator('[data-assessment-status="unmet"]').count()) === 2)
+      return "15秒と18秒に誤確定";
+    assert.equal(await area.locator('[data-assessment-status="achieved"]').count(), 5);
     return "Bの購入を維持";
   }
   if (saved.includes("A-0 購入確定")) {
@@ -86,6 +87,15 @@ async function purchase(page: Page, extra = false) {
   assert.match(log, /通知先に予約がありません/);
   return "未確定";
 }
+const paymentVariant = (valid: boolean): Variant => ({
+  design: valid ? "予約IDと期限を照合" : "予約中かだけを確認",
+  async configure(page) {
+    await configureReservation(page, "version");
+    await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
+    await page.getByLabel("決済通知で購入を確定する条件").selectOption(valid ? "valid" : "held");
+  },
+  expected: valid ? "Bの購入を維持" : "15秒と18秒に誤確定",
+});
 comparisons.push(
   {
     ...reservation,
@@ -110,14 +120,7 @@ comparisons.push(
   },
   {
     ...reservation,
-    variants: [
-      guarded,
-      {
-        design: "決済時に予約ID・状態・期限を照合",
-        configure: (page) => configureReservation(page, "safe"),
-        expected: "Bの購入を維持",
-      },
-    ],
+    variants: [paymentVariant(false), paymentVariant(true)],
     runAndObserve: (page) => purchase(page, true),
   },
   {
@@ -194,11 +197,11 @@ for (const boundary of [false, true]) {
   const variant = (enabled: boolean): Variant => ({
     design: (boundary ? "期限" : "予約ID") + (enabled ? "を照合" : "を照合しない"),
     async configure(page) {
-      await configureReservation(page, "safe");
-      if (!enabled)
-        await page
-          .getByRole("checkbox", { name: boundary ? /予約期限/ : /通知と予約のID/ })
-          .uncheck();
+      await configureReservation(page, "version");
+      await page.getByRole("button", { name: "追加要件に挑戦する →" }).click();
+      await page
+        .getByLabel("決済通知で購入を確定する条件")
+        .selectOption(enabled ? "valid" : boundary ? "id" : "time");
     },
     expected: enabled ? (boundary ? "空き" : "B-16 予約中") : "A-0 購入確定",
   });
@@ -210,7 +213,7 @@ for (const boundary of [false, true]) {
         await page.getByRole("button", { name, exact: true }).click();
         await page.locator("#challenge-controls[aria-busy=false]").waitFor();
       };
-      await click("追加要件に挑戦する →");
+
       await click("2人で残り1個に申し込む");
       if (boundary) await click("15秒 解放前にAの決済成功を通知");
       else {

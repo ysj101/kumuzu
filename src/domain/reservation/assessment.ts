@@ -110,3 +110,44 @@ export function assessReservation({ history, first, design }: Trial, extra: bool
   }
   return items;
 }
+
+export function assessNotifications(boundary?: Trial, early?: Trial): Assessment[] {
+  return [boundary, early].map((trial, i) => {
+    const step = trial?.history.at(-1);
+    const deadline = i === 0;
+    const observed =
+      trial &&
+      step &&
+      step.action === (deadline ? "boundary" : "early") &&
+      step.result !== "missing";
+    const ok =
+      trial &&
+      observed &&
+      step.result === "rejected" &&
+      step.refunds.includes(trial.first) &&
+      (deadline
+        ? step.after.state === "free"
+        : step.after.state === "held" &&
+          step.after.owner === other(trial.first) &&
+          step.after.reservation === step.before.reservation);
+    return {
+      id: deadline ? "boundary" : "early",
+      title: deadline ? "15秒ちょうどの決済通知" : "再予約後の18秒の決済通知",
+      status: !observed ? "unobserved" : ok ? "achieved" : "unmet",
+      reason: !observed
+        ? "この時刻の通知はまだ確認できていません。"
+        : ok
+          ? (deadline ? "予約を解放しました。" : other(trial.first) + "の予約を維持しました。") +
+            trial.first +
+            "の決済は返金要確認です。"
+          : deadline
+            ? "15秒で期限が切れた予約の購入が確定しました。"
+            : "前の人の通知で次の人の予約が上書きされました。",
+      nextAction: !observed
+        ? "追加実験をまとめて試してください。"
+        : deadline
+          ? "15秒ちょうどの通知で購入が確定しました。決済通知で期限をどう扱うか見直してください。"
+          : "18秒の通知で次の人の予約が上書きされました。通知と予約の対応を見直してください。",
+    };
+  });
+}

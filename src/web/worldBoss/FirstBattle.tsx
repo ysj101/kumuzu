@@ -230,11 +230,9 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
                 : {
                     state: "idle",
                     next: {
-                      text: insert
-                        ? "受付の後にSQSを追加してください。"
-                        : queued
-                          ? "集計を止めて攻撃を送ってください。"
-                          : "まず、直接つないだ構成で攻撃してください。",
+                      text: queued
+                        ? "集計を止めて攻撃を送ってください。"
+                        : "受付の後にSQSを追加してください。直結での攻撃も試せます。",
                     },
                   }
           }
@@ -286,25 +284,29 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
                   </>
                 ) : (
                   <>
-                    {insert ? (
-                      <button onClick={() => setConfiguration(REFERENCE_ASYNC_CONFIGURATION)}>
+                    {!queued && (
+                      <button
+                        disabled={busy}
+                        onClick={() => setConfiguration(REFERENCE_ASYNC_CONFIGURATION)}
+                      >
                         受付の後にSQSを追加
                       </button>
-                    ) : (
-                      !resumed && (
-                        <button
-                          disabled={busy || environment.state !== "ready"}
-                          onClick={() => void execute()}
-                        >
-                          {busy
-                            ? "実行中…"
-                            : !queued
-                              ? "攻撃を1件送る"
-                              : !paused
+                    )}
+                    {!insert && !resumed && (
+                      <button
+                        disabled={busy || environment.state !== "ready"}
+                        onClick={() => void execute()}
+                      >
+                        {busy
+                          ? "実行中…"
+                          : !queued
+                            ? "攻撃を1件送る"
+                            : !paused
+                              ? direct
                                 ? "集計を止めて同じ攻撃を送る"
-                                : "集計を再開"}
-                        </button>
-                      )
+                                : "集計を止めて攻撃を送る"
+                              : "集計を再開"}
+                      </button>
                     )}
                   </>
                 )}
@@ -340,6 +342,10 @@ export const FirstBattle = ({ environment, session, onLeave, onExplore }: Props)
                       </tr>
                     </tbody>
                   </table>
+                </section>
+              )}
+              {resumed && !trouble && (
+                <section className="lesson-advanced">
                   <button disabled={busy} onClick={() => setExtended(!extended)}>
                     {extended ? "基本要件に戻る" : "発展課題を開く"}
                   </button>

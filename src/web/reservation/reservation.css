@@ -9,7 +9,6 @@
 .sale-settings:not(:empty) {
   padding: var(--space-2) var(--space-4);
 }
-.sale-settings fieldset,
 .sale-buttons {
   border: 0;
   margin: 0;
@@ -19,13 +18,15 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.sale-settings legend {
+.sale-settings .field {
+  max-width: 100%;
+  min-width: 0;
   font-weight: 700;
 }
-.sale-settings label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.sale-settings select {
+  width: 100%;
+  font-weight: 400;
+  font-size: 13px;
 }
 .sale-feedback button {
   flex: none;

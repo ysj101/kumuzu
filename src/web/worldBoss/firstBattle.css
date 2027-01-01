@@ -110,7 +110,7 @@
   font-weight: 600;
 }
 :where(.first-battle) .lesson-controls button,
-:where(.first-battle) .lesson-compare button {
+:where(.first-battle) .lesson-advanced button {
   background: var(--integration);
   color: white;
   border: 0;
@@ -119,14 +119,14 @@
   border-radius: var(--radius);
 }
 :where(.first-battle) .lesson-controls button:hover,
-:where(.first-battle) .lesson-compare button:hover {
+:where(.first-battle) .lesson-advanced button:hover {
   background: var(--ink);
 }
 :where(.first-battle) .lesson-compare {
   overflow-x: auto;
   margin-bottom: 20px;
 }
-:where(.first-battle) .lesson-compare h2 {
+:where(.first-battle) :is(.lesson-compare, .lesson-advanced) h2 {
   margin: 18px 0 8px;
 }
 :where(.first-battle) .lesson-compare table {
@@ -140,7 +140,7 @@
   border: 1px solid var(--line);
   padding: 10px;
 }
-:where(.first-battle) .lesson-compare button {
+:where(.first-battle) .lesson-advanced button {
   margin: 12px 0;
 }
 @media (max-width: 760px) {

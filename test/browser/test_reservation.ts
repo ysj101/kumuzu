@@ -33,7 +33,7 @@ test("誤接続を直し、同じ入力で再実行して前の判定と比較�
       .locator("#challenge-controls .sale-count")
       .getByText(/A-0 購入確定/)
       .waitFor();
-    await noCelebration(page);
+    await checkCelebration(page, "基本要件クリア！");
     assert.match((await page.locator(".sale-comparison").textContent()) ?? "", /未比較/);
     assert.equal(
       await page.locator(".current-assessment [data-assessment-status=achieved]").count(),
@@ -57,10 +57,11 @@ test("手動で再送と期限後の通知を試し、追加要件の判定を�
     const { page } = scene;
     await openInBrowserMode(scene);
     await page.getByRole("button", { name: /限定100個/ }).click();
-    await configureReservation(page, "safe");
+    await configureReservation(page, "version");
     const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    await click("追加要件に挑戦する →");
+    await page.getByLabel("決済通知で購入を確定する条件").selectOption("valid");
     for (const action of [
-      "追加要件に挑戦する →",
       "2人で残り1個に申し込む",
       "5秒 Aの申込を再送",
       "15秒 Aの予約を解放",
@@ -69,63 +70,54 @@ test("手動で再送と期限後の通知を試し、追加要件の判定を�
       "30秒 Aの決済成功を通知",
     ])
       await click(action);
-    await noCelebration(page);
-    assert.match(await page.locator(".progress-summary[aria-live=polite]").innerText(), /3 \/ 6/);
+    await checkCelebration(page, "追加要件も達成！");
+    assert.match(await page.locator(".progress-summary[aria-live=polite]").innerText(), /5 \/ 5/);
     await click("30秒 同じ決済通知を再送（pay-A-0）");
     await page.locator(".lab-log").getByText("処理済みの決済IDのため変更なし").waitFor();
     assert.equal(await page.getByText("pay-A-0 返金要確認", { exact: true }).count(), 1);
   });
 });
 
-test("同じ申込で条件を変えた結果を比較してから購入を確定する", async () => {
-  await inBrowser("sale-comparison", async (scene) => {
-    const { page } = scene;
-    await openInBrowserMode(scene);
-    await page.getByRole("button", { name: /限定100個/ }).click();
-    await configureReservation(page, "safe");
-    const click = async (name: string) => {
-      await page.getByRole("button", { name, exact: true }).click();
-      await page.locator("#challenge-controls[aria-busy=false]").waitFor();
-    };
-    const race = "2人で残り1個に申し込む";
-    const check = (name: string) => page.getByRole("checkbox", { name: new RegExp(name) }).click();
-    await click("基本実験をまとめて試す");
-    await noCelebration(page);
-    const log = page.locator(".sale-record > .run-section .lab-log").first();
-    assert.match(await log.innerText(), /A-01.*予約成功/s);
-    assert.match(await log.innerText(), /B-01.*版0と保存先の版1.*pay-A-0/s);
-    await check("読み取った版");
-    await click(race);
-    assert.match(await log.innerText(), /101個分/);
-    await check("読み取った版");
-    await click("基本実験をまとめて試す");
-    await checkCelebration(page, "基本要件クリア！");
-    await click("追加要件に挑戦する →");
-    for (const withId of [false, true]) {
-      await check("通知と予約のID");
-      for (const op of [race, "15秒 Aの予約を解放", "16秒 Bが予約", "18秒 Aの決済成功を通知"])
-        await click(op);
-      assert.match(
-        await page.locator("#challenge-controls .sale-count").innerText(),
-        withId ? /B-16 予約中/ : /A-0 購入確定/,
-      );
-    }
-    for (const withDeadline of [false, true]) {
-      await check("予約期限");
-      await click(race);
-      await click("15秒 解放前にAの決済成功を通知");
-      assert.match(
-        await page.locator("#challenge-controls .sale-count").innerText(),
-        withDeadline ? /空き/ : /購入確定/,
-      );
-    }
-    await click("追加実験をまとめて試す");
-    await checkCelebration(page, "追加要件も達成！");
-    assert.match(await page.locator(".progress-summary").innerText(), /6 \/ 6/);
-  });
-});
-
 for (const width of [1280, 375]) {
+  test(width + "pxで比較なしで両要件を達成し、任意比較後も購入と判定を保つ", async () => {
+    await inBrowser("sale-comparison-" + width, async (scene) => {
+      const { page } = scene;
+      await page.setViewportSize({ width, height: 812 });
+      await openInBrowserMode(scene);
+      await page.getByRole("button", { name: /限定100個/ }).click();
+      await configureReservation(page, "version");
+      const click = async (name: string) => {
+        await page.getByRole("button", { name, exact: true }).click();
+        await page.locator("#challenge-controls[aria-busy=false]").waitFor();
+      };
+      assert.equal(await page.getByRole("checkbox").count(), 0);
+      await click("基本実験をまとめて試す");
+      await checkCelebration(page, "基本要件クリア！");
+      const result = page.locator("#challenge-controls .sale-count");
+      const summary = page.locator(".progress-summary");
+      assert.match(await result.innerText(), /A-0 購入確定/);
+      assert.match(await summary.innerText(), /2 \/ 2/);
+      await click("追加要件に挑戦する →");
+      await page.getByLabel("決済通知で購入を確定する条件").selectOption("valid");
+      await click("追加実験をまとめて試す");
+      await checkCelebration(page, "追加要件も達成！");
+      assert.match(await summary.innerText(), /5 \/ 5/);
+      const saved = await result.innerText();
+      assert.match(saved, /B-16 購入確定.*pay-A-0 返金要確認/s);
+      await page.getByText("条件を変えて比べる（任意）").click();
+      await click("別の構成で比較する");
+      assert.equal(
+        await page.locator(".sale-comparison strong").filter({ hasText: "比較済み" }).count(),
+        3,
+      );
+      assert.equal(await result.innerText(), saved);
+      assert.match(await summary.innerText(), /5 \/ 5/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      assert.match(await page.locator(".sale-comparison").innerText(), /2人から1人/);
+      await summary.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: ".verify-evidence/ku-sale-" + width + ".png" });
+    });
+  });
   test(`${width}pxで申込者を決済サービスにつなぎ、予約受付を残したまま切断・再接続する`, async () => {
     await inBrowser("sale-link-" + width, async (scene) => {
       const { page } = scene;

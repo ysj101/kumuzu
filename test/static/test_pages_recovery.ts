@@ -22,7 +22,11 @@ const act = async (page: Page, challenge: string) => {
       .waitFor();
   } else if (challenge === "world-boss") {
     await click("攻撃を1件送る");
-    await page.getByRole("button", { name: "受付の後にSQSを追加" }).waitFor();
+    await page
+      .locator(".lesson-board")
+      .getByText(/HP 0・勝者 アオイ/)
+      .first()
+      .waitFor();
   } else {
     const { canvas, palette } = await areaCanvasOf(page);
     await dragTo(page, palette("VPC"), pointIn(await boxOf(canvas), 0.4, 0.3));

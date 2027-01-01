@@ -327,7 +327,10 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     const board = page.locator(".lesson-board");
     assert.doesNotMatch(await board.innerText(), /SQS/);
     await button("攻撃を1件送る").click();
-    await button("受付の後にSQSを追加").waitFor();
+    await board
+      .getByText(/HP 0・勝者 アオイ/)
+      .first()
+      .waitFor();
     assert.match(await board.innerText(), /HP 0・勝者 アオイ/);
     await button("受付の後にSQSを追加").click();
     assert.doesNotMatch(await board.innerText(), /勝者 アオイ/);
@@ -340,6 +343,7 @@ test("初回は直結とSQS経由を比較し、同じ構成で2人を同時解�
     await button("集計を再開").click();
     await button("発展課題を開く").waitFor();
     await checkCelebration(page, "基本要件クリア！");
+    assert.match(await page.locator(".lesson-compare").innerText(), /DynamoDB.*SQS/s);
     const raceStatus = page.getByText("同時攻撃の勝者");
     assert.equal(await raceStatus.count(), 0);
     assert.equal(await button("2人の攻撃を同時に送る").count(), 0);
@@ -480,3 +484,31 @@ test("「最後の一撃は誰のもの？」で部品の役割と要件が最�
     assert.doesNotMatch(await page.locator(".world-boss-columns").innerText(), /教材/);
   });
 });
+
+for (const width of [1280, 375])
+  test(width + "pxで直結を省きSQS経由で発展までクリアする", async () => {
+    await inBrowser("boss-queue-" + width, async (scene) => {
+      const { page } = scene;
+      await page.setViewportSize({ width, height: 812 });
+      await openInBrowserMode(scene);
+      const { button } = worldBossPage(page);
+      await button(/最後の一撃は誰のもの？/).click();
+      await button("対戦例を見る").click();
+      await button("受付の後にSQSを追加").click();
+      await button("集計を止めて攻撃を送る").click();
+      await button("集計を再開").waitFor();
+      const board = page.locator(".lesson-board");
+      assert.match(await board.innerText(), /HP 1・勝者未確定/);
+      assert.match(await board.innerText(), /受付済み/);
+      await button("集計を再開").click();
+      await checkCelebration(page, "基本要件クリア！");
+      assert.equal(await page.locator(".lesson-compare").count(), 0);
+      assert.match(await board.innerText(), /HP 0・勝者 アオイ/);
+      await button("発展課題を開く").click();
+      await button("2人の攻撃を同時に送る").click();
+      await checkCelebration(page, "発展課題クリア！");
+      assert.match(await board.innerText(), /HP 0・勝者 (アオイ|レン)/);
+      await page.locator(".progress-summary").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: ".verify-evidence/ku-boss-" + width + ".png" });
+    });
+  });
