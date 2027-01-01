@@ -1,3 +1,4 @@
+import { festivalRoutes } from "./festival.ts";
 import { apiPath } from "../domain/reservation/model.ts";
 import { reservationRoutes, type OpenDatabase } from "./reservation/routes.ts";
 import { createOrderRoutes } from "./orders/routes.ts";
@@ -39,6 +40,7 @@ export const createRunnerApp = ({
   privateNetwork,
 }: RunnerDependencies): Hono => {
   const app = new Hono();
+  if (openReservationDb) app.route("/api/festival", festivalRoutes(openReservationDb));
   if (openReservationDb) app.route(apiPath, reservationRoutes(openReservationDb));
   app.route(WORLD_BOSS_API_BASE, createWorldBossRoutes(worldBoss));
   app.route(PRIVATE_DATABASE_API_BASE, createPrivateDatabaseRoutes(privateNetwork));

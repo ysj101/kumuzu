@@ -271,3 +271,22 @@ for (const mode of ["noCheckout", "noNotification"] as const) {
     },
   });
 }
+
+import { openFestival, configureFestival, observeFestival } from "./festivalPage.ts";
+comparisons.push({
+  path: "challenges/festival/",
+  open: openFestival,
+  variants: [
+    {
+      design: "CloudFront と Lambda 関数 URL",
+      configure: (p) => configureFestival(p, "A"),
+      expected: "Lambda 2回 · 読み取り 2回 · S3 1回",
+    },
+    {
+      design: "REST API と DynamoDB の直接統合",
+      configure: (p) => configureFestival(p, "C"),
+      expected: "Lambda 0回 · 読み取り 2回 · S3 1回",
+    },
+  ],
+  runAndObserve: observeFestival,
+});

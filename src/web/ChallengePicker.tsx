@@ -26,6 +26,7 @@ type ChallengePickerProps = {
   onOpen: (challenge: Challenge) => void;
   onStartGuide: () => void;
   onOpenWorldBoss: () => void;
+  onOpenFestival: () => void;
   onOpenReservation: () => void;
   onOpenPrivateDatabase: () => void;
 };
@@ -58,6 +59,7 @@ export const ChallengePicker = ({
   onHome,
   onOpen,
   onOpenWorldBoss,
+  onOpenFestival,
   onOpenReservation,
   onOpenPrivateDatabase,
   onStartGuide,
@@ -103,6 +105,12 @@ export const ChallengePicker = ({
         unsupported={unsupportedReasonOf(mode, "reservation")}
         onOpen={onOpenReservation}
       />
+      <ChallengeRow
+        title="会場マップは公開したまま、待ち時間のAPIを守ろう"
+        summary="マップは全員に公開し、待ち時間の問い合わせだけを送信元に応じて制限します。"
+        unsupported={null}
+        onOpen={onOpenFestival}
+      />{" "}
     </ul>
   );
   if (fullScreen) {

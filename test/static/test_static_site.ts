@@ -182,6 +182,7 @@ test("静的サイトでお題別のHTMLを配信し、直接開いて再読み�
       "challenges/custom/",
       "challenges/private-database/",
       "challenges/reservation/",
+      "challenges/festival/",
     ]) {
       // preview の SPA フォールバックだけで成功しないよう実ファイルも確認する
       assert.equal(

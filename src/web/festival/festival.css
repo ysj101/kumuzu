@@ -1,0 +1,88 @@
+.festival .connection-label {
+  width: auto;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.festival-help,
+.festival-settings,
+.festival-results {
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.festival-help {
+  padding: 8px 16px;
+}
+.festival-settings {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+}
+.festival-settings legend,
+.festival-count {
+  font-weight: 700;
+}
+.festival-settings select {
+  max-width: 100%;
+  display: block;
+}
+.festival-settings input {
+  margin-right: 8px;
+}
+.festival-row {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.festival-results h2 {
+  font-size: 16px;
+  margin-top: 18px;
+}
+.festival-count {
+  background: #eae7ff;
+  padding: 10px;
+  border-radius: 8px;
+}
+@media (min-width: 961px) {
+  .festival .workbench-columns {
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .festival .requirement {
+    align-content: start;
+  }
+  .festival .design-area {
+    overflow: auto;
+  }
+  .festival .canvas-scroll {
+    min-height: 200px;
+  }
+}
+.festival #challenge-controls,
+.festival-results {
+  padding: 12px 16px;
+}
+.festival-settings select {
+  padding: 5px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  font: inherit;
+  background: white;
+}
+.festival-settings label {
+  cursor: pointer;
+}
+.festival-settings input {
+  accent-color: var(--primary);
+}
+.festival .run-area {
+  padding-bottom: 64px;
+}
+.festival .run-details .festival-results {
+  padding: 0;
+}
