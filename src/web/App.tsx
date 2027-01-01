@@ -1,3 +1,4 @@
+import { Festival } from "./festival/Festival.tsx";
 import { ReservationWorkbench } from "./reservation/ReservationWorkbench.tsx";
 import { useLayoutEffect, useRef, useState } from "react";
 import { pathOf, screenAt, type Screen as Opened } from "./challengePaths.ts";
@@ -25,6 +26,7 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
       />
     );
   }
+  if (opened.screen === "festival") return <Festival onLeave={leave} />;
   if (opened.screen === "reservation") return <ReservationWorkbench onLeave={leave} />;
   if (opened.screen === "privateDatabase") {
     return <PrivateDatabaseWorkbench onLeave={leave} />;
@@ -47,6 +49,7 @@ const Screen = ({ opened, onOpen }: { opened: Opened; onOpen: (opened: Opened) =
       onOpen={(challenge) => onOpen({ screen: "design", challenge, followUp: false })}
       onStartGuide={() => onOpen({ screen: "ordersGuide" })}
       onOpenWorldBoss={() => onOpen({ screen: "worldBoss", advanced: true })}
+      onOpenFestival={() => onOpen({ screen: "festival" })}
       onOpenReservation={() => onOpen({ screen: "reservation" })}
       onOpenPrivateDatabase={() => onOpen({ screen: "privateDatabase" })}
     />

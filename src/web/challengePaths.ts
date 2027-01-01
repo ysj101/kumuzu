@@ -6,6 +6,7 @@ import {
 import { challengeFromPastedText, type Challenge } from "../domain/challenge.ts";
 
 export type Screen =
+  | { screen: "festival" }
   | { screen: "reservation" }
   | { screen: "picker" }
   | { screen: "catalog" }
@@ -15,6 +16,7 @@ export type Screen =
   | { screen: "worldBoss"; advanced: boolean }
   | { screen: "privateDatabase" };
 
+const festival = "challenges/festival/";
 const catalog = "challenges/";
 const guide = "challenges/orders/guide/";
 const delivery = guide + "delivery/";
@@ -30,6 +32,7 @@ const privateDatabase = builtinPath(privateDatabaseChallenge.slug);
 // 静的ビルドでも同じ一覧から、直接開けるディレクトリを用意する。
 export const challengePaths = [
   catalog,
+  festival,
   ...BUILTIN_CHALLENGES.flatMap(({ slug, followUp }) =>
     followUp ? [builtinPath(slug), builtinPath(slug, true)] : [builtinPath(slug)],
   ),
@@ -45,6 +48,8 @@ export const challengePaths = [
 
 export function pathOf(view: Screen): string {
   switch (view.screen) {
+    case "festival":
+      return festival;
     case "ordersLesson":
       return view.followUp ? audit : delivery;
     case "ordersGuide":
@@ -68,6 +73,7 @@ export function screenAt(pathname: string, base: string, state: unknown): Screen
   const picker = { screen: "picker" } as const;
   if (!pathname.startsWith(base)) return picker;
   const path = pathname.slice(base.length).replace(/\/?$/, "/");
+  if (path === festival) return { screen: "festival" };
   if (path === catalog) return { screen: "catalog" };
   if (path === delivery || path === audit)
     return { screen: "ordersLesson", followUp: path === audit };
