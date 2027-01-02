@@ -18,6 +18,22 @@ for (const width of [1280, 375])
       await openInBrowserMode(scene);
       page.setDefaultTimeout(15000);
       await openFestival(page);
+      const checkInitial = async () => {
+        assert.deepEqual(
+          await page
+            .locator(".design-area [data-node-id]")
+            .evaluateAll((cards) => cards.map((card) => card.getAttribute("data-node-id"))),
+          ["map", "api"],
+        );
+        assert.equal(await page.locator(".palette-item:enabled").count(), 6);
+      };
+      await checkInitial();
+      await page.screenshot({ path: ".verify-evidence/initial-" + width + ".png" });
+      await place(page, "s3");
+      await place(page, "dynamoDbTable");
+      await page.getByRole("button", { name: "構成図をリセット" }).click();
+      await page.getByRole("button", { name: "リセットする" }).click();
+      await checkInitial();
       await place(page, "cf");
       await wire(page, "map", "cf");
       await page.locator("[data-from=map] button").click();
