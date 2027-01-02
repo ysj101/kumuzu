@@ -84,10 +84,31 @@ export const useReadBackHistory = (
           (result) =>
             readFailed(result.readBack) ||
             result.verdicts.some((v) => v.reachability.status === "unread"),
+          ({ verdicts }) => ({
+            lines: verdicts.map(({ query, reachability }) => {
+              const name = (id: string) =>
+                id === roles.webId ? "Web" : id === roles.databaseId ? "DB" : id;
+              const from = query.from.kind === "internet" ? "インターネット" : name(query.from.id);
+              const status = { reachable: "到達可能", unreachable: "到達不可", unread: "判定保留" }[
+                reachability.status
+              ];
+              const checks = {
+                internetRoute: "インターネット経路",
+                publicIp: "パブリック IP",
+                sameVpc: "同一 VPC",
+                ingress: "受信許可",
+              };
+              const missing =
+                reachability.status === "unreachable"
+                  ? reachability.stages.filter((s) => !s.met).map((s) => checks[s.check])
+                  : [];
+              return `EC2 設定から判定 · ${from} → ${name(query.to)} TCP/${query.port} · ${status}${missing.length ? "（満たさない条件：" + missing.join("、") + "）" : ""}`;
+            }),
+          }),
         );
         return (previous) => withReachability(previous, configuration, result);
       }),
-    [request],
+    [request, roles.webId, roles.databaseId],
   );
 
   // 手動の依頼と重なったときは完了を待つ。履歴の追加や図形の移動では再送しない。

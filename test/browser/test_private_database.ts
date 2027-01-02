@@ -317,6 +317,11 @@ test("Web を公開しデータベースを公開しない構成で確かめる�
     await assertAutomaticChecks(page, panel);
     await checkCelebration(page, "基本要件クリア！");
 
+    await page.getByRole("button", { name: "ターミナルを開く" }).click();
+    const terminal = page.locator(".terminal-panel");
+    assert.ok((await terminal.innerText()).includes("インターネット → DB TCP/5432 · 到達不可"));
+    assert.ok((await terminal.innerText()).includes("Web → DB TCP/5432 · 到達可能"));
+    await terminal.getByRole("button", { name: "閉じる" }).click();
     const roles = page.getByRole("region", { name: "Web と DB の役割" });
     assert.equal(await roles.locator("select").count(), 0);
     assert.match(await roles.innerText(), /server-1[\s\S]*server-2/);

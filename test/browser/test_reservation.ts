@@ -40,6 +40,13 @@ test("誤接続を直し、同じ入力で再実行して前の判定と比較�
       2,
     );
     assert.equal(await page.locator(".past-assessment [data-assessment-status=unmet]").count(), 1);
+    await page.getByRole("button", { name: "ターミナルを開く" }).click();
+    const terminal = page.locator(".terminal-panel");
+    assert.ok(
+      (await terminal.innerText()).includes("決済通知 · DynamoDB T2 · 通知先に予約がありません"),
+    );
+    assert.ok((await terminal.innerText()).includes("決済通知 · DynamoDB T1 · Aの購入を確定"));
+    await terminal.getByRole("button", { name: "閉じる" }).click();
     assert.equal(await page.locator(".sale-note").textContent(), "  先着で受付\n通知先を確認");
     await page.setViewportSize({ width: 375, height: 812 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);

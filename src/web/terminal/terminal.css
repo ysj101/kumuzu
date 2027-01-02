@@ -80,3 +80,14 @@
 .terminal-line[data-tone="failed"] .terminal-text {
   color: var(--terminal-failed);
 }
+
+@media (max-width: 540px) {
+  .terminal-line {
+    grid-template-columns: max-content 1fr;
+    row-gap: 0;
+    margin-bottom: var(--space-2);
+  }
+  .terminal-text {
+    grid-column: 1 / -1;
+  }
+}

@@ -48,6 +48,8 @@ const callText = ({ operation, target, outcome, durationMs, count }: AwsCallEntr
 
 export const terminalLineOf = (entry: AwsActivityEntry): TerminalLine => {
   const time = formatClockWithMilliseconds(entry.at);
+  if (entry.kind === "trace")
+    return { time, tag: "記録", text: `#${entry.executionId} ${entry.text}`, tone: "info" };
   if (entry.kind === "execution") {
     const source = { simulation: "画面内", browser: "実行部", local: "ローカル" }[entry.origin];
     const failure = {

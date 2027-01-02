@@ -38,6 +38,15 @@ test("SQS と DynamoDB は x-amz-target から操作名を、本文から対象�
       "shipping",
     ],
     [jsonRequest("DynamoDB_20120810.PutItem", { TableName: "boss", Item: {} }), "PutItem", "boss"],
+    [
+      jsonRequest("DynamoDB_20120810.PutItem", {
+        TableName: "boss",
+        ConditionExpression: "private",
+        Item: { secret: "hidden" },
+      }),
+      "PutItem",
+      "boss（条件付き）",
+    ],
     [jsonRequest("DynamoDB_20120810.Query", { TableName: "boss" }), "Query", "boss"],
     [jsonRequest("AmazonSQS.ListQueues", {}), "ListQueues", null],
     [jsonRequest("NoDot", { QueueName: "q" }), "NoDot", "q"],
@@ -133,6 +142,9 @@ test("操作名も対象も読めない要求は、読めないまま null に�
 
 test("成功した応答は状態コードを、受信は届いた件数も添える", () => {
   const cases: [string | null, string, string | null][] = [
+    ["GetItem", "{}", "0 件"],
+    ["GetItem", JSON.stringify({ Item: { secret: { S: "hidden" } } }), "1 件"],
+    ["GetItem", "null", null],
     ["ReceiveMessage", "{}", "0 件"],
     ["ReceiveMessage", JSON.stringify({ Messages: [{}, {}] }), "2 件"],
     ["ReceiveMessage", JSON.stringify({ Messages: [] }), "0 件"],
