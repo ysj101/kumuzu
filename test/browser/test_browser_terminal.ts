@@ -115,6 +115,10 @@ test("注文配送の構成を描いて流すと、作成・購読・発行・�
 
     const texts = await terminalTexts(page);
     assert.doesNotMatch(texts.join(" "), /hidden-note/);
+    assert.match(
+      texts.join(" "),
+      /SNS kumuzu-orders-\S+ → SQS kumuzu-shipping-\S+ · 1件を受信して削除/,
+    );
     const expectedLines = [
       /HTTP POST \/api\/runs\/input → 完了（200）/,
       /HTTP POST \/api\/runs\/receive → 完了（200）/,
@@ -156,6 +160,7 @@ test("集計ワーカーが空のキューを待つあいだ、受信の繰り�
 
     await view.press("aoi");
     await terminal.getByText(/^ReceiveMessage \S+ → 200 1 件/).waitFor();
+    await terminal.getByText(/攻撃受付 → SQS に登録/).waitFor();
   });
 });
 

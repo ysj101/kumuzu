@@ -25,6 +25,17 @@ export function requestStep(
     new URL(apiPath, window.location.origin).href,
     recordSchema,
     { id, version, design, first, action },
+    undefined,
+    ({ history }) => {
+      const step = history.at(-1);
+      if (!step) return;
+      const role = step.paymentId ? "決済通知" : step.action === "expire" ? "期限切れ" : "予約受付";
+      return {
+        lines: step.notes.map(
+          (note) => `${step.time}秒 ${role} · DynamoDB ${step.table} · ${note}`,
+        ),
+      };
+    },
   );
 }
 

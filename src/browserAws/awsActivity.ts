@@ -25,6 +25,7 @@ export type ExecutionActivity = {
 );
 
 export type AwsActivity =
+  | { kind: "trace"; executionId: number; text: string }
   | ExecutionActivity
   | { kind: "lifecycle"; text: string; tone: ActivityTone }
   | {

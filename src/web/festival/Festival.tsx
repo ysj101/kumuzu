@@ -87,6 +87,15 @@ export function Festival({ onLeave }: { onLeave: () => void }) {
         new URL("/api/festival", location.origin).href,
         report(d),
         d,
+        undefined,
+        (records) => ({
+          lines: records.map(({ second, visitor, route, status, body }) => {
+            const path = route
+              .map((step) => (step === "REST API" ? "API Gateway (REST API)" : step))
+              .join(" → ");
+            return `模擬アクセス ${second}秒 ${visitor} ${path} → ${status}${body ? " " + body : ""}`;
+          }),
+        }),
       );
       setCurrent({ id: crypto.randomUUID(), d, rows });
     } catch {

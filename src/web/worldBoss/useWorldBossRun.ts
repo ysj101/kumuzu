@@ -1,3 +1,4 @@
+import { stepTrace } from "./stepTrace.ts";
 import type { RunnerRequest } from "../runtime/challengeExecution.ts";
 import { useCallback, useState } from "react";
 import { runnerHealthSchema } from "../../domain/runnerHealth.ts";
@@ -15,6 +16,7 @@ import {
   pressesPathOf,
   releaseAttacksResponseSchema,
   releasesPathOf,
+  type StepResult,
   type HoldAttackRequest,
   type ReleaseAttacksRequest,
 } from "../../domain/worldBoss/experimentControl.ts";
@@ -116,7 +118,9 @@ export type WorldBossRunState = {
   reloadRecord: () => Promise<void>;
 };
 
-type Outcome<Value> = { ok: true; value: Value } | { ok: false; trouble: RunTrouble };
+type Outcome<Value> = ({ ok: true; value: Value } | { ok: false; trouble: RunTrouble }) & {
+  lines?: string[];
+};
 
 const DONE: Outcome<null> = { ok: true, value: null };
 
@@ -143,7 +147,15 @@ const withRecovery = async <Value>(
 const requested = <Value>(
   operation: string,
   request: (send: RunnerRequest) => Promise<Outcome<Value>>,
-) => withRecovery(operation, () => execution.execute(operation, request, (result) => !result.ok));
+) =>
+  withRecovery(operation, () =>
+    execution.execute(
+      operation,
+      request,
+      (result) => !result.ok,
+      ({ lines }) => (lines ? { lines } : undefined),
+    ),
+  );
 const isRunFailure = (response: { status: string }): response is RunFailure =>
   response.status === "emulatorUnreachable" || response.status === "failed";
 
@@ -151,6 +163,11 @@ const doneUnlessFailed = (response: { status: string }): Outcome<null> =>
   isRunFailure(response)
     ? { ok: false, trouble: troubleOfFailure(response, AWS_LABEL[execution.mode]) }
     : DONE;
+
+const stepOutcome = (response: StepResult): Outcome<null> => ({
+  ...doneUnlessFailed(response),
+  lines: stepTrace(response),
+});
 
 const requestStart = (body: StartRunRequest): Promise<Outcome<WorldBossRun>> =>
   requested("実行の開始", async (requestRunner) => {
@@ -207,11 +224,10 @@ const requestHold = (run: WorldBossRun, attackId: AttackId): Promise<Outcome<nul
   });
 
 const requestPress = (run: WorldBossRun, body: SubmitAttackRequest): Promise<Outcome<null>> =>
-  requested("攻撃の送信", async (requestRunner) =>
-    doneUnlessFailed(
-      await requestRunner(pressesPathOf(run.runId), pressAttackResponseSchema, body),
-    ),
-  );
+  requested("攻撃の送信", async (requestRunner) => {
+    const response = await requestRunner(pressesPathOf(run.runId), pressAttackResponseSchema, body);
+    return stepOutcome(response);
+  });
 
 const requestRelease = (run: WorldBossRun, attackIds: AttackId[]): Promise<Outcome<null>> =>
   requested("保留の解放", async (requestRunner) => {
@@ -223,16 +239,22 @@ const requestRelease = (run: WorldBossRun, attackIds: AttackId[]): Promise<Outco
     );
     const deliveries = response.status === "released" ? response.deliveries : [];
     const failure = deliveries.map((delivery) => delivery.response).find(isRunFailure);
+    const lines = stepTrace(response);
     return failure === undefined
-      ? DONE
-      : { ok: false, trouble: troubleOfFailure(failure, AWS_LABEL[execution.mode]) };
+      ? { ...DONE, lines }
+      : { ok: false, trouble: troubleOfFailure(failure, AWS_LABEL[execution.mode]), lines };
   });
 
 const requestNotificationHold = (run: WorldBossRun, playerId: PlayerId): Promise<Outcome<null>> =>
   requested("通知の保留", async (requestRunner) => {
     const body: NotificationTargetRequest = { playerId };
-    await requestRunner(notificationHoldsPathOf(run.runId), holdNotificationsResponseSchema, body);
-    return DONE;
+    return stepOutcome(
+      await requestRunner(
+        notificationHoldsPathOf(run.runId),
+        holdNotificationsResponseSchema,
+        body,
+      ),
+    );
   });
 
 const requestNotificationRelease = (
@@ -241,25 +263,26 @@ const requestNotificationRelease = (
 ): Promise<Outcome<null>> =>
   requested("通知の解放", async (requestRunner) => {
     const body: NotificationTargetRequest = { playerId };
-    await requestRunner(
-      notificationReleasesPathOf(run.runId),
-      releaseNotificationsResponseSchema,
-      body,
+    return stepOutcome(
+      await requestRunner(
+        notificationReleasesPathOf(run.runId),
+        releaseNotificationsResponseSchema,
+        body,
+      ),
     );
-    return DONE;
   });
 
 const requestRefresh = (run: WorldBossRun, playerId: PlayerId): Promise<Outcome<null>> =>
   requested("端末の表示の更新", async (requestRunner) => {
     const body: RefreshTerminalsRequest = { playerIds: [playerId] };
-    return doneUnlessFailed(
+    return stepOutcome(
       await requestRunner(terminalRefreshesPathOf(run.runId), refreshTerminalsResponseSchema, body),
     );
   });
 
 const requestConfirmedRead = (run: WorldBossRun): Promise<Outcome<null>> =>
   requested("確定状態の読出し", async (requestRunner) =>
-    doneUnlessFailed(
+    stepOutcome(
       await requestRunner(
         confirmedStateReadsPathOf(run.runId),
         readConfirmedStateResponseSchema,
@@ -309,7 +332,13 @@ const runSteps = (run: WorldBossRun, steps: ExperimentStep[], continuation = fal
       continuation,
     });
     const reason = haltReasonOfRun(response);
-    return reason === null ? DONE : { ok: false, trouble: { category: "failed", message: reason } };
+    const lines =
+      response.status === "refused"
+        ? stepTrace(response)
+        : response.reports.flatMap(({ result }) => stepTrace(result));
+    return reason === null
+      ? { ...DONE, lines }
+      : { ok: false, trouble: { category: "failed", message: reason }, lines };
   });
 
 type Operation = (active: ActiveRun, record: MatchRecord) => Promise<Outcome<null>>;

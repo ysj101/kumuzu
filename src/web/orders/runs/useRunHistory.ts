@@ -41,7 +41,28 @@ export const useRunHistory = (): RunHistoryState => {
         runRecordSchema,
         request,
         (record) => record.outcome.status === "failed",
-        messageSummary,
+        (record) => {
+          const summary = messageSummary(record);
+          if (record.kind !== "receive" || record.outcome.status !== "received") return summary;
+          const counts = new Map<string, number>();
+          for (const { deliveredBy } of record.outcome.messages) {
+            const topic =
+              deliveredBy?.connectionId &&
+              record.configuration.nodes.find(
+                (n) => n.resourceName === deliveredBy.topicArn.split(":").at(-1),
+              );
+            const source = topic ? "SNS " + topic.resourceName : "送信元を特定できず";
+            counts.set(source, (counts.get(source) ?? 0) + 1);
+          }
+          return {
+            summary,
+            lines: Array.from(
+              counts,
+              ([source, count]) =>
+                `${source} → SQS ${record.target.resourceName} · ${count}件を受信して削除`,
+            ),
+          };
+        },
       );
       const loaded = await loadHistory();
       if (epoch === generation.current) setRecords(loaded);

@@ -89,7 +89,19 @@ const targetOf = (parameters: Record<string, unknown>): string | null => {
 
 export const describeAwsCall = (request: SerializedRequest): AwsCallSummary => {
   const parameters = parametersOf(request);
-  return { operation: operationOf(request, parameters), target: targetOf(parameters) };
+  const operation = operationOf(request, parameters);
+  const target = targetOf(parameters);
+  if (operation === "PutItem" && target) {
+    if (target === "kumuzu-festival") {
+      const item = z
+        .object({ minutes: z.object({ N: z.string().regex(/^\d{1,3}$/) }) })
+        .safeParse(parameters.Item);
+      if (item.success) return { operation, target: `${target} 待ち時間 ${item.data.minutes.N}分` };
+    }
+    if (stringAt(parameters, "ConditionExpression"))
+      return { operation, target: `${target}（条件付き）` };
+  }
+  return { operation, target };
 };
 
 // JSON の応答は __type の「#」の後ろ、SNS の XML の応答は <Code> にエラーコードがある
@@ -103,6 +115,12 @@ const errorCodeOf = (body: string): string | null => {
 
 // 受信は空振りと受け取れたときで同じ 200 になるので、件数で見分ける
 const detailOf = (operation: string | null, body: string): string | null => {
+  if (operation === "GetItem") {
+    const result = jsonObjectSchema.safeParse(parsedJson(body));
+    if (!result.success) return null;
+    if (!("Item" in result.data)) return "0 件";
+    return jsonObjectSchema.safeParse(result.data.Item).success ? "1 件" : null;
+  }
   if (operation !== "ReceiveMessage") {
     return null;
   }
