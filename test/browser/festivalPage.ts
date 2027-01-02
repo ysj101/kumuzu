@@ -18,7 +18,9 @@ export const setting = (page: Page, label: string) =>
 export async function configureFestival(page: Page, variant: "A" | "B" | "C") {
   await place(page, "cf");
   await wire(page, "map", "cf");
+  await place(page, "s3");
   await wire(page, "cf", "s3");
+  await place(page, "dynamoDbTable");
   const target = variant === "A" ? "cf" : "gateway";
   if (target === "gateway") await place(page, target);
   await wire(page, "api", target);

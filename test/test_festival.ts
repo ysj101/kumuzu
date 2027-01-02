@@ -4,7 +4,7 @@ import { initial, assess, report, schema, gap, type Diagram } from "../src/domai
 import { replay } from "../src/runner/festival.ts";
 const design: Diagram = {
   ...initial,
-  nodes: [...initial.nodes, "cf", "waf", "lambda"],
+  nodes: [...initial.nodes, "s3", "dynamoDbTable", "cf", "waf", "lambda"],
   edges: [
     { from: "map", to: "cf" },
     { from: "cf", to: "s3" },

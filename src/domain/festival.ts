@@ -53,7 +53,7 @@ export const schema = z
   );
 export type Diagram = z.infer<typeof schema>;
 export const initial: Diagram = {
-  nodes: ["map", "api", "s3", "dynamoDbTable"],
+  nodes: ["map", "api"],
   edges: [],
   mapCache: false,
   apiCache: false,
@@ -69,6 +69,7 @@ export function linked(d: Diagram, from: NodeId, to: NodeId) {
   return d.edges.some((e) => e.from === from && e.to === to);
 }
 export function gap(d: Diagram) {
+  if (d.nodes.length === 2) return "構成図に使いたいAWSサービスを配置してください。";
   if (!linked(d, "map", "cf") || !linked(d, "cf", "s3"))
     return "「マップを開く」から CloudFront、S3 の順につないでください。";
   const edge = linked(d, "api", "cf");
@@ -150,7 +151,7 @@ export function assess(rows: RecordRow[], extra: boolean): Assessment[] {
   );
   check(
     "deny",
-    "B の問い合わせを処理前に拒否する",
+    "Bからの待ち時間の問い合わせを処理前に拒否する",
     blocked.length > 0 && blocked.every((r) => r.status === 403 && !r.calls && !r.reads),
     summary(blocked),
     blocked.some((r) => r.second === 6 && r.status === 200)
