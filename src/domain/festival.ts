@@ -150,7 +150,7 @@ export function assess(rows: RecordRow[], extra: boolean): Assessment[] {
   );
   check(
     "deny",
-    "B の問い合わせを処理前に拒否する",
+    "Bからの待ち時間の問い合わせを処理前に拒否する",
     blocked.length > 0 && blocked.every((r) => r.status === 403 && !r.calls && !r.reads),
     summary(blocked),
     blocked.some((r) => r.second === 6 && r.status === 200)

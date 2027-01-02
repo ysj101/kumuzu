@@ -45,6 +45,13 @@ for (const width of [1280, 375])
         await setting(page, "IAM 認証").check();
       }
       const basic = await runFestival(page);
+      assert.match(await basic.innerText(), /1秒 B 200 map-v1/);
+      const denied = basic.locator(".festival-row").filter({ hasText: /[36]秒 B / });
+      assert.equal(await denied.count(), width === 1280 ? 2 : 1);
+      for (const row of await denied.all()) {
+        assert.match(await row.innerText(), /B 403/);
+        assert.match(await row.innerText(), /関数 0回 · 読み取り 0回/);
+      }
       assert.match(
         await basic.innerText(),
         width === 1280 ? /CloudFront → AWS WAF で拒否/ : /REST API → AWS WAF で拒否/,
